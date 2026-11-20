@@ -1,0 +1,250 @@
+// Every body in the simulation.
+// Sizes and orbit radii are "visual" units (compressed so everything is visible); the facts are real.
+// a = orbit radius, e = eccentricity, incl/node/peri = orbit orientation (deg), L0 = mean longitude at J2000 (deg),
+// period = orbital period (days), rotDays = rotation period (days), tilt = axial tilt (deg), view = camera distance when focused.
+
+const moon = (o) => ({ kind: 'moon', e: 0, incl: 0, node: 0, peri: 0, ...o });
+
+export const SUN = {
+  id: 'sun', name: 'Sun', kind: 'star', color: '#ffb347', radius: 8, tex: 'sun', rotDays: 25.4, tilt: 7.25, view: 30,
+  tagline: 'The star at the center of it all',
+  stats: [
+    ['Diameter', '1,392,700 km'], ['Mass', '333,000 Earths'], ['Surface temp', '5,500 °C'], ['Core temp', '15 million °C'],
+    ['Age', '4.6 billion years'], ['Rotation', '~25 days'], ['Gravity', '274 m/s² (28× Earth)'], ['Made of', '73% H, 25% He'],
+  ],
+  about: 'A G-type main-sequence star that holds 99.86% of the solar system’s mass. Every second its core fuses about 600 million tonnes of hydrogen into helium, releasing the energy that powers life on Earth.',
+  fact: 'Sunlight takes about 8 minutes and 20 seconds to reach Earth.',
+};
+
+export const PLANETS = [
+  {
+    id: 'mercury', name: 'Mercury', kind: 'planet', color: '#b5a79b', radius: 0.7, a: 14, e: 0.206, incl: 7, node: 48.3, peri: 77.5,
+    L0: 252.25, period: 87.97, rotDays: 58.65, tilt: 0.03, tex: 'mercury', bump: 1.6, view: 3.4,
+    tagline: 'The swift messenger',
+    stats: [['Diameter', '4,879 km'], ['From Sun', '57.9 million km'], ['Day', '58.6 Earth days'], ['Year', '88 Earth days'], ['Moons', '0'], ['Avg. temp', '167 °C'], ['Gravity', '3.7 m/s²'], ['Atmosphere', 'Almost none']],
+    about: 'The smallest planet and the closest to the Sun. With almost no atmosphere to hold heat, its days scorch and its nights freeze. Its surface is covered in craters, much like the Moon.',
+    fact: 'One Mercury day (sunrise to sunrise) lasts about 176 Earth days, which is longer than its 88-day year.',
+  },
+  {
+    id: 'venus', name: 'Venus', kind: 'planet', color: '#e8c27a', radius: 1.35, a: 20, e: 0.007, incl: 3.4, node: 76.7, peri: 131.5,
+    L0: 181.98, period: 224.7, rotDays: 243.02, tilt: 177.4, tex: 'venus', view: 5,
+    atmos: { color: [1, 0.82, 0.5], power: 2.6, strength: 0.85, scale: 1.05 },
+    tagline: 'Earth’s scorching twin',
+    stats: [['Diameter', '12,104 km'], ['From Sun', '108.2 million km'], ['Day', '243 Earth days'], ['Year', '224.7 Earth days'], ['Moons', '0'], ['Avg. temp', '464 °C'], ['Gravity', '8.87 m/s²'], ['Atmosphere', '96% CO₂']],
+    about: 'Similar in size to Earth but wrapped in a thick, toxic atmosphere that traps heat in a runaway greenhouse effect, making it the hottest planet in the solar system.',
+    fact: 'Venus spins backwards compared with most planets, so the Sun rises in the west. A Venus day is longer than its year.',
+  },
+  {
+    id: 'earth', name: 'Earth', kind: 'planet', color: '#4f9bff', radius: 1.4, a: 27, e: 0.0167, incl: 0, node: 0, peri: 102.9,
+    L0: 100.46, period: 365.25, rotDays: 0.99727, tilt: 23.44, tex: 'earth', bump: 2.2, view: 9, clouds: true,
+    atmos: { color: [0.32, 0.6, 1], power: 3, strength: 1.2, scale: 1.06 },
+    tagline: 'Our pale blue home',
+    stats: [['Diameter', '12,742 km'], ['From Sun', '149.6 million km'], ['Day', '24 hours'], ['Year', '365.25 days'], ['Moons', '1'], ['Avg. temp', '15 °C'], ['Gravity', '9.81 m/s²'], ['Atmosphere', '78% N₂, 21% O₂']],
+    about: 'The only place in the universe known to harbour life. About 71% of its surface is liquid water, and a magnetic field and thick atmosphere shield it from the Sun’s radiation.',
+    fact: 'Earth is not a perfect sphere. It bulges about 43 km at the equator because of its spin.',
+    moons: [
+      moon({
+        id: 'moon', name: 'Moon', color: '#c9c9c9', radius: 0.38, a: 3.6, e: 0.055, incl: 5.1, period: 27.32, tex: 'moon', bump: 1.5, view: 1.7, L0: 40,
+        tagline: 'Earth’s companion',
+        stats: [['Diameter', '3,474 km'], ['Orbit', '384,400 km from Earth'], ['Period', '27.3 days'], ['Gravity', '1.62 m/s²']],
+        about: 'Earth’s only natural satellite and the fifth-largest moon in the solar system. It is tidally locked, always showing us the same face, and it drives Earth’s ocean tides.',
+        fact: 'The Moon drifts away from Earth by about 3.8 cm every year.',
+      }),
+    ],
+  },
+  {
+    id: 'mars', name: 'Mars', kind: 'planet', color: '#d0653a', radius: 0.9, a: 34, e: 0.093, incl: 1.85, node: 49.6, peri: 336,
+    L0: 355.45, period: 687, rotDays: 1.026, tilt: 25.2, tex: 'mars', bump: 1.8, view: 4.6,
+    atmos: { color: [0.9, 0.55, 0.38], power: 3.4, strength: 0.4, scale: 1.045 },
+    tagline: 'The red planet',
+    stats: [['Diameter', '6,779 km'], ['From Sun', '227.9 million km'], ['Day', '24 h 37 m'], ['Year', '687 Earth days'], ['Moons', '2'], ['Avg. temp', '−65 °C'], ['Gravity', '3.71 m/s²'], ['Atmosphere', '95% CO₂ (thin)']],
+    about: 'A cold desert world with the tallest volcano (Olympus Mons, about 22 km high) and the longest canyon system (Valles Marineris) in the solar system. Evidence shows it once had flowing water.',
+    fact: 'Martian sunsets look blue, the opposite of Earth’s, because of fine dust in its sky.',
+    moons: [
+      moon({
+        id: 'phobos', name: 'Phobos', color: '#9a8f86', radius: 0.08, a: 1.7, period: 0.319, tex: 'rockmoon', view: 0.5, L0: 10,
+        tagline: 'The fast, doomed moon',
+        stats: [['Diameter', '22 km'], ['Orbit', '9,376 km from Mars'], ['Period', '7.7 hours'], ['Shape', 'Lumpy potato']],
+        about: 'The larger of Mars’s two moons, a cratered rock circling so close that it laps Mars three times a day.',
+        fact: 'Phobos is slowly spiralling inward and may break apart in about 50 million years.',
+      }),
+      moon({
+        id: 'deimos', name: 'Deimos', color: '#a89d92', radius: 0.055, a: 2.4, period: 1.263, tex: 'rockmoon', view: 0.4, L0: 200,
+        tagline: 'The small outer moon',
+        stats: [['Diameter', '12 km'], ['Orbit', '23,460 km from Mars'], ['Period', '30.3 hours'], ['Shape', 'Smooth lump']],
+        about: 'The smaller, outer moon of Mars, smoothed by a blanket of dust that fills its craters.',
+        fact: 'From the surface of Mars, Deimos looks like a bright star rather than a disc.',
+      }),
+    ],
+  },
+  {
+    id: 'jupiter', name: 'Jupiter', kind: 'planet', color: '#d9a066', radius: 4.2, a: 55, e: 0.048, incl: 1.3, node: 100.5, peri: 14.3,
+    L0: 34.4, period: 4332.6, rotDays: 0.4135, tilt: 3.1, tex: 'jupiter', view: 30,
+    atmos: { color: [0.9, 0.75, 0.55], power: 3.4, strength: 0.35, scale: 1.035 },
+    tagline: 'King of the planets',
+    stats: [['Diameter', '139,820 km'], ['From Sun', '778.5 million km'], ['Day', '9 h 56 m'], ['Year', '11.9 Earth years'], ['Moons', '95+'], ['Cloud-top temp', '−110 °C'], ['Gravity', '24.8 m/s²'], ['Atmosphere', '90% H₂, 10% He']],
+    about: 'The giant of the solar system, more than twice as massive as all the other planets combined. Its Great Red Spot is a storm wider than Earth that has raged for centuries.',
+    fact: 'More than 1,300 Earths could fit inside Jupiter.',
+    moons: [
+      moon({
+        id: 'io', name: 'Io', color: '#e8c94a', radius: 0.36, a: 6.2, period: 1.769, tex: 'io', view: 1.6, L0: 20,
+        tagline: 'The volcano moon',
+        stats: [['Diameter', '3,643 km'], ['Orbit', '421,700 km from Jupiter'], ['Period', '1.77 days'], ['Gravity', '1.80 m/s²']],
+        about: 'The most volcanically active world in the solar system, with hundreds of volcanoes powered by tidal squeezing from Jupiter.',
+        fact: 'Io’s volcanic plumes can shoot more than 300 km above the surface.',
+      }),
+      moon({
+        id: 'europa', name: 'Europa', color: '#e6dcc9', radius: 0.31, a: 7.8, period: 3.551, tex: 'europa', view: 1.4, L0: 120,
+        tagline: 'An ocean under the ice',
+        stats: [['Diameter', '3,122 km'], ['Orbit', '671,000 km from Jupiter'], ['Period', '3.55 days'], ['Gravity', '1.31 m/s²']],
+        about: 'An ice-covered moon hiding a global salty ocean beneath its shell, and one of the best places to look for life beyond Earth.',
+        fact: 'Europa likely holds about twice as much water as all of Earth’s oceans.',
+      }),
+      moon({
+        id: 'ganymede', name: 'Ganymede', color: '#a89a8a', radius: 0.52, a: 10, period: 7.155, tex: 'ganymede', bump: 1.4, view: 2.2, L0: 230,
+        tagline: 'The largest moon',
+        stats: [['Diameter', '5,268 km'], ['Orbit', '1.07 million km from Jupiter'], ['Period', '7.15 days'], ['Gravity', '1.43 m/s²']],
+        about: 'The largest moon in the solar system and the only moon known to have its own magnetic field.',
+        fact: 'Ganymede is bigger than the planet Mercury.',
+      }),
+      moon({
+        id: 'callisto', name: 'Callisto', color: '#6d6155', radius: 0.47, a: 12.8, period: 16.69, tex: 'callisto', bump: 1.6, view: 2, L0: 310,
+        tagline: 'The most cratered world',
+        stats: [['Diameter', '4,821 km'], ['Orbit', '1.88 million km from Jupiter'], ['Period', '16.7 days'], ['Gravity', '1.24 m/s²']],
+        about: 'One of the most heavily cratered objects in the solar system. Its ancient surface has barely changed in billions of years.',
+        fact: 'Callisto may also hide a salty ocean deep below its crust.',
+      }),
+    ],
+  },
+  {
+    id: 'saturn', name: 'Saturn', kind: 'planet', color: '#ead6a6', radius: 3.6, a: 80, e: 0.056, incl: 2.5, node: 113.7, peri: 92.4,
+    L0: 49.94, period: 10759, rotDays: 0.444, tilt: 26.7, tex: 'saturn', view: 32, rings: { type: 'saturn', inner: 1.24, outer: 2.32 },
+    atmos: { color: [0.95, 0.85, 0.6], power: 3.4, strength: 0.3, scale: 1.035 },
+    tagline: 'Lord of the rings',
+    stats: [['Diameter', '116,460 km'], ['From Sun', '1.43 billion km'], ['Day', '10 h 34 m'], ['Year', '29.4 Earth years'], ['Moons', '145+'], ['Cloud-top temp', '−140 °C'], ['Gravity', '10.4 m/s²'], ['Atmosphere', '96% H₂, 3% He']],
+    about: 'Famous for its spectacular rings of billions of ice and rock fragments, from dust grains to house-sized boulders. It is the least dense planet.',
+    fact: 'Saturn is less dense than water, so it would float in a bathtub big enough to hold it.',
+    moons: [
+      moon({
+        id: 'rhea', name: 'Rhea', color: '#cfcfcf', radius: 0.2, a: 10.4, period: 4.518, tex: 'rhea', view: 0.9, L0: 80,
+        tagline: 'The icy second giant',
+        stats: [['Diameter', '1,527 km'], ['Orbit', '527,000 km from Saturn'], ['Period', '4.5 days'], ['Gravity', '0.26 m/s²']],
+        about: 'Saturn’s second-largest moon, an icy, heavily cratered world made mostly of water ice.',
+        fact: 'Rhea’s density is only about 1.2 times that of water.',
+      }),
+      moon({
+        id: 'titan', name: 'Titan', color: '#e0a64a', radius: 0.52, a: 13.2, period: 15.945, tex: 'titan', view: 2.2, L0: 200,
+        atmos: { color: [1, 0.62, 0.22], power: 2.4, strength: 0.9, scale: 1.12 },
+        tagline: 'A moon with weather',
+        stats: [['Diameter', '5,150 km'], ['Orbit', '1.22 million km from Saturn'], ['Period', '15.9 days'], ['Atmosphere', '95% nitrogen']],
+        about: 'Saturn’s giant moon, wrapped in a thick orange haze. Lakes and rivers of liquid methane and ethane dot its surface.',
+        fact: 'Titan is the only moon with a dense atmosphere, and the Huygens probe landed on it in 2005.',
+      }),
+      moon({
+        id: 'iapetus', name: 'Iapetus', color: '#a8a39b', radius: 0.22, a: 17.5, incl: 8, period: 79.32, tex: 'iapetus', view: 1, L0: 300,
+        tagline: 'The two-faced moon',
+        stats: [['Diameter', '1,469 km'], ['Orbit', '3.56 million km from Saturn'], ['Period', '79.3 days'], ['Gravity', '0.22 m/s²']],
+        about: 'Famous for its two-tone face: one hemisphere is as dark as coal, the other as bright as snow.',
+        fact: 'A towering ridge runs along its equator, giving Iapetus a walnut-like shape.',
+      }),
+    ],
+  },
+  {
+    id: 'uranus', name: 'Uranus', color: '#9fe3e6', radius: 2.2, a: 104, e: 0.047, incl: 0.8, node: 74, peri: 170.9,
+    L0: 313.23, period: 30687, rotDays: 0.7183, tilt: 97.77, tex: 'uranus', view: 14, rings: { type: 'uranus', inner: 1.6, outer: 2.1 },
+    atmos: { color: [0.55, 0.9, 0.95], power: 3, strength: 0.55, scale: 1.045 },
+    tagline: 'The sideways ice giant',
+    stats: [['Diameter', '50,724 km'], ['From Sun', '2.87 billion km'], ['Day', '17 h 14 m'], ['Year', '84 Earth years'], ['Moons', '28'], ['Avg. temp', '−195 °C'], ['Gravity', '8.69 m/s²'], ['Axial tilt', '97.8°']],
+    about: 'An ice giant that rolls around the Sun on its side, tilted nearly 98°. Methane in its atmosphere absorbs red light and gives it a pale cyan colour.',
+    fact: 'Uranus was the first planet found with a telescope, by William Herschel in 1781.',
+    moons: [
+      moon({
+        id: 'titania', name: 'Titania', color: '#b9b0a6', radius: 0.2, a: 5.4, period: 8.706, tex: 'rhea', view: 0.9, L0: 40,
+        tagline: 'Queen of Uranus’s moons',
+        stats: [['Diameter', '1,578 km'], ['Orbit', '436,000 km from Uranus'], ['Period', '8.7 days'], ['Gravity', '0.38 m/s²']],
+        about: 'The largest moon of Uranus, an icy world with huge canyons and cliffs.',
+        fact: 'It is named after the queen of the fairies in Shakespeare’s A Midsummer Night’s Dream.',
+      }),
+      moon({
+        id: 'oberon', name: 'Oberon', color: '#a69c92', radius: 0.19, a: 6.9, period: 13.46, tex: 'callisto', view: 0.9, L0: 210,
+        tagline: 'The outer moon',
+        stats: [['Diameter', '1,523 km'], ['Orbit', '584,000 km from Uranus'], ['Period', '13.5 days'], ['Gravity', '0.35 m/s²']],
+        about: 'The outermost of Uranus’s large moons, an old, dark and heavily cratered world.',
+        fact: 'Uranus’s moons are named after characters from Shakespeare and Alexander Pope.',
+      }),
+    ],
+  },
+  {
+    id: 'neptune', name: 'Neptune', color: '#4a6dff', radius: 2.1, a: 126, e: 0.009, incl: 1.8, node: 131.8, peri: 45,
+    L0: 304.88, period: 60190, rotDays: 0.6713, tilt: 28.3, tex: 'neptune', view: 13,
+    atmos: { color: [0.3, 0.5, 1], power: 3, strength: 0.7, scale: 1.045 },
+    tagline: 'The windswept deep blue',
+    stats: [['Diameter', '49,244 km'], ['From Sun', '4.5 billion km'], ['Day', '16 h 6 m'], ['Year', '164.8 Earth years'], ['Moons', '16'], ['Avg. temp', '−200 °C'], ['Gravity', '11.2 m/s²'], ['Top winds', '2,100 km/h']],
+    about: 'The farthest planet from the Sun: a dark, cold and stormy ice giant with the fastest winds in the solar system.',
+    fact: 'Neptune completed its first orbit since its discovery in 1846 only in 2011.',
+    moons: [
+      moon({
+        id: 'triton', name: 'Triton', color: '#e3cfc8', radius: 0.3, a: 5, period: -5.877, incl: 20, tex: 'triton', bump: 1.2, view: 1.4, L0: 90,
+        tagline: 'The backwards moon',
+        stats: [['Diameter', '2,707 km'], ['Orbit', '354,800 km from Neptune'], ['Period', '5.9 days (retrograde)'], ['Surface temp', '−235 °C']],
+        about: 'Neptune’s largest moon orbits backwards, a sign it was captured from the Kuiper belt. Nitrogen geysers erupt across its icy surface.',
+        fact: 'At −235 °C it is one of the coldest places ever measured by a spacecraft.',
+      }),
+    ],
+  },
+];
+
+export const DWARFS = [
+  {
+    id: 'ceres', name: 'Ceres', kind: 'dwarf', color: '#a79e94', radius: 0.26, a: 44, e: 0.08, incl: 10.6, node: 80.3, peri: 154,
+    L0: 100, period: 1682, rotDays: 0.378, tilt: 4, tex: 'ceres', bump: 1.5, view: 2.4,
+    tagline: 'King of the asteroid belt',
+    stats: [['Diameter', '939 km'], ['From Sun', '413 million km'], ['Day', '9 h 4 m'], ['Year', '4.6 Earth years'], ['Moons', '0'], ['Avg. temp', '−105 °C'], ['Gravity', '0.28 m/s²'], ['Region', 'Asteroid belt']],
+    about: 'The largest object in the asteroid belt and the only dwarf planet in the inner solar system. NASA’s Dawn spacecraft found bright salt deposits in its craters.',
+    fact: 'Ceres holds about a third of the entire mass of the asteroid belt.',
+  },
+  {
+    id: 'pluto', name: 'Pluto', kind: 'dwarf', color: '#d9b99b', radius: 0.42, a: 142, e: 0.25, incl: 17, node: 110.3, peri: 224,
+    L0: 238.9, period: 90560, rotDays: 6.387, tilt: 122.5, tex: 'pluto', bump: 1.5, view: 3,
+    tagline: 'The beloved dwarf',
+    stats: [['Diameter', '2,377 km'], ['From Sun', '5.9 billion km'], ['Day', '6.4 Earth days'], ['Year', '248 Earth years'], ['Moons', '5'], ['Avg. temp', '−230 °C'], ['Gravity', '0.62 m/s²'], ['Region', 'Kuiper belt']],
+    about: 'Once the ninth planet, now the best-known dwarf planet. NASA’s New Horizons flew past in 2015 and revealed mountains of water ice and a heart-shaped plain of nitrogen ice.',
+    fact: 'Pluto has not finished even one orbit since its discovery in 1930.',
+    moons: [
+      moon({
+        id: 'charon', name: 'Charon', color: '#a9a39e', radius: 0.2, a: 1.15, period: 6.387, tex: 'charon', bump: 1.3, view: 1, L0: 60,
+        tagline: 'Pluto’s giant companion',
+        stats: [['Diameter', '1,212 km'], ['Orbit', '19,600 km from Pluto'], ['Period', '6.4 days'], ['Gravity', '0.29 m/s²']],
+        about: 'Pluto’s largest moon, so big that Pluto and Charon orbit a point in space between them.',
+        fact: 'Pluto and Charon are tidally locked to each other, so each always shows the same face.',
+      }),
+    ],
+  },
+  {
+    id: 'haumea', name: 'Haumea', kind: 'dwarf', color: '#d7d9e0', radius: 0.32, a: 154, e: 0.19, incl: 28, node: 122, peri: 240,
+    L0: 215, period: 103400, rotDays: 0.163, tilt: 0, tex: 'haumea', view: 2.6,
+    tagline: 'The spinning egg',
+    stats: [['Diameter', '~1,632 km'], ['From Sun', '6.5 billion km'], ['Day', '3.9 hours'], ['Year', '285 Earth years'], ['Moons', '2'], ['Rings', 'Yes'], ['Shape', 'Elongated'], ['Region', 'Kuiper belt']],
+    about: 'An egg-shaped dwarf planet that spins once every 4 hours, one of the fastest rotations of any large object. It has two moons and a thin ring.',
+    fact: 'Haumea’s rapid spin stretched it into a football-like ellipsoid.',
+  },
+  {
+    id: 'makemake', name: 'Makemake', kind: 'dwarf', color: '#c98765', radius: 0.31, a: 164, e: 0.16, incl: 29, node: 79, peri: 297,
+    L0: 160, period: 111800, rotDays: 0.947, tilt: 0, tex: 'makemake', bump: 1, view: 2.6,
+    tagline: 'The reddish ice world',
+    stats: [['Diameter', '~1,430 km'], ['From Sun', '6.8 billion km'], ['Day', '~22.8 hours'], ['Year', '305 Earth years'], ['Moons', '1'], ['Surface', 'Methane ice'], ['Colour', 'Reddish'], ['Region', 'Kuiper belt']],
+    about: 'A reddish dwarf planet in the Kuiper belt and one of the brightest objects there, covered in frozen methane.',
+    fact: 'It is named after the creator god of the Rapa Nui people, and was found shortly after Easter 2005.',
+  },
+  {
+    id: 'eris', name: 'Eris', kind: 'dwarf', color: '#e6e6e0', radius: 0.42, a: 184, e: 0.44, incl: 44, node: 36, peri: 187,
+    L0: 205, period: 204200, rotDays: 1.08, tilt: 0, tex: 'eris', bump: 1, view: 3,
+    tagline: 'The one that demoted Pluto',
+    stats: [['Diameter', '2,326 km'], ['From Sun', '10.1 billion km (avg.)'], ['Day', '~26 hours'], ['Year', '559 Earth years'], ['Moons', '1 (Dysnomia)'], ['Avg. temp', '−240 °C'], ['Mass', '27% more than Pluto'], ['Region', 'Scattered disc']],
+    about: 'The most massive known dwarf planet, slightly smaller than Pluto but denser. Its discovery in 2005 sparked the debate that led to Pluto being reclassified.',
+    fact: 'One year on Eris lasts about 559 Earth years.',
+  },
+];
+
+export const ROOTS = [SUN, ...PLANETS, ...DWARFS];
+export const KIND_LABEL = { star: 'Star', planet: 'Planet', dwarf: 'Dwarf planet', moon: 'Moon' };

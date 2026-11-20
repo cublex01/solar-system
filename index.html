@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Solar System 3D</title>
+  <meta name="description" content="An interactive 3D solar system: explore every planet, dwarf planet and major moon." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="src/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="labels"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <div>
+        <h1>Solar System</h1>
+        <p>Interactive 3D explorer</p>
+      </div>
+    </div>
+    <div class="toggles">
+      <button class="tbtn on" id="tgOrbits" title="Toggle orbit lines (O)">Orbits</button>
+      <button class="tbtn on" id="tgLabels" title="Toggle labels (L)">Labels</button>
+      <button class="tbtn on" id="tgBelts" title="Toggle asteroid and Kuiper belts (B)">Belts</button>
+    </div>
+  </header>
+
+  <div id="hint" class="hint">Drag to orbit · Scroll to zoom · Click a world</div>
+
+  <aside id="panel" class="panel hidden" aria-live="polite"></aside>
+
+  <div class="bottom">
+    <div class="time" id="time">
+      <button id="btnSlower" title="Slower ([)" aria-label="Slower">−</button>
+      <button id="btnPlay" class="play" title="Pause / play (Space)" aria-label="Pause"></button>
+      <button id="btnFaster" title="Faster (])" aria-label="Faster">+</button>
+      <div class="timeinfo"><b id="dateLabel">–</b><span id="speedLabel">–</span></div>
+      <button id="btnNow" class="small" title="Jump to today">Today</button>
+    </div>
+    <nav id="dock" class="dock" aria-label="Bodies"></nav>
+  </div>
+
+  <div id="loader">
+    <div class="loader-card">
+      <div class="orb"></div>
+      <h2>Building the solar system</h2>
+      <div class="bar"><i id="barFill"></i></div>
+      <p id="loaderText">Starting up…</p>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
