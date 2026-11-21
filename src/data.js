@@ -118,7 +118,7 @@ export const PLANETS = [
   },
   {
     id: 'saturn', name: 'Saturn', kind: 'planet', color: '#ead6a6', radius: 3.6, a: 80, e: 0.056, incl: 2.5, node: 113.7, peri: 92.4,
-    L0: 49.94, period: 10759, rotDays: 0.444, tilt: 26.7, tex: 'saturn', view: 32, rings: { type: 'saturn', inner: 1.24, outer: 2.32 },
+    L0: 49.94, period: 10759, rotDays: 0.444, tilt: 26.7, tex: 'saturn', view: 42, rings: { type: 'saturn', inner: 1.24, outer: 2.32 },
     atmos: { color: [0.95, 0.85, 0.6], power: 3.4, strength: 0.3, scale: 1.035 },
     tagline: 'Lord of the rings',
     stats: [['Diameter', '116,460 km'], ['From Sun', '1.43 billion km'], ['Day', '10 h 34 m'], ['Year', '29.4 Earth years'], ['Moons', '145+'], ['Cloud-top temp', '−140 °C'], ['Gravity', '10.4 m/s²'], ['Atmosphere', '96% H₂, 3% He']],
@@ -126,14 +126,42 @@ export const PLANETS = [
     fact: 'Saturn is less dense than water, so it would float in a bathtub big enough to hold it.',
     moons: [
       moon({
-        id: 'rhea', name: 'Rhea', color: '#cfcfcf', radius: 0.2, a: 10.4, period: 4.518, tex: 'rhea', view: 0.9, L0: 80,
+        id: 'mimas', name: 'Mimas', color: '#bdbdbd', radius: 0.16, a: 8.9, period: 0.942, tex: 'rhea', view: 0.8, L0: 15,
+        tagline: 'The “Death Star” moon',
+        stats: [['Diameter', '396 km'], ['Orbit', '185,540 km from Saturn'], ['Period', '0.94 days'], ['Gravity', '0.06 m/s²']],
+        about: 'A small icy moon dominated by Herschel crater, an impact scar about a third as wide as the moon itself, which gives it a Death Star look.',
+        fact: 'Herschel crater is about 130 km across.',
+      }),
+      moon({
+        id: 'enceladus', name: 'Enceladus', color: '#f2f6ff', radius: 0.17, a: 9.7, period: 1.37, tex: 'eris', view: 0.8, L0: 100,
+        tagline: 'The geyser moon',
+        stats: [['Diameter', '504 km'], ['Orbit', '238,040 km from Saturn'], ['Period', '1.37 days'], ['Gravity', '0.11 m/s²']],
+        about: 'A snow-white moon that shoots geysers of water ice from cracks near its south pole, feeding Saturn’s E ring. A salty ocean lies hidden beneath its shell.',
+        fact: 'Enceladus reflects nearly all of the sunlight that hits it, making it one of the brightest worlds in the solar system.',
+      }),
+      moon({
+        id: 'tethys', name: 'Tethys', color: '#dcdcdc', radius: 0.26, a: 10.7, period: 1.888, tex: 'rhea', view: 1, L0: 190,
+        tagline: 'The canyon moon',
+        stats: [['Diameter', '1,062 km'], ['Orbit', '294,670 km from Saturn'], ['Period', '1.89 days'], ['Gravity', '0.15 m/s²']],
+        about: 'An icy moon made almost entirely of water ice, scarred by Ithaca Chasma, a giant canyon running most of the way around it.',
+        fact: 'Tethys has very little rock inside, so it is lighter than most moons its size.',
+      }),
+      moon({
+        id: 'dione', name: 'Dione', color: '#cfcfd2', radius: 0.27, a: 11.8, period: 2.737, tex: 'rhea', view: 1, L0: 280,
+        tagline: 'The wispy-cliff moon',
+        stats: [['Diameter', '1,123 km'], ['Orbit', '377,420 km from Saturn'], ['Period', '2.74 days'], ['Gravity', '0.23 m/s²']],
+        about: 'An icy, cratered moon with bright wispy cliffs. Cassini data hint at a possible ocean deep beneath its crust.',
+        fact: 'Dione shares its orbit with two tiny moons, Helene and Polydeuces.',
+      }),
+      moon({
+        id: 'rhea', name: 'Rhea', color: '#cfcfcf', radius: 0.2, a: 13, period: 4.518, tex: 'rhea', view: 0.9, L0: 80,
         tagline: 'The icy second giant',
         stats: [['Diameter', '1,527 km'], ['Orbit', '527,000 km from Saturn'], ['Period', '4.5 days'], ['Gravity', '0.26 m/s²']],
         about: 'Saturn’s second-largest moon, an icy, heavily cratered world made mostly of water ice.',
         fact: 'Rhea’s density is only about 1.2 times that of water.',
       }),
       moon({
-        id: 'titan', name: 'Titan', color: '#e0a64a', radius: 0.52, a: 13.2, period: 15.945, tex: 'titan', view: 2.2, L0: 200,
+        id: 'titan', name: 'Titan', color: '#e0a64a', radius: 0.52, a: 16, period: 15.945, tex: 'titan', view: 2.2, L0: 200,
         atmos: { color: [1, 0.62, 0.22], power: 2.4, strength: 0.9, scale: 1.12 },
         tagline: 'A moon with weather',
         stats: [['Diameter', '5,150 km'], ['Orbit', '1.22 million km from Saturn'], ['Period', '15.9 days'], ['Atmosphere', '95% nitrogen']],
@@ -141,7 +169,7 @@ export const PLANETS = [
         fact: 'Titan is the only moon with a dense atmosphere, and the Huygens probe landed on it in 2005.',
       }),
       moon({
-        id: 'iapetus', name: 'Iapetus', color: '#a8a39b', radius: 0.22, a: 17.5, incl: 8, period: 79.32, tex: 'iapetus', view: 1, L0: 300,
+        id: 'iapetus', name: 'Iapetus', color: '#a8a39b', radius: 0.22, a: 20.5, incl: 8, period: 79.32, tex: 'iapetus', view: 1, L0: 300,
         tagline: 'The two-faced moon',
         stats: [['Diameter', '1,469 km'], ['Orbit', '3.56 million km from Saturn'], ['Period', '79.3 days'], ['Gravity', '0.22 m/s²']],
         about: 'Famous for its two-tone face: one hemisphere is as dark as coal, the other as bright as snow.',
@@ -151,7 +179,7 @@ export const PLANETS = [
   },
   {
     id: 'uranus', name: 'Uranus', color: '#9fe3e6', radius: 2.2, a: 104, e: 0.047, incl: 0.8, node: 74, peri: 170.9,
-    L0: 313.23, period: 30687, rotDays: 0.7183, tilt: 97.77, tex: 'uranus', view: 14, rings: { type: 'uranus', inner: 1.6, outer: 2.1 },
+    L0: 313.23, period: 30687, rotDays: 0.7183, tilt: 97.77, tex: 'uranus', view: 20, rings: { type: 'uranus', inner: 1.6, outer: 2.1 },
     atmos: { color: [0.55, 0.9, 0.95], power: 3, strength: 0.55, scale: 1.045 },
     tagline: 'The sideways ice giant',
     stats: [['Diameter', '50,724 km'], ['From Sun', '2.87 billion km'], ['Day', '17 h 14 m'], ['Year', '84 Earth years'], ['Moons', '28'], ['Avg. temp', '−195 °C'], ['Gravity', '8.69 m/s²'], ['Axial tilt', '97.8°']],
@@ -159,14 +187,35 @@ export const PLANETS = [
     fact: 'Uranus was the first planet found with a telescope, by William Herschel in 1781.',
     moons: [
       moon({
-        id: 'titania', name: 'Titania', color: '#b9b0a6', radius: 0.2, a: 5.4, period: 8.706, tex: 'rhea', view: 0.9, L0: 40,
+        id: 'miranda', name: 'Miranda', color: '#b9b4ae', radius: 0.13, a: 5.1, period: 1.413, tex: 'rhea', view: 0.7, L0: 150,
+        tagline: 'The patchwork moon',
+        stats: [['Diameter', '471 km'], ['Orbit', '129,900 km from Uranus'], ['Period', '1.41 days'], ['Gravity', '0.08 m/s²']],
+        about: 'A small moon with a jumbled patchwork surface of canyons, ridges and terraces, as if it had been broken apart and pulled back together.',
+        fact: 'Its Verona Rupes cliff may be about 20 km high, far taller than anything on Earth.',
+      }),
+      moon({
+        id: 'ariel', name: 'Ariel', color: '#cfc8c0', radius: 0.17, a: 5.9, period: 2.52, tex: 'rhea', view: 0.8, L0: 250,
+        tagline: 'The bright valley moon',
+        stats: [['Diameter', '1,158 km'], ['Orbit', '190,900 km from Uranus'], ['Period', '2.52 days'], ['Gravity', '0.27 m/s²']],
+        about: 'The brightest of Uranus’s large moons, with long valleys and relatively smooth plains.',
+        fact: 'Ariel is named after a spirit in Shakespeare’s The Tempest.',
+      }),
+      moon({
+        id: 'umbriel', name: 'Umbriel', color: '#7d776f', radius: 0.17, a: 6.7, period: 4.144, tex: 'callisto', view: 0.8, L0: 330,
+        tagline: 'The dark moon',
+        stats: [['Diameter', '1,169 km'], ['Orbit', '266,000 km from Uranus'], ['Period', '4.14 days'], ['Gravity', '0.20 m/s²']],
+        about: 'The darkest of Uranus’s large moons, an ancient heavily cratered world with a mysterious bright ring inside Wunda crater.',
+        fact: 'Wunda crater’s bright ring is about 131 km across.',
+      }),
+      moon({
+        id: 'titania', name: 'Titania', color: '#b9b0a6', radius: 0.2, a: 7.6, period: 8.706, tex: 'rhea', view: 0.9, L0: 40,
         tagline: 'Queen of Uranus’s moons',
         stats: [['Diameter', '1,578 km'], ['Orbit', '436,000 km from Uranus'], ['Period', '8.7 days'], ['Gravity', '0.38 m/s²']],
         about: 'The largest moon of Uranus, an icy world with huge canyons and cliffs.',
         fact: 'It is named after the queen of the fairies in Shakespeare’s A Midsummer Night’s Dream.',
       }),
       moon({
-        id: 'oberon', name: 'Oberon', color: '#a69c92', radius: 0.19, a: 6.9, period: 13.46, tex: 'callisto', view: 0.9, L0: 210,
+        id: 'oberon', name: 'Oberon', color: '#a69c92', radius: 0.19, a: 8.8, period: 13.46, tex: 'callisto', view: 0.9, L0: 210,
         tagline: 'The outer moon',
         stats: [['Diameter', '1,523 km'], ['Orbit', '584,000 km from Uranus'], ['Period', '13.5 days'], ['Gravity', '0.35 m/s²']],
         about: 'The outermost of Uranus’s large moons, an old, dark and heavily cratered world.',
@@ -183,6 +232,13 @@ export const PLANETS = [
     about: 'The farthest planet from the Sun: a dark, cold and stormy ice giant with the fastest winds in the solar system.',
     fact: 'Neptune completed its first orbit since its discovery in 1846 only in 2011.',
     moons: [
+      moon({
+        id: 'proteus', name: 'Proteus', color: '#8c8782', radius: 0.13, a: 3.5, period: 1.122, tex: 'rockmoon', view: 0.7, L0: 200,
+        tagline: 'The dark lump',
+        stats: [['Diameter', '420 km'], ['Orbit', '117,600 km from Neptune'], ['Period', '1.12 days'], ['Gravity', '0.07 m/s²']],
+        about: 'Neptune’s second-largest moon, a dark, blocky and heavily cratered body that is nearly as big as an object can be without pulling itself round.',
+        fact: 'Proteus was discovered by Voyager 2 in 1989.',
+      }),
       moon({
         id: 'triton', name: 'Triton', color: '#e3cfc8', radius: 0.3, a: 5, period: -5.877, incl: 20, tex: 'triton', bump: 1.2, view: 1.4, L0: 90,
         tagline: 'The backwards moon',
@@ -246,5 +302,89 @@ export const DWARFS = [
   },
 ];
 
-export const ROOTS = [SUN, ...PLANETS, ...DWARFS];
-export const KIND_LABEL = { star: 'Star', planet: 'Planet', dwarf: 'Dwarf planet', moon: 'Moon' };
+// ---------- spacecraft, comets and regions ----------
+const J2000 = Date.UTC(2000, 0, 1, 12);
+export const dayOf = (y, m, d) => (Date.UTC(y, m - 1, d, 12) - J2000) / 864e5; // days since J2000
+
+export const ISS = {
+  id: 'iss', name: 'ISS', kind: 'craft', color: '#9fd0ff', radius: 0.09, rTrue: 0.00012, view: 0.5, model: 'iss',
+  attach: 'tilt', a: 1.75, aTrue: 0.006779, incl: 51.6, period: 0.0645,
+  tagline: 'Home in low Earth orbit',
+  stats: [['Altitude', '~408 km'], ['Speed', '7.66 km/s (27,600 km/h)'], ['Orbit time', '92.9 minutes'], ['Crew', '7 typical'], ['Length', '109 m'], ['Continuously crewed', 'Since Nov 2000']],
+  about: 'The International Space Station is a football-field-sized laboratory built by five space agencies. Astronauts have lived aboard it continuously since November 2000.',
+  fact: 'The crew sees about 16 sunrises and 16 sunsets every day.',
+};
+export const JWST = {
+  id: 'jwst', name: 'James Webb', kind: 'craft', color: '#ffd76a', radius: 0.2, rTrue: 0.00015, view: 1.1, model: 'jwst',
+  attach: 'holder', l2: { vis: 5.8, tru: 1.5 },
+  tagline: 'Looking back to the first galaxies',
+  stats: [['Launched', 'Dec 25, 2021'], ['Location', 'Sun–Earth L2 point'], ['Distance', '~1.5 million km from Earth'], ['Mirror', '6.5 m, gold-coated'], ['Observes', 'Infrared light'], ['Instrument temp', '≈ −233 °C']],
+  about: 'The largest space telescope ever launched. It sits at the L2 point, where Earth always shields it from the Sun, and sees the universe in infrared. Its position here is exaggerated so you can see it.',
+  fact: 'Its sunshield is about the size of a tennis court, and has five layers thinner than a human hair.',
+};
+PLANETS.find((p) => p.id === 'earth').moons.push(ISS, JWST);
+
+export const VOYAGERS = [
+  {
+    id: 'voyager1', name: 'Voyager 1', kind: 'craft', color: '#ffd27a', radius: 0.22, rTrue: 0.0004, view: 1.2, model: 'voyager',
+    t0: dayOf(1977, 9, 5), lon: 256, lat: 35, rate: 3.57, startLon: 190,
+    way: [[dayOf(1977, 9, 5), 1], [dayOf(1979, 3, 5), 5.2], [dayOf(1980, 11, 12), 9.5], [dayOf(2012, 8, 25), 121]],
+    tagline: 'The farthest human-made object',
+    stats: [['Launched', 'Sep 5, 1977'], ['Speed', '17 km/s (61,000 km/h)'], ['Status', 'Interstellar space'], ['Left heliosphere', 'Aug 2012'], ['Visited', 'Jupiter, Saturn'], ['Power', 'Nuclear (RTG)']],
+    about: 'Humanity’s most distant spacecraft. After flying past Jupiter and Saturn it crossed into interstellar space in 2012 and is still sending data home. The route shown is schematic.',
+    fact: 'Voyager 1 carries a golden record with sounds and pictures of Earth for anyone who might find it.',
+  },
+  {
+    id: 'voyager2', name: 'Voyager 2', kind: 'craft', color: '#ffb36b', radius: 0.22, rTrue: 0.0004, view: 1.2, model: 'voyager',
+    t0: dayOf(1977, 8, 20), lon: 292, lat: -48, rate: 3.25, startLon: 215,
+    way: [[dayOf(1977, 8, 20), 1], [dayOf(1979, 7, 9), 5.2], [dayOf(1981, 8, 25), 9.5], [dayOf(1986, 1, 24), 19.2], [dayOf(1989, 8, 25), 30.1], [dayOf(2018, 11, 5), 119]],
+    tagline: 'The grand tour veteran',
+    stats: [['Launched', 'Aug 20, 1977'], ['Speed', '15 km/s (54,000 km/h)'], ['Status', 'Interstellar space'], ['Left heliosphere', 'Nov 2018'], ['Visited', 'Jupiter, Saturn, Uranus, Neptune'], ['Power', 'Nuclear (RTG)']],
+    about: 'The only spacecraft ever to visit all four giant planets. It flew past Uranus in 1986 and Neptune in 1989 and later entered interstellar space. The route shown is schematic.',
+    fact: 'Voyager 2 launched 16 days before Voyager 1, yet Voyager 1 is faster and farther out.',
+  },
+];
+
+export const COMETS = [
+  {
+    id: 'halley', name: 'Halley’s Comet', kind: 'comet', color: '#9fd8ff', radius: 0.14, rTrue: 0.0000075, view: 1.4,
+    el: { a: 17.834, e: 0.96714, incl: 162.26, node: 58.42, w: 111.33, tp: dayOf(1986, 2, 9), period: 27510 },
+    tagline: 'The famous returner',
+    stats: [['Period', '75–76 years'], ['Last perihelion', 'Feb 9, 1986'], ['Next perihelion', 'Jul 28, 2061'], ['Nucleus', '15 × 8 km'], ['Closest to Sun', '0.59 AU'], ['Orbit', 'Retrograde']],
+    about: 'The most famous comet. It returns to the inner solar system every 75–76 years, growing a glowing tail that always points away from the Sun, pushed by the solar wind.',
+    fact: 'Mark Twain was born two weeks before the 1835 appearance and died the day after the 1910 one, just as he had predicted.',
+  },
+  {
+    id: 'encke', name: 'Comet Encke', kind: 'comet', color: '#b4f0c8', radius: 0.12, rTrue: 0.0000024, view: 1.2,
+    el: { a: 2.2147, e: 0.8483, incl: 11.78, node: 334.57, w: 186.54, tp: dayOf(2023, 10, 22), period: 1204.6 },
+    tagline: 'The 3.3-year speedster',
+    stats: [['Period', '3.3 years'], ['Last perihelion', 'Oct 22, 2023'], ['Next perihelion', 'Early 2027'], ['Nucleus', '~4.8 km'], ['Closest to Sun', '0.34 AU'], ['Meteors', 'Taurids']],
+    about: 'A small comet with the shortest orbit of any bright comet: it circles the Sun every 3.3 years. Its dust trail causes the Taurid meteor showers.',
+    fact: 'Encke was the second comet ever recognised as returning on a regular orbit, after Halley.',
+  },
+];
+
+export const REGIONS = [
+  {
+    id: 'asteroid-belt', name: 'Asteroid Belt', kind: 'region', color: '#b4a898', radius: 1, belt: 'asteroid', view: 120,
+    tagline: 'The rocky band between Mars and Jupiter',
+    stats: [['Location', '2.2–3.2 AU from the Sun'], ['Large asteroids', '1+ million over 1 km'], ['Total mass', '~4% of the Moon'], ['Largest', 'Ceres (939 km)'], ['Typical spacing', '100,000s of km'], ['Visited by', 'Dawn, Galileo, OSIRIS-REx…']],
+    about: 'Millions of rocky leftovers from the birth of the solar system, held back from forming a planet by Jupiter’s gravity. Here the belt is drawn far denser than reality.',
+    fact: 'Despite the movies, asteroids are so far apart that spacecraft fly through the belt with almost no risk of collision.',
+  },
+  {
+    id: 'kuiper-belt', name: 'Kuiper Belt', kind: 'region', color: '#8fb0d8', radius: 1, belt: 'kuiper', view: 330,
+    tagline: 'The icy ring beyond Neptune',
+    stats: [['Location', '30–50 AU from the Sun'], ['Known objects', '100,000s over 100 km'], ['Famous members', 'Pluto, Haumea, Makemake'], ['Made of', 'Ice and rock'], ['Total mass', 'Under 10% of Earth'], ['Visited by', 'New Horizons']],
+    about: 'A vast doughnut of frozen leftovers beyond Neptune, home to Pluto and many other dwarf planets. It is also the source of many short-period comets.',
+    fact: 'In 2019 New Horizons flew past Arrokoth, a snowman-shaped Kuiper belt object and the most distant world ever explored up close.',
+  },
+];
+
+export const ROOTS = [SUN, ...PLANETS, ...DWARFS, ...COMETS, ...VOYAGERS, ...REGIONS];
+export const DOCK_IDS = [
+  'sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', '|',
+  'ceres', 'pluto', 'haumea', 'makemake', 'eris', '|',
+  'halley', 'encke', '|', 'iss', 'jwst', 'voyager1', 'voyager2', '|', 'asteroid-belt', 'kuiper-belt',
+];
+export const KIND_LABEL = { star: 'Star', planet: 'Planet', dwarf: 'Dwarf planet', moon: 'Moon', craft: 'Spacecraft', comet: 'Comet', region: 'Region' };

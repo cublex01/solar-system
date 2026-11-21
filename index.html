@@ -4,11 +4,12 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Solar System 3D</title>
-  <meta name="description" content="An interactive 3D solar system: explore every planet, dwarf planet and major moon." />
+  <meta name="description" content="An interactive 3D solar system: explore every planet, dwarf planet, major moon, spacecraft and comet." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="src/style.css" />
+  <link rel="stylesheet" href="src/tools.css" />
   <script type="importmap">
     {
       "imports": {
@@ -31,13 +32,39 @@
       </div>
     </div>
     <div class="toggles">
-      <button class="tbtn on" id="tgOrbits" title="Toggle orbit lines (O)">Orbits</button>
-      <button class="tbtn on" id="tgLabels" title="Toggle labels (L)">Labels</button>
-      <button class="tbtn on" id="tgBelts" title="Toggle asteroid and Kuiper belts (B)">Belts</button>
+      <button class="tbtn on" data-toggle="orbits" title="Toggle orbit lines (O)">Orbits</button>
+      <button class="tbtn on" data-toggle="labels" title="Toggle labels (L)">Labels</button>
+      <button class="tbtn on" data-toggle="belts" title="Toggle asteroid and Kuiper belts (B)">Belts</button>
+      <button class="tbtn" data-toggle="scale" title="Switch between compressed and true-to-scale sizes and distances (S)">True scale</button>
+      <button class="tbtn tools" id="btnTools" aria-haspopup="true">Tools <span aria-hidden="true">▾</span></button>
     </div>
   </header>
 
+  <div id="toolsMenu" class="menu hidden" role="menu">
+    <button data-act="tour"><b>Guided tour</b><small>Fly through the planets</small></button>
+    <button data-act="compare"><b>Compare worlds</b><small>Size and stats side by side</small></button>
+    <button data-act="weight"><b>Weight on other worlds</b><small>What would a scale say?</small></button>
+    <button data-act="quiz"><b>Space quiz</b><small>8 random questions</small></button>
+    <div class="menu-sep"></div>
+    <button class="m-toggle" data-toggle="scale"><b>True scale</b><small>Real sizes and distances (S)</small><i></i></button>
+    <button class="m-toggle on" data-toggle="orbits"><b>Orbit lines</b><small>(O)</small><i></i></button>
+    <button class="m-toggle on" data-toggle="labels"><b>Labels</b><small>(L)</small><i></i></button>
+    <button class="m-toggle on" data-toggle="belts"><b>Asteroid &amp; Kuiper belts</b><small>(B)</small><i></i></button>
+    <div class="menu-sep"></div>
+    <button class="m-toggle" data-toggle="sound"><b>Ambient music</b><small>Generated live</small><i></i></button>
+    <button class="m-toggle" data-toggle="narrate"><b>Read aloud</b><small>Narrate each world</small><i></i></button>
+    <button data-act="shot"><b>Save screenshot</b><small>Download the current view</small></button>
+  </div>
+
   <div id="hint" class="hint">Drag to orbit · Scroll to zoom · Click a world</div>
+
+  <div id="tourBar" class="tourbar hidden">
+    <span id="tourText"></span>
+    <button id="tourPrev" aria-label="Previous stop">‹</button>
+    <button id="tourNext" aria-label="Next stop">›</button>
+    <button id="tourStop" class="end">End tour</button>
+    <div class="tour-progress"><i id="tourFill"></i></div>
+  </div>
 
   <aside id="panel" class="panel hidden" aria-live="polite"></aside>
 
@@ -50,6 +77,13 @@
       <button id="btnNow" class="small" title="Jump to today">Today</button>
     </div>
     <nav id="dock" class="dock" aria-label="Bodies"></nav>
+  </div>
+
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button class="m-close" aria-label="Close">×</button>
+      <div id="modalBody"></div>
+    </div>
   </div>
 
   <div id="loader">
