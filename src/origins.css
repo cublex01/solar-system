@@ -74,6 +74,8 @@
 .origins-btn { background: linear-gradient(90deg, #ffe2a6, #ff9ac8 55%, #9ab8ff) !important; }
 body.in-origins .topbar, body.in-origins .bottom, body.in-origins .panel, body.in-origins #labels { display: none; }
 @media (max-width: 760px) {
+  .o-seg em { display: none; }
+  .o-seg.cur em { display: block; left: auto; right: 0; }
   .o-cards { grid-template-columns: 1fr; }
   .o-card-art { height: 70px; }
   .o-bar.top { height: 52px; }
