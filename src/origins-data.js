@@ -171,6 +171,50 @@ export const JOURNEYS = {
         about: 'These stories belong to many different nations, each with its own language and its own Dreaming, and every place carries its own story. The land itself is held to be the record of creation, kept alive through song, dance, painting and ceremony. This is only a brief, general retelling, best heard from Aboriginal people themselves.', fact: '' },
     ],
   },
+  apollo: {
+    id: 'apollo', group: 'missions', name: 'Apollo 11', title: 'Space missions: Apollo 11, July 1969', color: '#d8d8e8',
+    blurb: 'The first crewed Moon landing: launch, the three-day coast, the landing in the Sea of Tranquility, and the trip home. Four chapters.',
+    chapters: [
+      { id: 'o-apo-1', scene: 'apolloLaunch', name: 'Liftoff', tagline: 'July 16, 1969, Florida', ref: 'Saturn V',
+        about: 'On July sixteenth, 1969, a Saturn V rocket lifted off from Florida carrying Neil Armstrong, Buzz Aldrin and Michael Collins. It was the most powerful rocket ever flown, and in under twelve minutes it placed Apollo 11 in orbit around the Earth.', fact: '' },
+      { id: 'o-apo-2', scene: 'apolloTrans', name: 'Three days to the Moon', tagline: 'July 16 to 19', ref: 'Translunar coast',
+        about: 'After circling Earth, the third stage fired again and sent the crew toward the Moon. They coasted for about three days, nearly four hundred thousand kilometres, and on July nineteenth they slipped into orbit around the Moon.', fact: '' },
+      { id: 'o-apo-3', scene: 'apolloLanding', name: 'The Eagle lands', tagline: 'July 20, 1969', ref: 'Sea of Tranquility',
+        about: 'On July twentieth, Armstrong and Aldrin flew the lunar module Eagle down, while Collins stayed in orbit in Columbia. With little fuel left, Armstrong steered past a field of boulders and landed in the Sea of Tranquility. He radioed Houston that the Eagle had landed.', fact: '' },
+      { id: 'o-apo-4', scene: 'apolloHome', name: 'Home again', tagline: 'July 20 to 24', ref: 'Moonwalk and splashdown',
+        about: 'Armstrong stepped onto the surface first, followed by Aldrin. They spent about two and a half hours outside, collecting rock samples and planting a flag. Then they lifted off, rejoined Collins, and the crew splashed down in the Pacific Ocean on July twenty-fourth.', fact: '' },
+    ],
+  },
+
+  voyager: {
+    id: 'voyager', group: 'missions', name: 'Voyager', title: 'Space missions: Voyager 1 and 2', color: '#9ad0ff',
+    blurb: 'The Grand Tour of the giant planets, the Pale Blue Dot, and two probes now in interstellar space. Positions are schematic. Four chapters.',
+    chapters: [
+      { id: 'o-voy-1', scene: 'voyGrand', name: 'The Grand Tour', tagline: '1977', ref: 'Gravity assists',
+        about: 'In 1977, NASA launched Voyager 2 and then Voyager 1, taking advantage of a rare alignment of the outer planets, which happens about once every one hundred and seventy-five years. It let one spacecraft visit several giant planets, using the gravity of each one to slingshot onward.', fact: '' },
+      { id: 'o-voy-2', scene: 'voyGiants', name: 'Jupiter and Saturn', tagline: '1979 to 1989', ref: 'Planetary flybys',
+        about: 'Voyager 1 reached Jupiter in 1979 and Saturn in 1980, revealing active volcanoes on the moon Io and the fine detail of Saturn’s rings. Voyager 2 followed, then went on to Uranus in 1986 and Neptune in 1989, and is still the only spacecraft ever to visit those two worlds.', fact: '' },
+      { id: 'o-voy-3', scene: 'voyDot', name: 'The Pale Blue Dot', tagline: 'February 1990', ref: 'Family portrait',
+        about: 'In 1990, at the request of the astronomer Carl Sagan, Voyager 1 turned its camera back for a last look. From about six billion kilometres away, Earth appeared as a tiny pale blue dot, less than a single pixel wide, caught in a ray of scattered sunlight.', fact: '' },
+      { id: 'o-voy-4', scene: 'voyInter', name: 'Into interstellar space', tagline: '2012 and 2018', ref: 'The heliosphere',
+        about: 'Voyager 1 crossed into interstellar space in 2012, and Voyager 2 in 2018. Each carries a Golden Record, with sounds and images of Earth. Powered by a slowly fading radioactive source, the two probes have kept sending faint signals from far beyond the edge of the Sun’s influence.', fact: '' },
+    ],
+  },
+
+  cassini: {
+    id: 'cassini', group: 'missions', name: 'Cassini–Huygens', title: 'Space missions: Cassini at Saturn', color: '#e8c88a',
+    blurb: 'Thirteen years at Saturn: Huygens landing on Titan, the jets of Enceladus, and a planned final dive. Four chapters.',
+    chapters: [
+      { id: 'o-cas-1', scene: 'casSaturn', name: 'Arrival at Saturn', tagline: '1997 to 2004', ref: 'Cassini–Huygens',
+        about: 'Cassini, carrying the European Huygens probe, launched in 1997. After seven years and flybys of Venus, Earth and Jupiter, it reached Saturn in 2004, and became the first spacecraft ever to orbit the ringed planet.', fact: '' },
+      { id: 'o-cas-2', scene: 'casTitan', name: 'Huygens lands on Titan', tagline: 'January 14, 2005', ref: 'Descent through the haze',
+        about: 'In January 2005, the Huygens probe parachuted through the thick orange haze of Titan, Saturn’s largest moon, and touched down on the surface. It remains the most distant landing ever made. It showed dry riverbeds, and Cassini’s radar later found lakes of liquid methane.', fact: '' },
+      { id: 'o-cas-3', scene: 'casEnceladus', name: 'The jets of Enceladus', tagline: '2005 onward', ref: 'Plumes at the south pole',
+        about: 'Cassini found jets of ice and water vapour erupting from cracks near the south pole of Enceladus, a small, icy moon. Flying through them, it detected salty water and organic molecules, which suggest a hidden ocean beneath the ice.', fact: '' },
+      { id: 'o-cas-4', scene: 'casFinale', name: 'The Grand Finale', tagline: 'September 15, 2017', ref: 'Final dive',
+        about: 'After thirteen years, Cassini was running low on fuel. To protect moons that might harbour life, the mission was ended on purpose. In 2017 it dived between Saturn and its rings, then plunged into the planet’s atmosphere, sending data until the very end.', fact: '' },
+    ],
+  },
 };
 
 export const ORIGIN_CHAPTERS = Object.values(JOURNEYS).flatMap((j) => j.chapters);

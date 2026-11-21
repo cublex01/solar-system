@@ -1894,6 +1894,7 @@ let frameN = 0;
 let perfAcc = 0, perfN = 0, perfCool = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (api.hold) { last = now; return; } // Origins is playing: leave the whole GPU to it
   const raw = Math.min((now - last) / 1000, 0.1);
   last = now;
   dtS += (raw - dtS) * 0.22; // low-pass the frame time so tiny hitches do not show as motion jitter
