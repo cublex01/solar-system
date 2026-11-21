@@ -75,6 +75,24 @@ export const JOURNEYS = {
         about: 'Adam and his wife felt regret and asked for forgiveness. Adam received words from his Lord, and God accepted his repentance, for he is the Forgiving and Merciful. They were sent down to earth, where, in the Quran’s account, humanity began with mercy.', fact: '' },
     ],
   },
+  future: {
+    id: 'future', name: 'Earth’s future', title: 'The future of the Earth', color: '#ff9a6b',
+    blurb: 'Where our planet is headed over billions of years, as scientists project it. Six chapters, from the Moon drifting away to the Sun’s quiet end.',
+    chapters: [
+      { id: 'o-fut-1', short: '0.5 bn', scene: 'moonaway', name: 'The Moon drifts away', tagline: 'Over the next billion years', ref: 'Tidal recession',
+        about: 'The Moon is slowly leaving us, by about four centimetres every year, roughly as fast as a fingernail grows. Tides are the cause. Over hundreds of millions of years it will look smaller in our sky, and total solar eclipses, which need the Moon to look as big as the Sun, will one day stop happening.', fact: '' },
+      { id: 'o-fut-2', short: '1 bn', scene: 'warmsun', name: 'A brighter Sun', tagline: 'In about one billion years', ref: 'Stellar evolution',
+        about: 'The Sun is slowly getting brighter, by roughly ten percent every billion years. Scientists project that in about a billion years, that extra heat will make Earth too warm for its oceans to last. Water vapour is a powerful greenhouse gas, so the warming feeds on itself, and the seas begin to evaporate.', fact: '' },
+      { id: 'o-fut-3', short: '1.5 bn', scene: 'dryearth', name: 'The last oceans', tagline: 'Between one and two billion years from now', ref: 'Runaway greenhouse',
+        about: 'Later, the oceans are projected to disappear completely. Without water, most life would struggle to survive. Simple microbes might linger longest, deep underground. Earth would become a dry, hot world, a little like Venus is today, under a much larger and brighter Sun.', fact: '' },
+      { id: 'o-fut-4', short: '4.5 bn', scene: 'andromeda', name: 'Andromeda arrives', tagline: 'In about four and a half billion years', ref: 'Milky Way and Andromeda',
+        about: 'Our galaxy, the Milky Way, is falling toward its neighbour, the Andromeda galaxy. In about four and a half billion years, they are expected to merge into one larger galaxy. Space between stars is so vast that very few stars will actually collide, though the night sky would look very different.', fact: '' },
+      { id: 'o-fut-5', short: '5 bn', scene: 'redgiant', name: 'The Sun swells', tagline: 'In about five billion years', ref: 'Red giant phase',
+        about: 'When the Sun runs out of hydrogen in its core, it will swell into a red giant, far wider than it is now. It is expected to swallow Mercury and Venus. Whether it reaches Earth is uncertain, but our planet would be scorched either way.', fact: '' },
+      { id: 'o-fut-6', short: '7.5 bn', scene: 'whitedwarf', name: 'A quiet end', tagline: 'About seven and a half billion years from now', ref: 'Planetary nebula and white dwarf',
+        about: 'The Sun will then shed its outer layers into space, forming a glowing shell called a planetary nebula. What is left is a white dwarf, a hot ember about the size of Earth, which will slowly cool for trillions of years. The material it scatters may one day become new stars, and new worlds.', fact: '' },
+    ],
+  },
 };
 
 export const ORIGIN_CHAPTERS = Object.values(JOURNEYS).flatMap((j) => j.chapters);

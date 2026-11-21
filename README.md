@@ -49,7 +49,7 @@ Then open <http://localhost:8766/>.
   dinosaurs and the asteroid, humans), **Genesis** (the seven days, Adam and Eve in Eden) and **the Quran** (the heavens
   and the earth, the seven heavens, Adam from clay, the angels, the Garden, forgiveness). Each is told on its own terms.
   God is shown only as light, Genesis figures are faceless silhouettes, and in the Quran's account Adam and the angels
-  are light only. Space pauses, ←/→ skip chapters, Esc closes.
+  are light only. A fourth journey, **Earth's future**, follows scientists' projections: the Moon drifting away, a brighter Sun, the last oceans, Andromeda's arrival, the red-giant Sun and a quiet white-dwarf end. Space pauses, ←/→ skip chapters, Esc closes.
 - **Tools:** guided tour, compare worlds, weight calculator, quiz, constellations, ambient music, read-aloud,
   screenshots, and shareable links that remember the world, date, speed and scale.
 

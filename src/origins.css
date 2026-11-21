@@ -45,12 +45,13 @@
 .o-kicker { display: block; font: 600 11px var(--display); letter-spacing: 0.3em; text-transform: uppercase; color: #c9cfe6; }
 .o-menu h2 { margin: 8px 0 8px; font: 700 clamp(28px, 5vw, 48px) var(--display); }
 .o-lead { margin: 0 auto 22px; max-width: 620px; color: #d6dcf0; line-height: 1.55; font-size: 15px; }
-.o-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; text-align: left; }
+.o-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; text-align: left; }
 .o-card { border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 18px; overflow: hidden; background: rgba(14, 16, 30, 0.78); backdrop-filter: blur(14px); display: flex; flex-direction: column; transition: transform 0.2s, border-color 0.2s; }
 .o-card:hover { transform: translateY(-3px); border-color: var(--c); }
 .o-card-art { height: 112px; position: relative; }
 .o-card-art.science { background: radial-gradient(circle at 50% 60%, #fff 0, #ffd08a 6%, #7a4a9a 28%, #0a0f30 70%); }
 .o-card-art.genesis { background: radial-gradient(ellipse at 50% 100%, #fff1c0 0, #ffb25a 22%, #7a3a58 55%, #121026 100%); }
+.o-card-art.future { background: radial-gradient(circle at 80% 30%, #fff 0, #ffd08a 5%, #ff6a2a 14%, #5a1a2a 45%, #080714 100%); }
 .o-card-art.quran { background: radial-gradient(circle at 50% 120%, #b8ffe6 0, #3fb59a 22%, #12405a 55%, #060c1c 100%); }
 .o-card-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .o-card small { color: var(--c); font: 600 10.5px var(--display); letter-spacing: 0.14em; text-transform: uppercase; }
@@ -77,6 +78,9 @@ body.in-origins .topbar, body.in-origins .bottom, body.in-origins .panel, body.i
   .o-seg em { display: none; }
   .o-seg.cur em { display: block; left: auto; right: 0; }
   .o-cards { grid-template-columns: 1fr; }
+}
+@media (min-width: 761px) and (max-width: 1000px) {
+  .o-cards { grid-template-columns: repeat(2, 1fr); }
   .o-card-art { height: 70px; }
   .o-bar.top { height: 52px; }
   .o-ctl { gap: 6px; }
