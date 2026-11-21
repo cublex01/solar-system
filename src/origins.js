@@ -93,7 +93,7 @@ export function initOrigins(api) {
     if (voice) speakTimer = setTimeout(() => { narrDone = false; narrator.speakBody(c, () => { narrDone = true; }); if (paused) narrator.pause(); }, 1900);
   }
   function renderSegs() {
-    segs.innerHTML = J.chapters.map((c, i) => `<button class="o-seg${i < idx ? ' done' : ''}${i === idx ? ' cur' : ''}" data-i="${i}" title="${i + 1}. ${esc(c.name)}"><i></i></button>`).join('');
+    segs.innerHTML = J.chapters.map((c, i) => `<button class="o-seg${i < idx ? ' done' : ''}${i === idx ? ' cur' : ''}" data-i="${i}" title="${i + 1}. ${esc(c.name)}"><i></i>${c.short ? `<em>${esc(c.short)}</em>` : ''}</button>`).join('');
   }
   function go(i) {
     if (leaving || ended) return;

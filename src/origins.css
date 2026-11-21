@@ -25,6 +25,10 @@
 .o-ctl .o-seg { flex: 1; height: 22px; padding: 0; border: 0; border-radius: 0; background: transparent; position: relative; display: block; }
 .o-seg::before { content: ''; position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.22); }
 .o-seg i { position: absolute; left: 0; top: 9px; height: 4px; border-radius: 4px; background: #ffe2a6; width: 0; }
+/* science timeline: years before today under each chapter */
+.o-ctl .o-seg:has(em) { height: 34px; }
+.o-seg em { position: absolute; left: 0; top: 16px; font: normal 500 9.5px var(--font); color: #9aa3c4; white-space: nowrap; }
+.o-seg.cur em { color: #ffe2a6; }
 .o-seg.done i { width: 100%; }
 .o-ctl .o-seg:hover::before { background: rgba(255, 255, 255, 0.4); }
 /* chapter title card */
