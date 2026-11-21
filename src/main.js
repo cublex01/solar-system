@@ -1453,7 +1453,7 @@ function updateUI() {
     <p class="tag">${d.tagline}</p>
     ${focus.id === 'earth' ? '<button class="enter-btn origins-btn" data-act="origins">Origins: how it all began →</button>' : ''}
     ${d.kind === 'gate' ? '<button class="enter-btn" data-act="gates">Open the gate network map</button>' : ''}
-    ${d.kind === 'portal' ? `<button class="enter-btn" data-act="enter">${d.destination === 'nibiru' ? 'Enter the wormhole to Nibiru' : 'Go back through the gate'} →</button>` : ''}
+    ${d.kind === 'portal' ? `<button class="enter-btn" data-act="enter">${d.destination === 'nibiru' ? 'Enter the wormhole to Nibiru' : 'Go back through the gate'} →</button><div class="enter-note">or click the ${d.destination === 'nibiru' ? 'wormhole' : 'gate'} itself</div>` : ''}
     <div class="stats">${d.stats.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
     <div id="live" class="live"></div>
     <h3>About</h3>
@@ -1648,7 +1648,8 @@ canvas.addEventListener('pointerup', (e) => {
   down = null;
   if (!surface && moved < 6 && quick) {
     const b = pick(e);
-    if (b && b !== focus) focusOn(b);
+    if (b && b.def.kind === 'portal' && b === focus) enterPortal(b); // click the wormhole or gate you are already at to go through
+    else if (b && b !== focus) focusOn(b);
     else if (b && !panelOpen) updateUI(); // click the world you are already at to bring its panel back
   }
 });
@@ -1700,7 +1701,7 @@ function updateLabels() {
     const dist = Math.max(camera.position.distanceTo(wp), 1e-12);
     const rpx = (b.r / (dist * th)) * (h / 2);
     // keep the click target at least ~15px wide so tiny or distant bodies stay clickable
-    if (b.hit) b.hit.scale.setScalar(Math.max(b.r * 1.15, (dist * th * 15) / (h / 2)));
+    if (b.hit) b.hit.scale.setScalar(Math.max(b.r * (b.def.kind === 'portal' ? 1.75 : 1.15), (dist * th * 15) / (h / 2))); // a portal's click target covers its whole glowing disc
     if (b.marker) {
       b.marker.visible = shown && b !== focus;
       b.marker.material.opacity = clamp(1 - rpx / 6, 0, 1) * 0.95;
