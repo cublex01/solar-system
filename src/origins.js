@@ -207,7 +207,7 @@ export function initOrigins(api) {
     endEl.classList.add('hidden'); menu.classList.add('hidden');
   }
   function showMenu() {
-    begin();
+    begin(); inSub = false;
     root.classList.remove('playing');
     if (music) { music.stop(); music = null; }
     narrator.stop(); clearTimeout(speakTimer);
@@ -234,16 +234,16 @@ export function initOrigins(api) {
     if (!J) J = JOURNEYS.science;
   }
   function showMore(group = 'more') {
-    if (!open) showMenu();
+    if (!open || root.classList.contains('playing') || !menuMode) showMenu();
     const card = (j) => `<article class="o-card" style="--c:${j.color}"><div class="o-card-art ${j.id}"></div><div class="o-card-body"><small>${esc(j.title)}</small><h3>${esc(j.name)}</h3><p>${esc(j.blurb)}</p><button class="o-btn primary" data-j="${j.id}">Begin</button></div></article>`;
     menu.innerHTML = `<div class="o-menu-in"><button class="o-x" data-do="close" aria-label="Close">×</button><small class="o-kicker">${group === 'missions' ? 'Space missions' : 'More creation stories'}</small><h2>${group === 'missions' ? 'Missions that changed what we know' : 'Other traditions'}</h2>
       <p class="o-lead">${group === 'missions' ? 'Seven real missions, told in short narrated chapters. The facts are real; the paths and sizes are schematic, not to scale.' : 'Short retellings from other traditions. Each is told as that tradition tells it, drawn from its own texts and storytellers, with gods and ancestors shown only as light and symbols.'}</p>
       <div class="o-cards three">${Object.values(JOURNEYS).filter((j) => j.group === group).map(card).join('')}</div>
       <p class="o-note"><button class="o-btn" data-do="back">← All stories</button></p></div>`;
     root.classList.remove('playing'); endEl.classList.add('hidden'); menu.classList.remove('hidden');
-    paused = true; menuMode = true;
+    paused = true; menuMode = true; inSub = true;
   }
-  let menuMode = false;
+  let menuMode = false, inSub = false;
 
   // ---------- controls ----------
   function updatePlayBtn() { const b = $('#oPlay'); b.classList.toggle('paused', paused); b.setAttribute('aria-label', paused ? 'Play' : 'Pause'); }
@@ -252,15 +252,22 @@ export function initOrigins(api) {
   $('#oPrev').onclick = () => go(t > 4 ? idx : idx - 1);
   $('#oNext').onclick = () => go(idx + 1);
   $('#oVoice').onclick = (e) => { voice = !voice; e.currentTarget.classList.toggle('on', voice); if (!voice) { narrator.stop(); narrDone = true; } else if (J && !ended) { narrDone = false; narrator.speakBody(ch(), () => { narrDone = true; }); } };
-  $('#oClose').onclick = close;
+  // × and Esc step back: from a journey to the menu you came from, and from the menu out of Origins
+  function back() {
+    if (root.classList.contains('playing') && !menuMode) { (J && J.group) ? showMore(J.group) : showMenu(); }
+    else if (inSub) showMenu();
+    else close();
+  }
+  $('#oClose').onclick = back;
   segs.addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) go(Number(b.dataset.i)); });
   root.addEventListener('click', (e) => {
     const mb = e.target.closest('[data-more]'); if (mb) return showMore(mb.dataset.more);
     const j = e.target.closest('[data-j]');
-    if (j) { menuMode = false; return start(j.dataset.j); }
+    if (j) { menuMode = false; inSub = false; return start(j.dataset.j); }
     const d = e.target.closest('[data-do]');
     if (!d) return;
-    if (d.dataset.do === 'close' || d.dataset.do === 'earth') close();
+    if (d.dataset.do === 'earth') close();
+    if (d.dataset.do === 'close') back();
     if (d.dataset.do === 'replay') { menuMode = false; start(J.id); }
     if (d.dataset.do === 'menu') (J && J.group ? showMore(J.group) : showMenu());
     if (d.dataset.do === 'back') showMenu();
@@ -268,7 +275,7 @@ export function initOrigins(api) {
   addEventListener('keydown', (e) => {
     if (!open) return;
     e.stopImmediatePropagation();
-    if (e.key === 'Escape') { close(); e.preventDefault(); }
+    if (e.key === 'Escape') { back(); e.preventDefault(); }
     else if (e.key === ' ') { e.preventDefault(); togglePause(); }
     else if (e.key === 'ArrowRight') go(idx + 1);
     else if (e.key === 'ArrowLeft') go(t > 4 ? idx : idx - 1);
