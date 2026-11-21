@@ -13,6 +13,8 @@
 .o-when { flex: 1; text-align: center; font: 500 13px var(--font); color: #ffe9bd; letter-spacing: 0.04em; }
 .o-x { width: 36px; height: 36px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 50%; background: rgba(0, 0, 0, 0.35); color: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
 .o-x:hover { background: rgba(255, 255, 255, 0.18); }
+.o-scale { align-self: center; padding: 3px 12px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 999px; background: rgba(0, 0, 0, 0.45); color: #ffe9bd; font: 500 12px var(--font); letter-spacing: 0.04em; }
+.o-scale:empty { display: none; }
 .o-cap { margin: 0 auto; min-height: 2.9em; max-width: 780px; text-align: center; font: 500 clamp(14px, 2.1vw, 18px)/1.5 var(--font); color: #f6f3ea; text-shadow: 0 2px 10px #000; opacity: 0; }
 .o-cap.in { animation: ocap 0.6s ease forwards; }
 @keyframes ocap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -66,6 +68,7 @@
 .o-card-art.apollo { background: radial-gradient(circle at 50% 120%, #d8d8e8 0, #8a8a98 30%, #1a1a28 60%, #000 100%); }
 .o-card-art.voyager { background: radial-gradient(circle at 80% 30%, #9ad0ff 0, #2a3a7a 20%, #03040e 70%); }
 .o-card-art.cassini { background: radial-gradient(ellipse at 50% 50%, #e8c88a 0, #b89a64 18%, #2a1e10 45%, #03040e 80%); }
+.o-card-art.scale { background: radial-gradient(circle at 50% 50%, #fff 0, #9ad0ff 4%, transparent 5%), radial-gradient(circle at 50% 50%, transparent 12%, #4a6ab8 13% 14%, transparent 15% 28%, #4a6ab8 29% 30%, transparent 31% 46%, #6a4ab8 47% 48%, transparent 49%), #04061a; }
 .o-card-art.quran { background: radial-gradient(circle at 50% 120%, #b8ffe6 0, #3fb59a 22%, #12405a 55%, #060c1c 100%); }
 .o-card-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .o-card small { color: var(--c); font: 600 10.5px var(--display); letter-spacing: 0.14em; text-transform: uppercase; }

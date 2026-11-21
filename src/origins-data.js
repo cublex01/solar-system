@@ -215,6 +215,77 @@ export const JOURNEYS = {
         about: 'After thirteen years, Cassini was running low on fuel. To protect moons that might harbour life, the mission was ended on purpose. In 2017 it dived between Saturn and its rings, then plunged into the planet’s atmosphere, sending data until the very end.', fact: '' },
     ],
   },
+
+  mars: {
+    id: 'mars', group: 'missions', name: 'Mars rovers', title: 'Space missions: Perseverance and Curiosity on Mars', color: '#e0764a',
+    blurb: 'Seven minutes of landing, a rover climbing an ancient mountain, and the first helicopter on another world. Three chapters.',
+    chapters: [
+      { id: 'o-mrs-1', scene: 'marsEntry', name: 'Seven minutes to land', tagline: 'February 18, 2021, Jezero Crater', ref: 'Perseverance',
+        about: 'On February eighteenth, 2021, NASA’s Perseverance rover hit the Martian atmosphere at about twenty thousand kilometres an hour. In about seven minutes, a heat shield, a parachute and a rocket-powered sky crane slowed it down and lowered it gently into Jezero Crater, an ancient lake bed.', fact: '' },
+      { id: 'o-mrs-2', scene: 'marsCuriosity', name: 'Curiosity and the mountain', tagline: 'Since August 2012, Gale Crater', ref: 'Curiosity',
+        about: 'Curiosity landed in Gale Crater in 2012, and found that ancient Mars had fresh water lakes, and the chemical ingredients for life. It spent years climbing the layers of Mount Sharp, reading Martian history in the rocks.', fact: '' },
+      { id: 'o-mrs-3', scene: 'marsHeli', name: 'A helicopter and the samples', tagline: 'April 2021 onward', ref: 'Ingenuity and sample caching',
+        about: 'Perseverance carried a small helicopter, Ingenuity, which made the first powered flight on another planet in April 2021. The rover seals rock samples in tubes, to be brought back to Earth by a future mission, so scientists can search them for signs of ancient life.', fact: '' },
+    ],
+  },
+
+  newhorizons: {
+    id: 'newhorizons', group: 'missions', name: 'New Horizons', title: 'Space missions: New Horizons to Pluto', color: '#d8b8a0',
+    blurb: 'The fastest launch of its time, the first close look at Pluto, and a snowman-shaped world beyond. Three chapters.',
+    chapters: [
+      { id: 'o-nh-1', scene: 'nhLaunch', name: 'A very fast start', tagline: 'January 2006 to 2007', ref: 'Launch and Jupiter flyby',
+        about: 'New Horizons launched in January 2006, the fastest spacecraft ever launched at the time. It passed the Moon’s orbit in about nine hours. A gravity assist from Jupiter in 2007 sped it on, toward Pluto.', fact: '' },
+      { id: 'o-nh-2', scene: 'nhPluto', name: 'Pluto up close', tagline: 'July 14, 2015', ref: 'Pluto flyby',
+        about: 'After nine and a half years, on July fourteenth, 2015, New Horizons flew within about twelve thousand kilometres of Pluto. It revealed a heart-shaped plain of nitrogen ice, mountains of water ice, and a thin blue haze.', fact: '' },
+      { id: 'o-nh-3', scene: 'nhArrokoth', name: 'The snowman of the Kuiper Belt', tagline: 'January 1, 2019', ref: 'Arrokoth',
+        about: 'Four years later, on New Year’s Day, 2019, it flew past Arrokoth, a small, snowman-shaped object in the Kuiper Belt. It was the most distant world ever explored up close, and a time capsule from the birth of the solar system.', fact: '' },
+    ],
+  },
+
+  jwst: {
+    id: 'jwst', group: 'missions', name: 'James Webb', title: 'Space missions: the James Webb Space Telescope', color: '#f0c860',
+    blurb: 'A folded telescope that unfolded in space, a cold orbit beyond the Moon, and a look at the first galaxies. Three chapters.',
+    chapters: [
+      { id: 'o-jwb-1', scene: 'jwstUnfold', name: 'Unfolding in space', tagline: 'December 25, 2021', ref: 'Launch and deployment',
+        about: 'The James Webb Space Telescope launched on Christmas Day, 2021. Folded inside its rocket, it then had to unfold in space, a sunshield the size of a tennis court and a mirror of eighteen gold-coated segments, in hundreds of steps that could not fail.', fact: '' },
+      { id: 'o-jwb-2', scene: 'jwstL2', name: 'A cold place to look', tagline: 'About 1.5 million kilometres from Earth', ref: 'Sun–Earth L2',
+        about: 'Webb flew about one and a half million kilometres from Earth, to a point called L2, where the Sun and Earth stay in the same direction. Its sunshield always blocks their light, so its instruments can stay colder than minus two hundred degrees Celsius.', fact: '' },
+      { id: 'o-jwb-3', scene: 'jwstDeep', name: 'The early universe', tagline: 'July 2022 onward', ref: 'Deep field',
+        about: 'Seeing in infrared, Webb looks back more than thirteen billion years, to some of the first galaxies, and studies the atmospheres of distant planets. Its first images in July 2022 showed galaxies behind galaxies, their light bent by gravity.', fact: '' },
+    ],
+  },
+
+  artemis: {
+    id: 'artemis', group: 'missions', name: 'Artemis', title: 'Space missions: Artemis, returning to the Moon', color: '#ffb070',
+    blurb: 'A test flight around the Moon, a crewed loop, and the plan to land near the lunar south pole. Three chapters.',
+    chapters: [
+      { id: 'o-art-1', scene: 'artLaunch', name: 'The Space Launch System', tagline: 'November 2022, Artemis I', ref: 'Artemis I',
+        about: 'In November 2022, NASA’s Space Launch System rocket sent the uncrewed Orion capsule around the Moon and back. It was a test flight of about twenty-five days, ending with a splashdown in the Pacific Ocean.', fact: '' },
+      { id: 'o-art-2', scene: 'artOrion', name: 'Around the Moon', tagline: 'Artemis II', ref: 'Crewed lunar flyby',
+        about: 'Artemis II sends four astronauts around the Moon and back, without landing. Their Orion capsule swings behind the far side, farther from Earth than any crew has travelled before, and returns on a path shaped by gravity.', fact: '' },
+      { id: 'o-art-3', scene: 'artSouthPole', name: 'The south pole', tagline: 'Later Artemis missions', ref: 'Lunar south pole',
+        about: 'Later missions aim to land astronauts near the Moon’s south pole, where ice may lie in craters that never see sunlight. The plan is to build a base there, from which people could one day travel on to Mars.', fact: '' },
+    ],
+  },
+
+  scale: {
+    id: 'scale', name: 'Powers of Ten', title: 'Powers of Ten: the scale of the universe', color: '#b8e0ff',
+    blurb: 'Zoom out from our world to the cosmic web, then dive into an atom. Six chapters. Sizes are real; the pictures are schematic.',
+    chapters: [
+      { id: 'sc-1', short: '10⁷ m', scene: 'scEarth', name: 'A world', tagline: 'Ten thousand kilometres across', ref: 'Earth and Moon',
+        about: 'Start with our home planet, about thirteen thousand kilometres across. The Moon circles it, almost four hundred thousand kilometres away. Everything you have ever known fits on this small blue world.', fact: '' },
+      { id: 'sc-2', short: '10¹³ m', scene: 'scSolar', name: 'The solar system', tagline: 'Ten billion kilometres across', ref: 'The Sun and its planets',
+        about: 'Zoom out ten million times, and Earth shrinks to a speck. The Sun is more than a hundred Earths wide, and the planets are scattered across a space almost nine billion kilometres wide. Light takes about four hours to cross it.', fact: '' },
+      { id: 'sc-3', short: '10¹⁷ m', scene: 'scStars', name: 'The nearest stars', tagline: 'About ten light-years across', ref: 'Our stellar neighbourhood',
+        about: 'Zoom out again, and the Sun is just one star among many. The nearest, Proxima Centauri, is more than four light-years away, so far that its light takes over four years to reach us. Within ten light-years, there are only a few dozen stars.', fact: '' },
+      { id: 'sc-4', short: '10²¹ m', scene: 'scGalaxy', name: 'The Milky Way', tagline: 'One hundred thousand light-years across', ref: 'Our galaxy',
+        about: 'Our galaxy holds a few hundred billion stars, in a spiral about one hundred thousand light-years across. The Sun sits in one of its minor arms, about twenty-six thousand light-years from the centre, circling once every two hundred and thirty million years.', fact: '' },
+      { id: 'sc-5', short: '10²⁶ m', scene: 'scWeb', name: 'The cosmic web', tagline: 'Billions of light-years across', ref: 'Large-scale structure',
+        about: 'Zoom out further, and galaxies gather into clusters, joined by filaments of gas and dark matter, with great empty voids between. The observable universe holds hundreds of billions of galaxies, and is about ninety-three billion light-years across.', fact: '' },
+      { id: 'sc-6', short: '10⁻¹⁰ m', scene: 'scAtom', name: 'Inside an atom', tagline: 'A tenth of a billionth of a metre', ref: 'Atoms',
+        about: 'Now dive the other way. A single atom is about a tenth of a billionth of a metre across, and mostly empty space. At its heart sits a nucleus, a hundred thousand times smaller than the atom, made of protons and neutrons, with a cloud of electrons around it.', fact: '' },
+    ],
+  },
 };
 
 export const ORIGIN_CHAPTERS = Object.values(JOURNEYS).flatMap((j) => j.chapters);

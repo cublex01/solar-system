@@ -57,13 +57,13 @@ function probe(scale = 1) {
   g.scale.setScalar(scale);
   return g;
 }
-function lunarTerrain(seed = 4, size = 120) {
+function lunarTerrain(seed = 4, size = 120, color = 0x8a8884) {
   const geo = new THREE.PlaneGeometry(size, size, 140, 140); geo.rotateX(-Math.PI / 2);
   const p = geo.attributes.position, r = rng(seed), cr = Array.from({ length: 34 }, () => ({ x: (r() - 0.5) * size, z: (r() - 0.5) * size, rad: 2 + r() * 9, d: 0.5 + r() * 1.3 }));
   const hf = (x, z) => { let h = (fbm2(x * 0.06, z * 0.06, seed) - 0.5) * 3.5 + (fbm2(x * 0.4, z * 0.4, seed + 3) - 0.5) * 0.35; for (const c of cr) { const d = Math.hypot(x - c.x, z - c.z) / c.rad; if (d < 1.25) h -= c.d * (d < 1 ? (1 - d * d) : 0) - (d > 0.85 && d < 1.25 ? c.d * 0.25 * (1 - Math.abs(d - 1.05) / 0.2 > 0 ? 1 - Math.abs(d - 1.05) / 0.2 : 0) : 0); } return h; };
   for (let i = 0; i < p.count; i++) p.setY(i, hf(p.getX(i), p.getZ(i)));
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x8a8884, roughness: 1 }));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 1 }));
   return { mesh, hf };
 }
 function lander(scale = 1) {
@@ -387,3 +387,5 @@ SCENES.casFinale = (c) => {
     camera.position.set(lerp(-6, 16, ease(p)), 6 - p * 4, 34 - p * 8); camera.lookAt(pt.x * 0.6, pt.y * 0.4, 6);
   };
 };
+
+export { gasGiant, ringMesh, probe, lunarTerrain, lander, stars as starfield };

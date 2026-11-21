@@ -12,6 +12,8 @@ import './origins-scenes3.js';
 import './origins-scenes4.js';
 import './origins-scenes5.js';
 import './origins-scenes6.js';
+import './origins-scenes7.js';
+import './origins-scenes8.js';
 import { disposeScene, sstep } from './origins-kit.js';
 import { createAmbient, MOODS, originsSfx, narrator } from './audio.js';
 
@@ -34,6 +36,7 @@ export function initOrigins(api) {
     <div class="o-bar top"><span id="oJourney" class="o-journey"></span><span id="oWhen" class="o-when"></span><button id="oClose" class="o-x" aria-label="Close Origins" title="Close (Esc)">×</button></div>
     <div id="oTitle" class="o-title"></div>
     <div class="o-bar bot">
+      <div id="oScale" class="o-scale"></div>
       <p id="oCap" class="o-cap" aria-live="polite"></p>
       <div class="o-ctl">
         <button id="oPrev" aria-label="Previous chapter" title="Previous (←)">‹</button>
@@ -46,7 +49,7 @@ export function initOrigins(api) {
     <div id="oMenu" class="o-menu hidden"></div>
     <div id="oEnd" class="o-end hidden"></div>`;
   const $ = (s) => root.querySelector(s);
-  const canvas = $('#oCanvas'), veilEl = $('#oVeil'), titleEl = $('#oTitle'), capEl = $('#oCap'), segs = $('#oSegs'), menu = $('#oMenu'), endEl = $('#oEnd');
+  const scaleEl = $('#oScale'), canvas = $('#oCanvas'), veilEl = $('#oVeil'), titleEl = $('#oTitle'), capEl = $('#oCap'), segs = $('#oSegs'), menu = $('#oMenu'), endEl = $('#oEnd');
 
   // ---------- renderer ----------
   function ensureRenderer() {
@@ -84,8 +87,9 @@ export function initOrigins(api) {
     cam.fov = cam.aspect < 1 ? 68 : 50; cam.near = 0.1; cam.far = 2400; cam.up.set(0, 1, 0); cam.position.set(0, 2, 10); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
     bloom.strength = 0.7; bloom.threshold = 0.9;
     const c = ch();
+    scaleEl.textContent = '';
     warm = 3; // a few frames to compile shaders and upload geometry while the screen is still black
-    try { upd = SCENE_BUILDERS[c.scene]({ scene, camera: cam, sfx, veil: (v) => { sceneVeil = Math.max(sceneVeil, v); } }); }
+    try { upd = SCENE_BUILDERS[c.scene]({ scene, camera: cam, sfx, veil: (v) => { sceneVeil = Math.max(sceneVeil, v); }, label: (txt) => { if (scaleEl.textContent !== txt) scaleEl.textContent = txt; } }); }
     catch (e) { console.error('Origins scene failed', c.scene, e); upd = null; }
     try { ren.compile(scene, cam); } catch { /* compile is only a warm-up */ }
     // chrome
