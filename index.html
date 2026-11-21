@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="src/style.css" />
   <link rel="stylesheet" href="src/tools.css" />
+  <link rel="stylesheet" href="src/extras.css" />
   <script type="importmap">
     {
       "imports": {
@@ -45,16 +46,37 @@
     <button data-act="compare"><b>Compare worlds</b><small>Size and stats side by side</small></button>
     <button data-act="weight"><b>Weight on other worlds</b><small>What would a scale say?</small></button>
     <button data-act="quiz"><b>Space quiz</b><small>8 random questions</small></button>
+    <button data-act="timeline"><b>Time machine</b><small>Scrub 1957 to 2070, jump to milestones</small></button>
+    <button data-act="eclipses"><b>Eclipses &amp; moon phases</b><small>Find and watch the next ones</small></button>
+    <button data-act="land"><b>Stand on the surface</b><small>Land on the world you are viewing</small></button>
     <div class="menu-sep"></div>
     <button class="m-toggle" data-toggle="scale"><b>True scale</b><small>Real sizes and distances (S)</small><i></i></button>
+    <button class="m-toggle" data-toggle="cons"><b>Constellations</b><small>Star patterns and names (C)</small><i></i></button>
     <button class="m-toggle on" data-toggle="orbits"><b>Orbit lines</b><small>(O)</small><i></i></button>
     <button class="m-toggle on" data-toggle="labels"><b>Labels</b><small>(L)</small><i></i></button>
     <button class="m-toggle on" data-toggle="belts"><b>Asteroid &amp; Kuiper belts</b><small>(B)</small><i></i></button>
     <div class="menu-sep"></div>
     <button class="m-toggle" data-toggle="sound"><b>Ambient music</b><small>Generated live</small><i></i></button>
     <button class="m-toggle" data-toggle="narrate"><b>Read aloud</b><small>Narrate each world</small><i></i></button>
+    <button data-act="share"><b>Copy link to this view</b><small>Keeps the world, date, speed and scale</small></button>
     <button data-act="shot"><b>Save screenshot</b><small>Download the current view</small></button>
+    <div class="menu-credit">Planet maps: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (CC BY 4.0), from NASA data</div>
   </div>
+
+  <div id="skyTint" aria-hidden="true"></div>
+  <div id="surfaceHud" class="hud hidden">
+    <div><b id="hudName"></b><span id="hudInfo"></span></div>
+    <small>Drag to look around · scroll to zoom · true scale is on, so the Sun and planets are their real size in the sky</small>
+    <button id="hudExit" class="btn">Leave the surface</button>
+  </div>
+
+  <div id="timeline" class="timeline hidden">
+    <div class="tl-head"><b>Time machine</b><button id="tlClose" aria-label="Close">×</button></div>
+    <input id="tlRange" type="range" min="1957" max="2070" step="0.005" value="2026" aria-label="Year" />
+    <div class="tl-scale"><span>1957</span><span>1980</span><span>2000</span><span>2020</span><span>2045</span><span>2070</span></div>
+    <div id="tlEvents" class="tl-events"></div>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
 
   <div id="hint" class="hint">Drag to orbit · Scroll to zoom · Click a world</div>
 

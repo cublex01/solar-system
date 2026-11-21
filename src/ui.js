@@ -1,5 +1,7 @@
 // Tools: menu, guided tour, compare, weight calculator, quiz, sound, narration and screenshot.
 import { FACTS } from './facts.js';
+import { EVENTS } from './data.js';
+import { findEclipses, moonPhase } from './astro.js';
 import { createAmbient, narrator } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
@@ -94,7 +96,11 @@ export function initTools(api) {
   });
   addEventListener('click', (e) => { if (!menu.contains(e.target) && e.target !== btnTools) closeMenu(); });
 
-  const acts = { tour: () => startTour(), compare: () => openCompare(), weight: () => openWeight(), quiz: () => openQuiz(), shot: () => api.screenshot() };
+  const acts = {
+    tour: () => startTour(), compare: () => openCompare(), weight: () => openWeight(), quiz: () => openQuiz(),
+    shot: () => api.screenshot(), eclipses: () => openEclipses(), timeline: () => toggleTimeline(), share: () => shareLink(),
+    land: () => api.enterSurface && api.enterSurface(),
+  };
   menu.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
@@ -312,6 +318,88 @@ export function initTools(api) {
       }));
     };
     show();
+  }
+
+  // ---------- eclipses ----------
+  const fmtDate = (T) => {
+    const d = new Date(api.J2000 + T * 864e5);
+    return d.toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' }) + ' UTC';
+  };
+  function openEclipses() {
+    const now = api.getT();
+    const ph = moonPhase(now);
+    openModal(`
+      <h2>Eclipses &amp; moon phases</h2>
+      <p class="m-sub">The Moon is ${esc(ph.name.toLowerCase())} right now (${(ph.lit * 100).toFixed(0)}% lit). Calculated from the Sun’s and Moon’s positions, so times are accurate to roughly an hour. Pick one to travel there: the clock glides to it and the shadow appears on screen.</p>
+      <div id="eclList" class="ecl-list"><div class="m-sub">Searching the next sixteen years…</div></div>`, 'wide');
+    setTimeout(() => {
+      const list = findEclipses(now - 0.5, 10).filter((e) => e.kind !== 'Penumbral');
+      const el = $('#eclList');
+      if (!el) return;
+      el.innerHTML = list.map((e, i) => `
+        <div class="ecl-row">
+          <i class="ecl-ico ${e.solar ? 'solar' : 'lunar'}"></i>
+          <div><b>${e.kind} ${e.solar ? 'solar' : 'lunar'} eclipse</b><small>${fmtDate(e.T)}${e.mag == null ? '' : ` · magnitude ${Math.max(0, e.mag).toFixed(2)}`}</small></div>
+          <button class="btn" data-i="${i}">Go there</button>
+        </div>`).join('') || '<div class="m-sub">No eclipses found.</div>';
+      el.querySelectorAll('[data-i]').forEach((btn) => (btn.onclick = () => {
+        const ev = list[Number(btn.dataset.i)];
+        closeModal();
+        api.stopTour && api.stopTour();
+        api.setPaused(true);
+        api.tweenTime(ev.T, 2.4, () => {
+          if (ev.solar) api.focusOn(byId.earth, 2.8, true, { dirFn: api.viewDir.solar });
+          else api.focusOn(byId.moon, 2.8, true, { dirFn: api.viewDir.lunar });
+        });
+      }));
+    }, 30);
+  }
+  api.openEclipses = openEclipses;
+
+  // ---------- time machine ----------
+  const tl = $('#timeline'), tlRange = $('#tlRange');
+  let tlDragging = false;
+  const toYear = (T) => 1970 + (api.J2000 + T * 864e5) / (365.2425 * 864e5);
+  const fromYear = (y) => ((y - 1970) * 365.2425 * 864e5 - api.J2000) / 864e5;
+  const events = [...EVENTS].sort((a, b) => a.t - b.t);
+  $('#tlEvents').innerHTML = events.map((e, i) => {
+    const y = new Date(api.J2000 + e.t * 864e5).getUTCFullYear();
+    return `<button data-e="${i}"><b>${y}</b>${esc(e.title)}</button>`;
+  }).join('');
+  $('#tlEvents').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-e]');
+    if (!b) return;
+    const e = events[Number(b.dataset.e)];
+    api.stopTour && api.stopTour();
+    api.tweenTime(e.t, 2.6, () => { if (byId[e.focus]) api.focusOn(byId[e.focus], 2.4, true); });
+  });
+  tlRange.addEventListener('input', () => { tlDragging = true; api.setT(fromYear(Number(tlRange.value))); });
+  tlRange.addEventListener('change', () => { tlDragging = false; });
+  $('#tlClose').onclick = () => tl.classList.add('hidden');
+  function toggleTimeline() { tl.classList.toggle('hidden'); }
+  api.onDate = (T) => {
+    if (tl.classList.contains('hidden') || tlDragging) return;
+    tlRange.value = clampYear(toYear(T));
+  };
+  const clampYear = (y) => Math.min(Math.max(y, Number(tlRange.min)), Number(tlRange.max));
+
+  // ---------- share ----------
+  const toast = $('#toast');
+  let toastTimer;
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+  }
+  async function shareLink() {
+    const url = api.buildShareUrl();
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast('Link copied. It reopens this view, date and speed.');
+    } catch {
+      prompt('Copy this link:', url);
+    }
   }
 
   // listen / compare buttons in the info panel are wired from main.js through these

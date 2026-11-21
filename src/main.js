@@ -8,6 +8,8 @@ import { ROOTS, DOCK_IDS, KIND_LABEL } from './data.js';
 import { FACTS } from './facts.js';
 import { buildTextures, makeRingTexture, makeGlowTexture } from './textures.js';
 import { noise3 } from './noise.js';
+import { sunGeo, moonGeo, moonNode, moonPhase, earthRotation } from './astro.js';
+import { buildConstellations, alignMilkyWay } from './sky.js';
 import { initTools, earthClock } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
@@ -18,28 +20,39 @@ const HOME_DIR = new THREE.Vector3(0, 0.46, 0.89).normalize();
 const clamp = THREE.MathUtils.clamp;
 const lerpLog = (a, b, k) => (k <= 0 ? a : k >= 1 ? b : Math.exp(Math.log(a) * (1 - k) + Math.log(b) * k));
 const smooth = (t) => t * t * (3 - 2 * t);
+const smoother = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+const wrapPi = (a) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
 const AU_UNITS = 149.6; // 1 AU in "true" units (1 unit = 1 million km)
 const BELT_TRUE_RATIO = { asteroid: 404 / 44, kuiper: 6000 / 166 };
+const SPIN_MAX = 1.6; // rad/s: where fast spins saturate
 
 // ---------- state ----------
 let speedIdx = 4;
 let paused = false;
+let rate = SPEEDS[speedIdx]; // eased time rate (days per second)
 let T = (Date.now() - J2000) / 864e5; // days since J2000
+let timeTween = null;
 let focus = null;
 let flight = null;
-let showOrbits = true, showLabels = true, showBelts = true;
+let surface = null;
+let showOrbits = true, showLabels = true, showBelts = true, showCons = false;
 let kRaw = 0, kDir = 0, kScale = 0; // 0 = compressed "visual" scale, 1 = true scale
 let TEX, wantShot = false;
+let dtS = 1 / 60; // smoothed frame time
+let logZoom = 0;
 const all = [];
 const byId = {};
 const hits = [];
 const lastFp = new THREE.Vector3();
 const api = { all, byId };
+window.__solar = { api }; // handy for debugging in the browser console
 
 // ---------- renderer ----------
 const canvas = $('#scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+let pixelRatio = Math.min(devicePixelRatio, 2);
+const maxPixelRatio = pixelRatio;
+renderer.setPixelRatio(pixelRatio);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
@@ -48,7 +61,7 @@ const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.07;
 controls.rotateSpeed = 0.6;
-controls.zoomSpeed = 0.9;
+controls.enableZoom = false; // zoom is handled below so it eases smoothly
 controls.enablePan = false;
 controls.maxDistance = 1500;
 controls.minDistance = 20;
@@ -65,6 +78,8 @@ composer.addPass(new OutputPass());
 
 function resize() {
   const w = innerWidth, h = innerHeight;
+  renderer.setPixelRatio(pixelRatio);
+  composer.setPixelRatio(pixelRatio);
   renderer.setSize(w, h, false);
   composer.setSize(w, h);
   camera.aspect = w / h;
@@ -120,7 +135,7 @@ function cometAt(def, E, out) {
 function cometPos(def, t, out) {
   const el = def.el;
   let M = (2 * Math.PI * (t - el.tp)) / el.period;
-  M = ((M + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+  M = wrapPi(M);
   return cometAt(def, solveKepler(M, el.e), out);
 }
 
@@ -172,16 +187,52 @@ function atmosphereMaterial({ color, power = 3, strength = 1 }) {
   });
 }
 
-function patchNightLights(mat) {
+// Shared GLSL patches for lit materials: night-side lights and analytic eclipse / ring shadows (the Sun is at the origin).
+const NIGHT_GLSL = `
+  vec3 sunV = normalize((viewMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz + vViewPosition);
+  float dayAmt = smoothstep(-0.08, 0.2, dot(normalize(normal), sunV));
+  totalEmissiveRadiance *= (1.0 - dayAmt);`;
+const SHADOW_GLSL = {
+  moonOnEarth: {
+    decl: 'uniform vec3 uMoonPos; uniform float uMoonR;',
+    body: `{ vec3 Ls = normalize(-vSWP); vec3 toM = uMoonPos - vSWP; float tm = dot(toM, Ls);
+      if (tm > 0.0) { float dm = length(toM - Ls * tm); float sh = 1.0 - smoothstep(uMoonR * 0.12, uMoonR * 2.1, dm); outgoingLight *= 1.0 - 0.9 * sh; } }`,
+  },
+  earthOnMoon: {
+    decl: 'uniform vec3 uEarthPos; uniform float uEarthR;',
+    body: `{ vec3 Ls = normalize(-vSWP); vec3 toE = uEarthPos - vSWP; float te = dot(toE, Ls);
+      if (te > 0.0) { float de = length(toE - Ls * te); float R = uEarthR;
+        float pen = 1.0 - smoothstep(R * 0.72, R * 1.30, de);
+        float um = 1.0 - smoothstep(R * 0.60, R * 0.80, de);
+        outgoingLight *= 1.0 - 0.45 * pen;
+        outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.9, 0.22, 0.08) + vec3(0.05, 0.010, 0.003), um); } }`,
+  },
+  ringsOnPlanet: {
+    decl: 'uniform vec3 uRingC; uniform vec3 uRingN; uniform float uRingIn; uniform float uRingOut; uniform sampler2D uRingMap;',
+    body: `{ vec3 Ls = normalize(-vSWP); float dn = dot(Ls, uRingN);
+      if (abs(dn) > 1e-4) { float tt = dot(uRingC - vSWP, uRingN) / dn;
+        if (tt > 0.0) { vec3 Q = vSWP + Ls * tt; float dd = length(Q - uRingC);
+          if (dd > uRingIn && dd < uRingOut) { float al = texture2D(uRingMap, vec2((dd - uRingIn) / (uRingOut - uRingIn), 0.5)).a; outgoingLight *= 1.0 - 0.88 * al; } } } }`,
+  },
+  planetOnRings: {
+    decl: 'uniform vec3 uPlanetC; uniform float uPlanetR;',
+    body: `{ vec3 Ls = normalize(-vSWP); vec3 toP = uPlanetC - vSWP; float tp = dot(toP, Ls);
+      if (tp > 0.0) { float dp = length(toP - Ls * tp); outgoingLight *= 1.0 - 0.92 * (1.0 - smoothstep(uPlanetR * 0.99, uPlanetR * 1.012, dp)); } }`,
+  },
+};
+function patchMaterial(mat, { night = false, shadows = [], uniforms = {} }) {
+  const decl = shadows.map((s) => SHADOW_GLSL[s].decl).join('\n');
+  const body = shadows.map((s) => SHADOW_GLSL[s].body).join('\n');
   mat.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace(
-      '#include <emissivemap_fragment>',
-      `#include <emissivemap_fragment>
-       vec3 sunV = normalize((viewMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz + vViewPosition);
-       float dayAmt = smoothstep(-0.08, 0.2, dot(normalize(normal), sunV));
-       totalEmissiveRadiance *= (1.0 - dayAmt);`
-    );
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSWP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vSWP;\n${decl}`);
+    if (night) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${NIGHT_GLSL}`);
+    if (body) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `${body}\n#include <opaque_fragment>`);
   };
+  mat.customProgramCacheKey = () => `p${night}${shadows.join('+')}`;
 }
 
 // ---------- scene content ----------
@@ -190,7 +241,8 @@ const unitHitGeo = new THREE.SphereGeometry(1, 8, 6);
 const hitMat = new THREE.MeshBasicMaterial({ visible: false });
 let dotTex;
 let glowSprites = [];
-let asteroidGroup, asteroids, asteroidDust, kuiper, beltGroup, backdrop;
+let asteroidGroup, asteroids, asteroidDust, kuiper, beltGroup, backdrop, skyMesh, cons;
+const starMats = [];
 let prominences = [];
 
 function attachCommon(b, { hit = true, label = true, marker = true } = {}) {
@@ -217,6 +269,21 @@ function attachCommon(b, { hit = true, label = true, marker = true } = {}) {
   byId[def.id] = b;
 }
 
+function lumpify(geo, amt) {
+  const p = geo.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const n = noise3(v.x * 2.2 + 9, v.y * 2.2, v.z * 2.2);
+    const n2 = noise3(v.x * 5 + 3, v.y * 5, v.z * 5);
+    const s = 1 + amt * ((n - 0.5) * 1.4 + (n2 - 0.5) * 0.35);
+    v.multiplyScalar(s);
+    v.x *= 1 + amt * 0.45;
+    v.z *= 1 - amt * 0.22;
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.computeVertexNormals();
+}
+
 function build(def, parent) {
   if (def.kind === 'craft' || def.kind === 'comet' || def.kind === 'region') return buildSpecial(def, parent);
   const b = { def, parent, children: [], id: def.id };
@@ -225,39 +292,72 @@ function build(def, parent) {
   b.aTrue = FACTS[def.id].a / 1e6;
   b.r = def.radius;
   b.a = def.a || 0;
+  b.spin = Math.random() * 6.28;
+  b.earthW = 0;
+  const isMoonOfEarth = def.id === 'moon';
   b.pivot = new THREE.Group();
   b.pivot.rotation.order = 'YXZ';
-  b.pivot.rotation.set((def.incl || 0) * DEG, (def.node || 0) * DEG, 0);
+  if (!isMoonOfEarth) b.pivot.rotation.set((def.incl || 0) * DEG, (def.node || 0) * DEG, 0);
   (parent ? parent.holder : scene).add(b.pivot);
   b.holder = new THREE.Group();
   b.pivot.add(b.holder);
   b.tilt = new THREE.Group();
-  b.tilt.rotation.z = (def.tilt || 0) * DEG;
+  if (def.tiltAxis === 'x') b.tilt.rotation.x = -(def.tilt || 0) * DEG; // north pole leans away from +Z: correct seasons for Earth
+  else b.tilt.rotation.z = (def.tilt || 0) * DEG;
   b.holder.add(b.tilt);
 
   const r = def.radius;
   const tx = TEX[def.tex];
-  const geo = new THREE.SphereGeometry(r, r >= 1 ? 96 : 48, r >= 1 ? 64 : 32);
+  let geo;
+  if (def.lumpy) {
+    geo = new THREE.SphereGeometry(r, 48, 32);
+    lumpify(geo, def.lumpy);
+  } else geo = new THREE.SphereGeometry(r, r >= 1 ? 96 : 48, r >= 1 ? 64 : 32);
   let mat;
   if (def.kind === 'star') {
     mat = new THREE.MeshBasicMaterial({ map: tx.map, color: new THREE.Color(1.7, 1.5, 1.3) });
   } else {
-    mat = new THREE.MeshStandardMaterial({ map: tx.map, bumpMap: tx.bump || null, bumpScale: def.bump ?? 1, roughness: 0.92, metalness: 0 });
+    mat = new THREE.MeshStandardMaterial({
+      map: tx.map,
+      bumpMap: tx.bump || null,
+      bumpScale: (def.bump ?? 1) * (tx.photo ? 0.3 : 1),
+      roughness: 0.92,
+      metalness: 0,
+    });
+    if (tx.rough) { mat.roughnessMap = tx.rough; mat.roughness = 1; }
     if (tx.lights) {
       mat.emissiveMap = tx.lights;
       mat.emissive = new THREE.Color(1, 1, 1);
       mat.emissiveIntensity = 1.6;
-      patchNightLights(mat);
     }
+    const shadows = [];
+    const uniforms = {};
+    if (def.id === 'earth') {
+      shadows.push('moonOnEarth');
+      b.shadowU = { uMoonPos: { value: new THREE.Vector3() }, uMoonR: { value: 0.38 } };
+      Object.assign(uniforms, b.shadowU);
+    } else if (def.id === 'moon') {
+      shadows.push('earthOnMoon');
+      b.shadowU = { uEarthPos: { value: new THREE.Vector3() }, uEarthR: { value: 1.4 } };
+      Object.assign(uniforms, b.shadowU);
+    } else if (def.rings && def.rings.type === 'saturn') {
+      shadows.push('ringsOnPlanet');
+      b.shadowU = {
+        uRingC: { value: new THREE.Vector3() }, uRingN: { value: new THREE.Vector3(0, 1, 0) },
+        uRingIn: { value: 1 }, uRingOut: { value: 2 }, uRingMap: { value: null },
+      };
+      Object.assign(uniforms, b.shadowU);
+    }
+    if (tx.lights || shadows.length) patchMaterial(mat, { night: !!tx.lights, shadows, uniforms });
   }
   b.mesh = new THREE.Mesh(geo, mat);
   b.tilt.add(b.mesh);
 
   if (def.clouds) {
-    b.clouds = new THREE.Mesh(
-      new THREE.SphereGeometry(r * 1.012, 96, 64),
-      new THREE.MeshStandardMaterial({ map: TEX.earthClouds.map, transparent: true, roughness: 1, depthWrite: false })
-    );
+    const cm = TEX.earthClouds.alphaMap
+      ? new THREE.MeshStandardMaterial({ color: 0xffffff, alphaMap: TEX.earthClouds.alphaMap, transparent: true, opacity: 0.95, roughness: 1, depthWrite: false })
+      : new THREE.MeshStandardMaterial({ map: TEX.earthClouds.map, transparent: true, roughness: 1, depthWrite: false });
+    b.clouds = new THREE.Mesh(new THREE.SphereGeometry(r * 1.012, 96, 64), cm);
     b.tilt.add(b.clouds);
   }
   if (def.atmos) {
@@ -272,12 +372,16 @@ function build(def, parent) {
       const d = Math.hypot(pos.getX(i), pos.getY(i));
       uv.setXY(i, (d - r * inner) / (r * (outer - inner)), 0.5);
     }
-    const ring = new THREE.Mesh(
-      rg,
-      new THREE.MeshStandardMaterial({ map: makeRingTexture(type), transparent: true, side: THREE.DoubleSide, roughness: 1, depthWrite: false })
-    );
-    ring.rotation.x = -Math.PI / 2;
-    b.tilt.add(ring);
+    const ringTex = type === 'saturn' && TEX.saturnRing ? TEX.saturnRing : makeRingTexture(type);
+    const rm = new THREE.MeshStandardMaterial({ map: ringTex, transparent: true, side: THREE.DoubleSide, roughness: 1, depthWrite: false });
+    if (type === 'saturn') {
+      b.ringU = { uPlanetC: { value: new THREE.Vector3() }, uPlanetR: { value: r } };
+      patchMaterial(rm, { shadows: ['planetOnRings'], uniforms: b.ringU });
+      b.shadowU.uRingMap.value = ringTex;
+    }
+    b.ring = new THREE.Mesh(rg, rm);
+    b.ring.rotation.x = -Math.PI / 2;
+    b.tilt.add(b.ring);
   }
 
   if (def.a) {
@@ -288,6 +392,10 @@ function build(def, parent) {
       new THREE.BufferGeometry().setFromPoints(pts),
       new THREE.LineBasicMaterial({ color: def.color, transparent: true, opacity: parent ? 0.35 : 0.22, depthWrite: false })
     );
+    if (isMoonOfEarth) {
+      b.line.rotation.order = 'YXZ';
+      b.line.rotation.x = 5.145 * DEG;
+    }
     b.pivot.add(b.line);
   }
 
@@ -459,8 +567,7 @@ function updateProminences(dt) {
     const grow = smooth(clamp(p / 0.35, 0, 1));
     const fade = 1 - smooth(clamp((p - 0.62) / 0.38, 0, 1));
     a.mesh.material.opacity = 0.85 * fade * Math.min(1, p * 7);
-    const idx = a.mesh.geometry.index;
-    if (idx) a.mesh.geometry.setDrawRange(0, Math.max(0, Math.floor(grow * 36)) * 6 * 6);
+    if (a.mesh.geometry.index) a.mesh.geometry.setDrawRange(0, Math.max(0, Math.floor(grow * 36)) * 6 * 6);
   }
 }
 
@@ -477,7 +584,9 @@ function makeStars(n, size, opacity) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const p = new THREE.Points(g, new THREE.PointsMaterial({ size, sizeAttenuation: false, vertexColors: true, transparent: true, opacity, depthWrite: false }));
+  const m = new THREE.PointsMaterial({ size, sizeAttenuation: false, vertexColors: true, transparent: true, opacity, depthWrite: false });
+  starMats.push({ m, base: opacity });
+  const p = new THREE.Points(g, m);
   p.frustumCulled = false;
   return p;
 }
@@ -485,13 +594,18 @@ function makeStars(n, size, opacity) {
 function buildBackdrop() {
   backdrop = new THREE.Group();
   backdrop.add(makeStars(7000, 1.3, 0.9), makeStars(500, 2.4, 1));
-  const sky = new THREE.Mesh(
+  skyMesh = new THREE.Mesh(
     new THREE.SphereGeometry(4200, 48, 32),
-    new THREE.MeshBasicMaterial({ map: TEX.sky.map, side: THREE.BackSide, depthWrite: false, color: new THREE.Color(0.75, 0.8, 0.95) })
+    new THREE.MeshBasicMaterial({ map: TEX.sky.map, side: THREE.BackSide, depthWrite: false, transparent: true, color: new THREE.Color(0.75, 0.8, 0.95) })
   );
-  sky.rotation.set(0.5, 0.3, 0.35);
-  sky.frustumCulled = false;
-  backdrop.add(sky);
+  alignMilkyWay(skyMesh);
+  skyMesh.frustumCulled = false;
+  starMats.push({ m: skyMesh.material, base: 1 });
+  backdrop.add(skyMesh);
+  cons = buildConstellations(backdrop, $('#labels'));
+  // the backdrop is centred on the camera, so it would otherwise sort as "nearest" and paint over every other transparent object
+  backdrop.traverse((o) => { o.renderOrder = -9; });
+  skyMesh.renderOrder = -10;
   scene.add(backdrop);
 }
 
@@ -546,7 +660,6 @@ function buildBelts() {
   kg.setAttribute('position', new THREE.BufferAttribute(kp, 3));
   kuiper = new THREE.Points(kg, new THREE.PointsMaterial({ color: 0x8fb0d8, size: 1.1, sizeAttenuation: false, transparent: true, opacity: 0.55, depthWrite: false }));
   kuiper.frustumCulled = false;
-  asteroidDust.frustumCulled = false;
   beltGroup.add(kuiper);
 }
 
@@ -573,16 +686,17 @@ function applyScale() {
 }
 function setTrueScale(on) {
   kDir = on ? 1 : 0;
+  if (surface) return;
   focusOn(focus, 3.4, true);
 }
 
 // ---------- camera flights ----------
 const tmpV = new THREE.Vector3();
-const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const ease = (t) => smoother(clamp(t, 0, 1));
 
 function startFlight(toDir, toDist, dur) {
   const fromDir = camera.position.clone().sub(controls.target);
-  const fromDist = Math.max(fromDir.length(), 1e-9);
+  const fromDist = Math.max(fromDir.length(), 1e-12);
   fromDir.normalize();
   flight = {
     t: 0, dur,
@@ -597,13 +711,15 @@ function viewDist(b, k) {
   return d.view * (lerpLog(d.radius, b.rTrue, k) / d.radius);
 }
 
-function focusOn(b, dur = 2.4, fromTour = false) {
+function focusOn(b, dur = 2.4, fromTour = false, opts = {}) {
+  if (surface) exitSurface(true);
   if (!fromTour && api.stopTour) api.stopTour();
   focus = b;
   let dir, dist;
   if (b) {
     b.holder.getWorldPosition(tmpV);
-    if (b.def.kind === 'region') dir = new THREE.Vector3(0.1, 0.9, 0.45).normalize();
+    if (opts.dirFn) dir = opts.dirFn(b);
+    else if (b.def.kind === 'region') dir = new THREE.Vector3(0.1, 0.9, 0.45).normalize();
     else {
       dir = tmpV.lengthSq() < 1e-12 ? new THREE.Vector3(0.3, 0.25, 1) : tmpV.clone().normalize().negate();
       dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.95);
@@ -628,7 +744,7 @@ function updateCamera(dt) {
   controls.maxDistance = lerpLog(1500, 42000, kScale);
   if (flight) {
     flight.t += dt / flight.dur;
-    const k = ease(Math.min(flight.t, 1));
+    const k = ease(flight.t);
     controls.target.lerpVectors(flight.fromT, fp, k);
     const dist = Math.exp(Math.log(flight.fromDist) * (1 - k) + Math.log(flight.toDist) * k);
     const qk = new THREE.Quaternion().slerpQuaternions(new THREE.Quaternion(), flight.q, k);
@@ -641,6 +757,15 @@ function updateCamera(dt) {
     camera.position.add(delta);
   }
   lastFp.copy(fp);
+  // eased mouse-wheel zoom
+  if (Math.abs(logZoom) > 1e-5) {
+    const step = logZoom * (1 - Math.exp(-dt * 11));
+    logZoom -= step;
+    const off = camera.position.clone().sub(controls.target);
+    const len = off.length();
+    off.setLength(clamp(len * Math.exp(step), controls.minDistance, controls.maxDistance));
+    camera.position.copy(controls.target).add(off);
+  }
 }
 
 // Slide the 3D view while the info panel is open so the focused world stays visible.
@@ -648,13 +773,152 @@ let viewShift = 0;
 let shiftIsY = false;
 function updateViewShift(dt) {
   const phone = innerWidth <= 760;
-  const want = focus ? (phone ? innerHeight * 0.2 : 195) : 0;
+  const want = focus && !surface ? (phone ? innerHeight * 0.2 : 195) : 0;
   if (viewShift === want && shiftIsY === phone) return;
   viewShift += (want - viewShift) * (1 - Math.exp(-dt * 5));
   if (Math.abs(want - viewShift) < 0.3) viewShift = want;
   shiftIsY = phone;
   if (viewShift === 0) camera.clearViewOffset();
   else camera.setViewOffset(innerWidth, innerHeight, phone ? 0 : viewShift, phone ? viewShift : 0, innerWidth, innerHeight);
+}
+
+// ---------- surface view ("land" on a world) ----------
+const skyTint = $('#skyTint');
+const hud = $('#surfaceHud');
+let fovTarget = 50;
+const _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
+
+function surfacePose(s, outPos, outQuat) {
+  const b = s.b;
+  b.mesh.updateWorldMatrix(true, false);
+  const p = new THREE.Vector3(Math.cos(s.lat) * Math.cos(s.lon), Math.sin(s.lat), -Math.cos(s.lat) * Math.sin(s.lon));
+  const pos = b.mesh.localToWorld(p.multiplyScalar(b.def.radius * 1.004));
+  const center = b.holder.getWorldPosition(new THREE.Vector3());
+  const up = pos.clone().sub(center).normalize();
+  const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(b.tilt.getWorldQuaternion(_q));
+  let east = new THREE.Vector3().crossVectors(axis, up);
+  if (east.lengthSq() < 1e-8) east.set(1, 0, 0);
+  east.normalize();
+  const north = new THREE.Vector3().crossVectors(up, east);
+  const dirH = north.clone().multiplyScalar(Math.cos(s.yaw)).addScaledVector(east, Math.sin(s.yaw));
+  const dir = dirH.multiplyScalar(Math.cos(s.pitch)).addScaledVector(up, Math.sin(s.pitch));
+  outQuat.setFromRotationMatrix(_m.lookAt(new THREE.Vector3(), dir, up));
+  outPos.copy(pos);
+  return { up, east, north, dir, center };
+}
+
+function canLand(b) {
+  return !!b && !b.special && b.def.kind !== 'star' && !!b.mesh;
+}
+
+function enterSurface(b) {
+  if (!canLand(b)) return;
+  api.stopTour && api.stopTour();
+  const center = b.holder.getWorldPosition(new THREE.Vector3());
+  const dirW = camera.position.clone().sub(center).normalize();
+  const l = dirW.applyQuaternion(b.mesh.getWorldQuaternion(new THREE.Quaternion()).invert());
+  surface = {
+    b, lat: Math.asin(clamp(l.y, -1, 1)) * 0.85, lon: Math.atan2(-l.z, l.x), yaw: 0, pitch: 0.12,
+    landing: { t: 0, dur: 2.6, fromPos: camera.position.clone(), fromQuat: camera.quaternion.clone() },
+    prevIdx: speedIdx, prevFocusKind: focus,
+  };
+  // face the Sun to begin with
+  const p0 = new THREE.Vector3();
+  const pose = surfacePose(surface, p0, new THREE.Quaternion());
+  const sunDir = p0.clone().negate().normalize();
+  surface.yaw = Math.atan2(sunDir.dot(pose.east), sunDir.dot(pose.north));
+  flight = null;
+  controls.enabled = false;
+  fovTarget = 72;
+  // the sky is only honest at true scale (the Sun is half a degree wide), so switch to it while standing here
+  surface.prevScale = kDir;
+  if (kDir !== 1) { kDir = 1; syncScaleToggle(true); }
+  // slow the clock so a day lasts about 8 seconds
+  const want = Math.max(0.1, b.def.rotDays / 8);
+  let idx = 0;
+  SPEEDS.forEach((v, i) => { if (v <= want) idx = i; });
+  speedIdx = idx;
+  paused = false;
+  updateTimeUI();
+  $('#panel').classList.add('hidden');
+  hud.classList.remove('hidden');
+  $('#hudName').textContent = b.def.name;
+}
+
+function exitSurface(quick = false) {
+  if (!surface) return;
+  const s = surface;
+  const pose = surfacePose(s, new THREE.Vector3(), new THREE.Quaternion());
+  surface = null;
+  if (s.prevScale === 0) { kDir = 0; syncScaleToggle(false); }
+  controls.enabled = true;
+  fovTarget = 50;
+  camera.up.set(0, 1, 0);
+  hud.classList.add('hidden');
+  skyTint.style.opacity = 0;
+  starMats.forEach(({ m, base }) => { m.opacity = base; });
+  speedIdx = s.prevIdx;
+  updateTimeUI();
+  if (quick) {
+    camera.fov = 50;
+    camera.updateProjectionMatrix();
+    return;
+  }
+  focus = s.b;
+  // look where we were looking, then glide out and recentre on the world
+  controls.target.copy(camera.position).addScaledVector(pose.dir, s.b.r * 0.6);
+  const dir = camera.position.clone().sub(pose.center).normalize();
+  dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.6);
+  startFlight(dir.normalize(), viewDist(s.b, kDir) * (camera.aspect < 0.8 ? 1.6 : 1), 2.8);
+  updateUI();
+}
+
+const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion();
+function updateSurface(dt) {
+  const s = surface;
+  const pose = surfacePose(s, _pos, _quat);
+  camera.up.copy(pose.up);
+  camera.near = clamp(s.b.r * 0.0008, 1e-9, 0.02);
+  if (s.landing) {
+    s.landing.t += dt / s.landing.dur;
+    const k = ease(s.landing.t);
+    camera.position.lerpVectors(s.landing.fromPos, _pos, k);
+    camera.quaternion.slerpQuaternions(s.landing.fromQuat, _quat, k);
+    if (s.landing.t >= 1) s.landing = null;
+  } else {
+    camera.position.copy(_pos);
+    camera.quaternion.copy(_quat);
+  }
+  camera.fov += (fovTarget - camera.fov) * (1 - Math.exp(-dt * 7));
+  camera.updateProjectionMatrix();
+
+  // sky colour and star visibility follow the Sun's height above the horizon
+  const toSun = new THREE.Vector3().sub(_pos).normalize();
+  const sinE = toSun.dot(pose.up);
+  const elev = Math.asin(clamp(sinE, -1, 1));
+  const sky = s.b.def.sky;
+  const k = s.landing ? ease(s.landing.t) : 1;
+  if (sky) {
+    const day = smooth(clamp((sinE + 0.12) / 0.3, 0, 1));
+    const tw = Math.exp(-Math.pow(elev / 0.16, 2)) * (1 - 0.3 * day);
+    const a = sky.alpha * day * k;
+    const horizon = sky.day.map((v, i) => Math.round(v + (sky.dusk[i] - v) * clamp(tw * 1.3, 0, 1)));
+    const top = sky.day.map((v, i) => Math.round(v * (0.55 + 0.45 * (1 - tw * 0.6)) + 0));
+    const hy = innerHeight / 2 + (Math.tan(s.pitch) / Math.tan(camera.fov * DEG / 2)) * (innerHeight / 2);
+    skyTint.style.background = `linear-gradient(to bottom, rgb(${top.join(',')}) 0%, rgb(${horizon.join(',')}) ${Math.max(hy, 40)}px)`;
+    const mask = `linear-gradient(to bottom, #000 ${hy - 2}px, transparent ${hy + 26}px)`;
+    skyTint.style.webkitMaskImage = mask;
+    skyTint.style.maskImage = mask;
+    skyTint.style.opacity = a;
+    const starFade = 1 - clamp(day * sky.alpha * 1.1 + tw * 0.45, 0, 1) * k;
+    starMats.forEach(({ m, base }) => { m.opacity = base * starFade; });
+  }
+  if ((frameN & 7) === 0) {
+    const lat = (s.lat / DEG), lon = ((s.lon / DEG + 540) % 360) - 180;
+    const az = ((s.yaw / DEG) % 360 + 360) % 360;
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    $('#hudInfo').textContent = `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? 'N' : 'S'}  ${Math.abs(lon).toFixed(1)}°${lon >= 0 ? 'E' : 'W'}  ·  facing ${dirs[Math.round(az / 45) % 8]}  ·  Sun ${(elev / DEG).toFixed(0)}° ${elev >= 0 ? 'above' : 'below'} the horizon`;
+  }
 }
 
 // ---------- UI ----------
@@ -689,6 +953,10 @@ function buildDock() {
 function liveHtml(b) {
   const d = b.def;
   if (b.id === 'earth') return earthClock(T);
+  if (b.id === 'moon') {
+    const p = moonPhase(T), g = moonGeo(T);
+    return `<div class="livebox"><span>Moon phase now</span><b>${p.name}</b><small>${(p.lit * 100).toFixed(0)}% lit · day ${p.age.toFixed(1)} of 29.5 · ${Math.round(g.dist).toLocaleString('en-US')} km from Earth</small></div>`;
+  }
   if (d.model === 'voyager') {
     const au = voyagerAU(d, T);
     if (au == null) return '<div class="livebox"><span>Status</span><b>Not launched yet</b><small>Move the date forward to watch the launch.</small></div>';
@@ -708,6 +976,13 @@ function updateLive() {
   if (el._last !== html) { el.innerHTML = html; el._last = html; }
 }
 
+const ICON = {
+  speaker: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
+  compare: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>',
+  land: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11M7 10l5 5 5-5M4 20h16"/></svg>',
+  eclipse: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M16 5.5a8 8 0 0 0 0 13"/></svg>',
+};
+
 function updateUI() {
   dock.querySelectorAll('.chip').forEach((c) => {
     const id = c.dataset.id;
@@ -717,7 +992,7 @@ function updateUI() {
   all.forEach((b) => b.label && b.label.classList.toggle('active', b === focus));
   const act = dock.querySelector('.chip.active');
   if (act) act.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-  if (!focus) {
+  if (!focus || surface) {
     panel.classList.add('hidden');
     return;
   }
@@ -733,13 +1008,17 @@ function updateUI() {
     ? `<h3>${d.kind === 'moon' ? 'Orbits' : 'Near'}</h3><div class="moons"><button class="parent-btn" data-id="${focus.parent.id}" style="--c:${focus.parent.def.color}"><i></i>${focus.parent.def.name}</button></div>`
     : '';
   const canCompare = !!FACTS[focus.id];
+  const eclipseBtn = focus.id === 'earth' || focus.id === 'moon'
+    ? `<button data-act="eclipses" aria-label="Eclipses" title="Find eclipses">${ICON.eclipse}</button>` : '';
   panel.style.setProperty('--accent', d.color);
   panel.innerHTML = `
     <div class="p-top">
       <div class="kind">${KIND_LABEL[d.kind]}${sat ? ' · ' + focus.parent.def.name : ''}</div>
       <div class="p-nav">
-        <button data-act="listen" aria-label="Read aloud" title="Read aloud"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
-        ${canCompare ? '<button data-act="compare" aria-label="Compare" title="Compare with another world"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>' : ''}
+        ${canLand(focus) ? `<button data-act="land" aria-label="Stand on the surface" title="Stand on the surface">${ICON.land}</button>` : ''}
+        ${eclipseBtn}
+        <button data-act="listen" aria-label="Read aloud" title="Read aloud">${ICON.speaker}</button>
+        ${canCompare ? `<button data-act="compare" aria-label="Compare" title="Compare with another world">${ICON.compare}</button>` : ''}
         ${sat ? '' : '<button data-nav="-1" aria-label="Previous" title="Previous (←)">‹</button><button data-nav="1" aria-label="Next" title="Next (→)">›</button>'}
         <button data-nav="0" aria-label="Close" title="Close (Esc)">×</button>
       </div>
@@ -763,12 +1042,15 @@ panel.addEventListener('click', (e) => {
   if (btn.dataset.id) return focusOn(byId[btn.dataset.id]);
   if (btn.dataset.act === 'listen') return focus && api.listen && api.listen(focus);
   if (btn.dataset.act === 'compare') return api.openCompare && api.openCompare(focus.id);
+  if (btn.dataset.act === 'eclipses') return api.openEclipses && api.openEclipses();
+  if (btn.dataset.act === 'land') return enterSurface(focus);
   if (btn.dataset.nav !== undefined) {
     const n = Number(btn.dataset.nav);
     if (n === 0) return focusOn(null);
     stepFocus(n);
   }
 });
+$('#hudExit').onclick = () => exitSurface();
 
 function stepFocus(n) {
   const ids = DOCK_IDS.filter((x) => x !== '|' && byId[x]);
@@ -788,7 +1070,7 @@ function speedText(v) {
 function updateTimeUI() {
   playBtn.innerHTML = paused ? ICON_PLAY : ICON_PAUSE;
   playBtn.setAttribute('aria-label', paused ? 'Play' : 'Pause');
-  $('#speedLabel').textContent = paused ? 'Paused' : speedText(SPEEDS[speedIdx]);
+  $('#speedLabel').textContent = timeTween ? 'Time travel…' : paused ? 'Paused' : speedText(SPEEDS[speedIdx]);
 }
 function setSpeed(d) {
   speedIdx = Math.max(0, Math.min(SPEEDS.length - 1, speedIdx + d));
@@ -798,7 +1080,15 @@ function setSpeed(d) {
 $('#btnSlower').onclick = () => setSpeed(-1);
 $('#btnFaster').onclick = () => setSpeed(1);
 playBtn.onclick = () => { paused = !paused; updateTimeUI(); };
-$('#btnNow').onclick = () => { T = (Date.now() - J2000) / 864e5; };
+$('#btnNow').onclick = () => tweenTime((Date.now() - J2000) / 864e5, 1.6);
+
+// Smoothly travel to another date (the clock glides, it does not jump)
+function tweenTime(target, dur = 2, onDone) {
+  const span = Math.abs(target - T);
+  const d = clamp(dur * (0.6 + 0.4 * Math.min(1, Math.log10(1 + span) / 3)), 0.6, 4);
+  timeTween = { from: T, to: target, t: 0, dur: d, onDone };
+  updateTimeUI();
+}
 
 // toggles: any element with data-toggle="name" is kept in sync
 const toggles = {};
@@ -816,11 +1106,41 @@ function setToggle(name, v) {
   document.querySelectorAll(`[data-toggle="${name}"]`).forEach((el) => el.classList.toggle('on', v));
   t.fn && t.fn(v);
 }
+function syncScaleToggle(v) {
+  toggles.scale.v = v;
+  document.querySelectorAll('[data-toggle="scale"]').forEach((el) => el.classList.toggle('on', v));
+}
 api.registerToggle = registerToggle;
 api.setToggle = setToggle;
 api.focusOn = focusOn;
 api.getFocus = () => focus;
+api.getT = () => T;
+api.getSpeed = () => ({ idx: speedIdx, paused });
+api.tweenTime = tweenTime;
+api.setT = (t) => { timeTween = null; T = t; updateTimeUI(); };
+api.setPaused = (v) => { paused = v; updateTimeUI(); };
+api.setSpeedIdx = (i) => { speedIdx = clamp(i, 0, SPEEDS.length - 1); paused = false; updateTimeUI(); };
 api.screenshot = () => { wantShot = true; };
+api.J2000 = J2000;
+api.enterSurface = (b) => enterSurface(b || focus);
+api.moonPos = () => ({ moon: byId.moon, earth: byId.earth });
+api.viewDir = { solar: (b) => { b.holder.getWorldPosition(tmpV); return tmpV.clone().negate().normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.5).setY(0.22).normalize(); },
+  lunar: (b) => { const e = byId.earth.holder.getWorldPosition(new THREE.Vector3()); const m = b.holder.getWorldPosition(new THREE.Vector3()); return e.sub(m).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.35).setY(0.15).normalize(); } };
+
+// share link: #body?t=2027-03-14T10:00&s=5&scale=1
+api.buildShareUrl = () => {
+  const d = new Date(J2000 + T * 864e5);
+  const q = new URLSearchParams({ t: d.toISOString().slice(0, 16), s: String(SPEEDS[speedIdx]) });
+  if (toggles.scale.v) q.set('scale', '1');
+  if (paused) q.set('p', '1');
+  return `${location.origin}${location.pathname}#${focus ? focus.id : 'overview'}?${q}`;
+};
+function parseHash() {
+  const raw = location.hash.slice(1);
+  const [id, qs] = raw.split('?');
+  const q = new URLSearchParams(qs || '');
+  return { id, q };
+}
 
 addEventListener('keydown', (e) => {
   if (e.target.closest && e.target.closest('input,textarea,select')) return;
@@ -828,19 +1148,22 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') { e.preventDefault(); paused = !paused; updateTimeUI(); }
   else if (e.key === ']' || e.key === '+' || e.key === '=') setSpeed(1);
   else if (e.key === '[' || e.key === '-') setSpeed(-1);
-  else if (e.key === 'Escape' || e.key === 'h') focusOn(null);
+  else if (e.key === 'Escape' || e.key === 'h') { if (surface) exitSurface(); else focusOn(null); }
   else if (e.key === 'ArrowRight') stepFocus(1);
   else if (e.key === 'ArrowLeft') stepFocus(-1);
   else if (e.key === 'o') setToggle('orbits', !toggles.orbits.v);
   else if (e.key === 'l') setToggle('labels', !toggles.labels.v);
   else if (e.key === 'b') setToggle('belts', !toggles.belts.v);
   else if (e.key === 's') setToggle('scale', !toggles.scale.v);
+  else if (e.key === 'c') setToggle('cons', !toggles.cons.v);
 });
 
-// picking
+// ---------- input: picking, surface look, wheel & pinch zoom ----------
 const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 let down = null;
+const pointers = new Map();
+let pinchD = 0;
 function moonShown(b) {
   return !!focus && (focus === b || focus === b.parent || (focus.parent && focus.parent === b.parent));
 }
@@ -855,21 +1178,57 @@ function pick(e) {
   }
   return null;
 }
-canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+addEventListener('wheel', (e) => {
+  if (e.target !== canvas) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 100 : e.deltaY;
+  if (surface) fovTarget = clamp(fovTarget * Math.exp(dy * 0.0012), 18, 95);
+  else {
+    flight = null;
+    logZoom += clamp(dy, -240, 240) * 0.0012;
+  }
+}, { capture: true, passive: false });
+
+canvas.addEventListener('pointerdown', (e) => {
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinchD = Math.hypot(a.x - b.x, a.y - b.y); down = null; }
+  else down = { x: e.clientX, y: e.clientY, t: performance.now() };
+  if (surface) canvas.setPointerCapture(e.pointerId);
+});
 canvas.addEventListener('pointerup', (e) => {
+  pointers.delete(e.pointerId);
   if (!down) return;
   const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
   const quick = performance.now() - down.t < 600;
   down = null;
-  if (moved < 6 && quick) {
+  if (!surface && moved < 6 && quick) {
     const b = pick(e);
     if (b && b !== focus) focusOn(b);
   }
 });
+canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); });
 let hoverT = 0;
 canvas.addEventListener('pointermove', (e) => {
+  const prev = pointers.get(e.pointerId);
+  if (prev) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinchD > 0) {
+      if (surface) fovTarget = clamp(fovTarget * (pinchD / d), 18, 95);
+      else { flight = null; logZoom += Math.log(pinchD / d); }
+    }
+    pinchD = d;
+    return;
+  }
+  if (surface && prev && e.buttons) {
+    surface.yaw -= (e.clientX - prev.x) * 0.0042 * (camera.fov / 70);
+    surface.pitch = clamp(surface.pitch + (e.clientY - prev.y) * 0.0042 * (camera.fov / 70), -0.35, 1.5);
+    return;
+  }
   const now = performance.now();
-  if (now - hoverT < 60 || e.buttons) return;
+  if (now - hoverT < 60 || e.buttons || surface) return;
   hoverT = now;
   canvas.style.cursor = pick(e) ? 'pointer' : 'grab';
 });
@@ -882,8 +1241,8 @@ function updateLabels() {
   for (const b of all) {
     if (b.def.kind === 'region') continue;
     const shown = !b.parent || moonShown(b);
-    if (!b.holder.visible) {
-      if (b.label) b.label.style.display = 'none';
+    if (!b.holder.visible || surface) {
+      if (b.label) b.label.classList.remove('on');
       if (b.marker) b.marker.visible = false;
       continue;
     }
@@ -896,15 +1255,33 @@ function updateLabels() {
       b.marker.visible = shown && b !== focus;
       b.marker.material.opacity = clamp(1 - rpx / 6, 0, 1) * 0.95;
     }
-    const vis = showLabels && shown && b !== focus;
-    if (!vis) { b.label.style.display = 'none'; continue; }
-    proj.copy(wp).project(camera);
-    if (proj.z > 1 || Math.abs(proj.x) > 1.15 || Math.abs(proj.y) > 1.15) { b.label.style.display = 'none'; continue; }
-    if (rpx > h * 0.55) { b.label.style.display = 'none'; continue; }
-    const x = (proj.x * 0.5 + 0.5) * w;
-    const y = (-proj.y * 0.5 + 0.5) * h + Math.min(rpx, 90) + 9;
-    b.label.style.display = 'flex';
-    b.label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%)`;
+    let vis = showLabels && shown && b !== focus;
+    if (vis) {
+      proj.copy(wp).project(camera);
+      if (proj.z > 1 || Math.abs(proj.x) > 1.15 || Math.abs(proj.y) > 1.15 || rpx > h * 0.55) vis = false;
+      else {
+        const x = (proj.x * 0.5 + 0.5) * w;
+        const y = (-proj.y * 0.5 + 0.5) * h + Math.min(rpx, 90) + 9;
+        b.label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%)`;
+      }
+    }
+    b.label.classList.toggle('on', vis);
+  }
+  // constellation labels
+  if (cons) {
+    const on = showCons && !surface;
+    for (const it of cons.items) {
+      let vis = false;
+      if (on) {
+        wp.copy(it.pos).add(camera.position);
+        proj.copy(wp).project(camera);
+        if (proj.z < 1 && Math.abs(proj.x) < 1.05 && Math.abs(proj.y) < 1.05) {
+          vis = true;
+          it.el.style.transform = `translate(${((proj.x * 0.5 + 0.5) * w).toFixed(1)}px, ${((-proj.y * 0.5 + 0.5) * h).toFixed(1)}px) translate(-50%, -50%)`;
+        }
+      }
+      it.el.classList.toggle('on', vis);
+    }
   }
 }
 
@@ -923,24 +1300,26 @@ function updateTrail(b) {
 }
 
 const sunDirTmp = new THREE.Vector3();
-function updateSpecial(b, dt, speed) {
+function updateSpecial(b, dt) {
   const d = b.def;
   if (d.kind === 'craft') {
     if (d.model === 'voyager') {
       const au = voyagerAU(d, T);
       const on = au != null;
       b.holder.visible = on;
-      b.trail.visible = on && showOrbits;
+      b.trail.visible = on && showOrbits && !surface;
       if (on) {
         voyagerDir(d, T, b.holder.position).multiplyScalar(mapR(au));
         updateTrail(b);
         b.tilt.rotation.y += 0.5 * dt;
       }
     } else if (d.id === 'iss') {
-      if (!paused) b.phase += clamp((2 * Math.PI * speed) / d.period, -0.9, 0.9) * dt;
+      b.holder.visible = T >= d.since;
+      if (!paused) b.phase += SPIN_MAX * 0.7 * Math.tanh(((2 * Math.PI * rate) / d.period) / (SPIN_MAX * 0.7)) * dt;
       b.holder.position.set(Math.cos(b.phase) * b.a, 0, -Math.sin(b.phase) * b.a);
       b.tilt.rotation.y = b.phase + Math.PI / 2;
     } else if (d.id === 'jwst') {
+      b.holder.visible = T >= d.since;
       sunDirTmp.copy(b.parent.holder.position).normalize();
       b.holder.position.copy(sunDirTmp).multiplyScalar(lerpLog(d.l2.vis, d.l2.tru, kScale));
       b.tilt.rotation.y += 0.25 * dt;
@@ -957,69 +1336,140 @@ function updateSpecial(b, dt, speed) {
     b.ion.material.opacity = clamp(act * 1.1, 0, 0.9);
     b.coma.material.opacity = clamp(act * 0.6, 0.12, 0.7);
     b.tilt.rotation.y += 0.4 * dt;
-    if (b.line) b.line.visible = showOrbits;
+    if (b.line) b.line.visible = showOrbits && !surface;
   }
 }
 
 function updateBodies(dt) {
-  const speed = SPEEDS[speedIdx];
   for (const b of all) {
     const d = b.def;
-    if (b.special) { if (d.kind !== 'region') updateSpecial(b, dt, speed); continue; }
-    if (d.a) {
+    if (b.special) { if (d.kind !== 'region') updateSpecial(b, dt); continue; }
+    if (d.id === 'earth') {
+      // real position of Earth from the Sun's apparent motion
+      const sg = sunGeo(T);
+      dirVec(sg.lon + 180, 0, b.holder.position).multiplyScalar(b.a * sg.R);
+    } else if (d.id === 'moon') {
+      const g = moonGeo(T);
+      dirVec(g.lon, g.lat, b.holder.position).multiplyScalar((b.a * g.dist) / 384400);
+      b.line.rotation.y = moonNode(T) * DEG;
+    } else if (d.a) {
       const E = solveKepler(meanAnomaly(d, T), d.e || 0);
       posOnOrbit(d, E, b.holder.position, b.a);
     }
     if (d.kind === 'moon') {
-      b.mesh.rotation.y = meanAnomaly(d, T) + (d.peri || 0) * DEG; // tidally locked
-    } else if (!paused) {
-      const rate = clamp((2 * Math.PI * speed) / d.rotDays, -1.2, 1.2);
-      b.mesh.rotation.y += rate * dt;
-      if (b.clouds) b.clouds.rotation.y += rate * dt * 1.08;
+      // tidally locked: the near side faces the parent
+      const p = b.holder.position;
+      b.mesh.rotation.y = Math.atan2(p.z, -p.x);
+      if (b.clouds) b.clouds.rotation.y = b.mesh.rotation.y;
+    } else {
+      const real = (2 * Math.PI * rate) / d.rotDays;
+      b.spin += SPIN_MAX * Math.tanh(real / SPIN_MAX) * dt; // smooth saturation: never flickers at high time speeds
+      if (d.id === 'earth') {
+        // at slow time rates, lock Earth's rotation to the real date so day and night match the calendar
+        const want = Math.abs(rate) <= 0.45 ? 1 : 0;
+        b.earthW += (want - b.earthW) * (1 - Math.exp(-dt * 3));
+        const era = earthRotation(T);
+        b.mesh.rotation.y = b.spin + wrapPi(era - b.spin) * smooth(b.earthW);
+        b.cloudDrift = (b.cloudDrift || 0) + 0.012 * dt;
+        if (b.clouds) b.clouds.rotation.y = b.mesh.rotation.y + b.cloudDrift;
+      } else {
+        b.mesh.rotation.y = b.spin;
+        if (b.clouds) b.clouds.rotation.y = b.spin * 1.04;
+      }
     }
     if (b.line) {
       const isMoon = d.kind === 'moon';
-      b.line.visible = showOrbits && (!isMoon || moonShown(b));
+      b.line.visible = showOrbits && !surface && (!isMoon || moonShown(b));
       const on = focus === b || (focus && focus.parent === b);
       b.line.material.opacity = on ? 0.7 : isMoon ? 0.4 : d.kind === 'dwarf' ? 0.13 : 0.22;
     }
   }
-  // craft orbit lines (ISS) follow the same rule as moon orbits
   const iss = byId.iss;
-  if (iss) iss.line.visible = showOrbits && moonShown(iss);
+  if (iss) iss.line.visible = showOrbits && !surface && moonShown(iss) && iss.holder.visible;
   if (asteroidGroup) {
     asteroidGroup.rotation.y = -T * ((2 * Math.PI) / 1682);
     kuiper.rotation.y = -T * ((2 * Math.PI) / 110000);
   }
 }
 
+// uniforms for eclipse and ring shadows
+function updateShadows() {
+  const earth = byId.earth, moon = byId.moon;
+  if (earth && moon) {
+    earth.shadowU.uMoonPos.value.copy(moon.holder.getWorldPosition(wp));
+    earth.shadowU.uMoonR.value = moon.r;
+    moon.shadowU.uEarthPos.value.copy(earth.holder.getWorldPosition(wp));
+    moon.shadowU.uEarthR.value = earth.r;
+  }
+  const sat = byId.saturn;
+  if (sat && sat.ring) {
+    sat.ring.getWorldPosition(sat.shadowU.uRingC.value);
+    sat.ring.getWorldQuaternion(_q);
+    sat.shadowU.uRingN.value.set(0, 0, 1).applyQuaternion(_q);
+    sat.shadowU.uRingIn.value = sat.r * sat.def.rings.inner;
+    sat.shadowU.uRingOut.value = sat.r * sat.def.rings.outer;
+    sat.ringU.uPlanetC.value.copy(sat.shadowU.uRingC.value);
+    sat.ringU.uPlanetR.value = sat.r;
+  }
+}
+
 function updateDate() {
   const d = new Date(J2000 + T * 864e5);
   $('#dateLabel').textContent = isNaN(d) ? '—' : d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  api.onDate && api.onDate(T);
 }
 
 let last = performance.now();
 let t0 = 0;
 let frameN = 0;
+let perfAcc = 0, perfN = 0, perfCool = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min((now - last) / 1000, 0.1);
+  const raw = Math.min((now - last) / 1000, 0.1);
   last = now;
+  dtS += (raw - dtS) * 0.22; // low-pass the frame time so tiny hitches do not show as motion jitter
+  const dt = dtS;
   t0 += dt;
+  controls.dampingFactor = 1 - Math.exp(-dt * 4.4);
+
   if (kRaw !== kDir) {
     kRaw = kDir > kRaw ? Math.min(kDir, kRaw + dt / 3.4) : Math.max(kDir, kRaw - dt / 3.4);
-    kScale = smooth(kRaw);
+    kScale = smoother(kRaw);
     applyScale();
   }
-  T += paused ? 0 : SPEEDS[speedIdx] * dt;
+  // the time rate eases toward its target, so pausing or changing speed never jerks
+  const target = paused ? 0 : SPEEDS[speedIdx];
+  rate += (target - rate) * (1 - Math.exp(-dt * 6));
+  if (Math.abs(target - rate) < 1e-4) rate = target;
+  if (timeTween) {
+    timeTween.t += dt / timeTween.dur;
+    T = timeTween.from + (timeTween.to - timeTween.from) * ease(timeTween.t);
+    if (timeTween.t >= 1) {
+      T = timeTween.to;
+      const done = timeTween.onDone;
+      timeTween = null;
+      updateTimeUI();
+      done && done();
+    }
+  } else T += rate * dt;
+
   updateBodies(dt);
-  updateCamera(dt);
-  updateViewShift(dt);
-  controls.update();
+  if (surface) updateSurface(dt);
+  else {
+    updateCamera(dt);
+    updateViewShift(dt);
+    controls.update();
+    if (Math.abs(camera.fov - fovTarget) > 0.01) {
+      camera.fov += (fovTarget - camera.fov) * (1 - Math.exp(-dt * 7));
+      camera.updateProjectionMatrix();
+    }
+    // adapt the near plane to how close we are to the target (needed for true-scale zooms)
+    const nd = clamp(camera.position.distanceTo(controls.target) * 0.008, 1e-8, 0.5);
+    if (Math.abs(nd - camera.near) / camera.near > 0.05) { camera.near = nd; camera.updateProjectionMatrix(); }
+  }
   backdrop.position.copy(camera.position);
-  // adapt the near plane to how close we are to the target (needed for true-scale zooms)
-  const nd = clamp(camera.position.distanceTo(controls.target) * 0.008, 1e-8, 0.5);
-  if (Math.abs(nd - camera.near) / camera.near > 0.05) { camera.near = nd; camera.updateProjectionMatrix(); }
+  cons.group.visible = showCons;
+  updateShadows();
   updateLabels();
   updateProminences(dt);
   const sunS = byId.sun.r / 8;
@@ -1027,6 +1477,17 @@ function frame(now) {
   glowSprites.forEach((g) => g.s.scale.setScalar(g.size * pulse * sunS));
   if (++frameN % 6 === 0) updateDate();
   composer.render();
+
+  // adaptive resolution: trade pixels for a steady frame rate on slower GPUs
+  perfAcc += raw; perfN++;
+  if (perfN >= 90) {
+    const avg = perfAcc / perfN;
+    perfAcc = 0; perfN = 0;
+    if (perfCool > 0) perfCool--;
+    else if (avg > 0.028 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); resize(); perfCool = 2; }
+    else if (avg < 0.0145 && pixelRatio < maxPixelRatio) { pixelRatio = Math.min(maxPixelRatio, pixelRatio + 0.25); resize(); perfCool = 4; }
+  }
+
   if (wantShot) {
     wantShot = false;
     canvas.toBlob((blob) => {
@@ -1049,6 +1510,7 @@ async function boot() {
   });
   console.info(`[solar] textures ready after ${Math.round(performance.now())} ms`);
   dotTex = makeGlowTexture([[0, 'rgba(255,255,255,1)'], [0.3, 'rgba(255,255,255,0.75)'], [1, 'rgba(255,255,255,0)']]);
+  Object.assign(window.__solar, { camera, controls, scene, renderer });
   buildBackdrop();
   ROOTS.forEach((d) => build(d, null));
   buildSun(byId.sun);
@@ -1062,11 +1524,33 @@ async function boot() {
   registerToggle('labels', true, (v) => { showLabels = v; });
   registerToggle('belts', true, (v) => { showBelts = v; beltGroup.visible = v; });
   registerToggle('scale', false, (v) => setTrueScale(v));
+  registerToggle('cons', false, (v) => { showCons = v; });
   initTools(api);
 
-  camera.position.copy(HOME_DIR).multiplyScalar(1300);
+  // open a shared link (#body?t=…&s=…&scale=1&p=1)
+  const { id: hashId, q } = parseHash();
+  if (q.get('t')) {
+    const ms = Date.parse(q.get('t') + 'Z');
+    if (!isNaN(ms)) T = (ms - J2000) / 864e5;
+  }
+  if (q.get('s')) { const i = SPEEDS.indexOf(Number(q.get('s'))); if (i >= 0) { speedIdx = i; rate = SPEEDS[i]; } }
+  if (q.get('p') === '1') { paused = true; rate = 0; }
+  if (q.get('scale') === '1') { kRaw = kDir = 1; kScale = 1; setToggle('scale', true); applyScale(); }
+  updateTimeUI();
+  updateBodies(0);
+
+  // pre-upload every texture and compile shaders now, so nothing hitches the first time a world appears
+  txt.textContent = 'Warming up the graphics…';
+  Object.values(TEX).forEach((o) => {
+    if (!o) return;
+    if (o.isTexture) renderer.initTexture(o);
+    else Object.values(o).forEach((t) => t && t.isTexture && renderer.initTexture(t));
+  });
+  renderer.compile(scene, camera);
+
+  camera.position.copy(HOME_DIR).multiplyScalar(lerpLog(1300, 22000, kDir));
   controls.target.set(0, 0, 0);
-  startFlight(HOME_DIR.clone(), 330, 5.5);
+  startFlight(HOME_DIR.clone(), lerpLog(330, 9500, kDir), 5.5);
   updateUI();
 
   $('#loader').classList.add('done');
@@ -1074,11 +1558,10 @@ async function boot() {
   setInterval(updateLive, 400);
   setTimeout(() => $('#hint').classList.add('gone'), 9000);
 
-  const fromHash = location.hash.slice(1);
-  if (byId[fromHash]) setTimeout(() => focusOn(byId[fromHash]), 1200);
+  if (byId[hashId]) setTimeout(() => focusOn(byId[hashId]), 1200);
 }
 addEventListener('hashchange', () => {
-  const id = location.hash.slice(1);
+  const { id } = parseHash();
   if (byId[id] && byId[id] !== focus) focusOn(byId[id]);
 });
 boot().catch((err) => {

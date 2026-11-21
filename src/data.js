@@ -29,6 +29,7 @@ export const PLANETS = [
     id: 'venus', name: 'Venus', kind: 'planet', color: '#e8c27a', radius: 1.35, a: 20, e: 0.007, incl: 3.4, node: 76.7, peri: 131.5,
     L0: 181.98, period: 224.7, rotDays: 243.02, tilt: 177.4, tex: 'venus', view: 5,
     atmos: { color: [1, 0.82, 0.5], power: 2.6, strength: 0.85, scale: 1.05 },
+    sky: { day: [232, 172, 92], dusk: [240, 140, 60], alpha: 0.97 },
     tagline: 'Earth’s scorching twin',
     stats: [['Diameter', '12,104 km'], ['From Sun', '108.2 million km'], ['Day', '243 Earth days'], ['Year', '224.7 Earth days'], ['Moons', '0'], ['Avg. temp', '464 °C'], ['Gravity', '8.87 m/s²'], ['Atmosphere', '96% CO₂']],
     about: 'Similar in size to Earth but wrapped in a thick, toxic atmosphere that traps heat in a runaway greenhouse effect, making it the hottest planet in the solar system.',
@@ -36,7 +37,8 @@ export const PLANETS = [
   },
   {
     id: 'earth', name: 'Earth', kind: 'planet', color: '#4f9bff', radius: 1.4, a: 27, e: 0.0167, incl: 0, node: 0, peri: 102.9,
-    L0: 100.46, period: 365.25, rotDays: 0.99727, tilt: 23.44, tex: 'earth', bump: 2.2, view: 9, clouds: true,
+    L0: 100.46, period: 365.25, rotDays: 0.99727, tilt: 23.44, tiltAxis: 'x', tex: 'earth', bump: 2.2, view: 9, clouds: true,
+    sky: { day: [92, 150, 236], dusk: [255, 138, 72], alpha: 0.93 },
     atmos: { color: [0.32, 0.6, 1], power: 3, strength: 1.2, scale: 1.06 },
     tagline: 'Our pale blue home',
     stats: [['Diameter', '12,742 km'], ['From Sun', '149.6 million km'], ['Day', '24 hours'], ['Year', '365.25 days'], ['Moons', '1'], ['Avg. temp', '15 °C'], ['Gravity', '9.81 m/s²'], ['Atmosphere', '78% N₂, 21% O₂']],
@@ -56,20 +58,21 @@ export const PLANETS = [
     id: 'mars', name: 'Mars', kind: 'planet', color: '#d0653a', radius: 0.9, a: 34, e: 0.093, incl: 1.85, node: 49.6, peri: 336,
     L0: 355.45, period: 687, rotDays: 1.026, tilt: 25.2, tex: 'mars', bump: 1.8, view: 4.6,
     atmos: { color: [0.9, 0.55, 0.38], power: 3.4, strength: 0.4, scale: 1.045 },
+    sky: { day: [222, 172, 124], dusk: [90, 140, 225], alpha: 0.72 },
     tagline: 'The red planet',
     stats: [['Diameter', '6,779 km'], ['From Sun', '227.9 million km'], ['Day', '24 h 37 m'], ['Year', '687 Earth days'], ['Moons', '2'], ['Avg. temp', '−65 °C'], ['Gravity', '3.71 m/s²'], ['Atmosphere', '95% CO₂ (thin)']],
     about: 'A cold desert world with the tallest volcano (Olympus Mons, about 22 km high) and the longest canyon system (Valles Marineris) in the solar system. Evidence shows it once had flowing water.',
     fact: 'Martian sunsets look blue, the opposite of Earth’s, because of fine dust in its sky.',
     moons: [
       moon({
-        id: 'phobos', name: 'Phobos', color: '#9a8f86', radius: 0.08, a: 1.7, period: 0.319, tex: 'rockmoon', view: 0.5, L0: 10,
+        id: 'phobos', name: 'Phobos', color: '#9a8f86', radius: 0.08, lumpy: 0.5, a: 1.7, period: 0.319, tex: 'rockmoon', view: 0.5, L0: 10,
         tagline: 'The fast, doomed moon',
         stats: [['Diameter', '22 km'], ['Orbit', '9,376 km from Mars'], ['Period', '7.7 hours'], ['Shape', 'Lumpy potato']],
         about: 'The larger of Mars’s two moons, a cratered rock circling so close that it laps Mars three times a day.',
         fact: 'Phobos is slowly spiralling inward and may break apart in about 50 million years.',
       }),
       moon({
-        id: 'deimos', name: 'Deimos', color: '#a89d92', radius: 0.055, a: 2.4, period: 1.263, tex: 'rockmoon', view: 0.4, L0: 200,
+        id: 'deimos', name: 'Deimos', color: '#a89d92', radius: 0.055, lumpy: 0.4, a: 2.4, period: 1.263, tex: 'rockmoon', view: 0.4, L0: 200,
         tagline: 'The small outer moon',
         stats: [['Diameter', '12 km'], ['Orbit', '23,460 km from Mars'], ['Period', '30.3 hours'], ['Shape', 'Smooth lump']],
         about: 'The smaller, outer moon of Mars, smoothed by a blanket of dust that fills its craters.',
@@ -79,7 +82,8 @@ export const PLANETS = [
   },
   {
     id: 'jupiter', name: 'Jupiter', kind: 'planet', color: '#d9a066', radius: 4.2, a: 55, e: 0.048, incl: 1.3, node: 100.5, peri: 14.3,
-    L0: 34.4, period: 4332.6, rotDays: 0.4135, tilt: 3.1, tex: 'jupiter', view: 30,
+    L0: 34.4, period: 4332.6, rotDays: 0.4135, tilt: 3.1, tex: 'jupiter', view: 30, rings: { type: 'jupiter', inner: 1.28, outer: 1.82 },
+    sky: { day: [196, 152, 112], dusk: [220, 130, 80], alpha: 0.55 },
     atmos: { color: [0.9, 0.75, 0.55], power: 3.4, strength: 0.35, scale: 1.035 },
     tagline: 'King of the planets',
     stats: [['Diameter', '139,820 km'], ['From Sun', '778.5 million km'], ['Day', '9 h 56 m'], ['Year', '11.9 Earth years'], ['Moons', '95+'], ['Cloud-top temp', '−110 °C'], ['Gravity', '24.8 m/s²'], ['Atmosphere', '90% H₂, 10% He']],
@@ -163,6 +167,7 @@ export const PLANETS = [
       moon({
         id: 'titan', name: 'Titan', color: '#e0a64a', radius: 0.52, a: 16, period: 15.945, tex: 'titan', view: 2.2, L0: 200,
         atmos: { color: [1, 0.62, 0.22], power: 2.4, strength: 0.9, scale: 1.12 },
+        sky: { day: [214, 138, 62], dusk: [190, 100, 45], alpha: 0.9 },
         tagline: 'A moon with weather',
         stats: [['Diameter', '5,150 km'], ['Orbit', '1.22 million km from Saturn'], ['Period', '15.9 days'], ['Atmosphere', '95% nitrogen']],
         about: 'Saturn’s giant moon, wrapped in a thick orange haze. Lakes and rivers of liquid methane and ethane dot its surface.',
@@ -233,7 +238,7 @@ export const PLANETS = [
     fact: 'Neptune completed its first orbit since its discovery in 1846 only in 2011.',
     moons: [
       moon({
-        id: 'proteus', name: 'Proteus', color: '#8c8782', radius: 0.13, a: 3.5, period: 1.122, tex: 'rockmoon', view: 0.7, L0: 200,
+        id: 'proteus', name: 'Proteus', color: '#8c8782', radius: 0.13, lumpy: 0.25, a: 3.5, period: 1.122, tex: 'rockmoon', view: 0.7, L0: 200,
         tagline: 'The dark lump',
         stats: [['Diameter', '420 km'], ['Orbit', '117,600 km from Neptune'], ['Period', '1.12 days'], ['Gravity', '0.07 m/s²']],
         about: 'Neptune’s second-largest moon, a dark, blocky and heavily cratered body that is nearly as big as an object can be without pulling itself round.',
@@ -308,7 +313,7 @@ export const dayOf = (y, m, d) => (Date.UTC(y, m - 1, d, 12) - J2000) / 864e5; /
 
 export const ISS = {
   id: 'iss', name: 'ISS', kind: 'craft', color: '#9fd0ff', radius: 0.09, rTrue: 0.00012, view: 0.5, model: 'iss',
-  attach: 'tilt', a: 1.75, aTrue: 0.006779, incl: 51.6, period: 0.0645,
+  attach: 'tilt', a: 1.75, aTrue: 0.006779, incl: 51.6, period: 0.0645, since: dayOf(1998, 11, 20),
   tagline: 'Home in low Earth orbit',
   stats: [['Altitude', '~408 km'], ['Speed', '7.66 km/s (27,600 km/h)'], ['Orbit time', '92.9 minutes'], ['Crew', '7 typical'], ['Length', '109 m'], ['Continuously crewed', 'Since Nov 2000']],
   about: 'The International Space Station is a football-field-sized laboratory built by five space agencies. Astronauts have lived aboard it continuously since November 2000.',
@@ -316,7 +321,7 @@ export const ISS = {
 };
 export const JWST = {
   id: 'jwst', name: 'James Webb', kind: 'craft', color: '#ffd76a', radius: 0.2, rTrue: 0.00015, view: 1.1, model: 'jwst',
-  attach: 'holder', l2: { vis: 5.8, tru: 1.5 },
+  attach: 'holder', l2: { vis: 5.8, tru: 1.5 }, since: dayOf(2021, 12, 25),
   tagline: 'Looking back to the first galaxies',
   stats: [['Launched', 'Dec 25, 2021'], ['Location', 'Sun–Earth L2 point'], ['Distance', '~1.5 million km from Earth'], ['Mirror', '6.5 m, gold-coated'], ['Observes', 'Infrared light'], ['Instrument temp', '≈ −233 °C']],
   about: 'The largest space telescope ever launched. It sits at the L2 point, where Earth always shields it from the Sun, and sees the universe in infrared. Its position here is exaggerated so you can see it.',
@@ -343,6 +348,15 @@ export const VOYAGERS = [
     about: 'The only spacecraft ever to visit all four giant planets. It flew past Uranus in 1986 and Neptune in 1989 and later entered interstellar space. The route shown is schematic.',
     fact: 'Voyager 2 launched 16 days before Voyager 1, yet Voyager 1 is faster and farther out.',
   },
+  {
+    id: 'newhorizons', name: 'New Horizons', kind: 'craft', color: '#8be0c0', radius: 0.22, rTrue: 0.0003, view: 1.2, model: 'voyager',
+    t0: dayOf(2006, 1, 19), lon: 292, lat: 3, rate: 3.3, startLon: 215,
+    way: [[dayOf(2006, 1, 19), 1], [dayOf(2007, 2, 28), 5.4], [dayOf(2015, 7, 14), 32.9], [dayOf(2019, 1, 1), 43.4]],
+    tagline: 'The first look at Pluto',
+    stats: [['Launched', 'Jan 19, 2006'], ['Speed', '14 km/s (50,000 km/h)'], ['Pluto flyby', 'Jul 14, 2015'], ['Arrokoth flyby', 'Jan 1, 2019'], ['Status', 'Kuiper belt, extended mission'], ['Power', 'Nuclear (RTG)']],
+    about: 'The fastest spacecraft ever launched from Earth. It crossed the solar system in under ten years to give us the first close-ups of Pluto, then explored the Kuiper belt object Arrokoth. The route shown is schematic.',
+    fact: 'New Horizons carries a small portion of the ashes of Clyde Tombaugh, who discovered Pluto in 1930.',
+  },
 ];
 
 export const COMETS = [
@@ -361,6 +375,14 @@ export const COMETS = [
     stats: [['Period', '3.3 years'], ['Last perihelion', 'Oct 22, 2023'], ['Next perihelion', 'Early 2027'], ['Nucleus', '~4.8 km'], ['Closest to Sun', '0.34 AU'], ['Meteors', 'Taurids']],
     about: 'A small comet with the shortest orbit of any bright comet: it circles the Sun every 3.3 years. Its dust trail causes the Taurid meteor showers.',
     fact: 'Encke was the second comet ever recognised as returning on a regular orbit, after Halley.',
+  },
+  {
+    id: 'halebopp', name: 'Hale–Bopp', kind: 'comet', color: '#c9e4ff', radius: 0.2, rTrue: 0.00003, view: 1.6,
+    el: { a: 186, e: 0.9951, incl: 89.43, node: 282.47, w: 130.59, tp: dayOf(1997, 4, 1), period: 925200 },
+    tagline: 'The great comet of 1997',
+    stats: [['Period', '~2,533 years'], ['Last perihelion', 'Apr 1, 1997'], ['Next perihelion', 'Around year 4500'], ['Nucleus', '~60 km (huge)'], ['Closest to Sun', '0.91 AU'], ['Farthest', '~370 AU']],
+    about: 'One of the brightest and most widely seen comets of the century, visible to the naked eye for a record 18 months. Its nucleus is unusually large, about ten times the size of Halley’s.',
+    fact: 'Hale–Bopp was discovered in 1995 when it was still beyond Jupiter, far earlier than most bright comets.',
   },
 ];
 
@@ -385,6 +407,25 @@ export const ROOTS = [SUN, ...PLANETS, ...DWARFS, ...COMETS, ...VOYAGERS, ...REG
 export const DOCK_IDS = [
   'sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', '|',
   'ceres', 'pluto', 'haumea', 'makemake', 'eris', '|',
-  'halley', 'encke', '|', 'iss', 'jwst', 'voyager1', 'voyager2', '|', 'asteroid-belt', 'kuiper-belt',
+  'halley', 'encke', 'halebopp', '|', 'iss', 'jwst', 'voyager1', 'voyager2', 'newhorizons', '|', 'asteroid-belt', 'kuiper-belt',
+];
+
+// Milestones for the time machine: date, title, what to focus, optional note
+export const EVENTS = [
+  { t: dayOf(1957, 10, 4), title: 'Sputnik 1', focus: 'earth', note: 'The first artificial satellite.' },
+  { t: dayOf(1969, 7, 20), title: 'Apollo 11 lands', focus: 'moon', note: 'First humans on the Moon.' },
+  { t: dayOf(1977, 9, 5), title: 'Voyager 1 launch', focus: 'voyager1', note: 'Voyager 2 left 16 days earlier.' },
+  { t: dayOf(1979, 3, 5), title: 'Voyager 1 at Jupiter', focus: 'voyager1' },
+  { t: dayOf(1986, 2, 9), title: 'Halley’s Comet returns', focus: 'halley', note: 'Perihelion, with a fully grown tail.' },
+  { t: dayOf(1986, 1, 24), title: 'Voyager 2 at Uranus', focus: 'voyager2' },
+  { t: dayOf(1989, 8, 25), title: 'Voyager 2 at Neptune', focus: 'voyager2' },
+  { t: dayOf(1997, 4, 1), title: 'Hale–Bopp perihelion', focus: 'halebopp' },
+  { t: dayOf(1998, 11, 20), title: 'ISS construction begins', focus: 'iss' },
+  { t: dayOf(2006, 1, 19), title: 'New Horizons launch', focus: 'newhorizons' },
+  { t: dayOf(2012, 8, 25), title: 'Voyager 1 leaves the heliosphere', focus: 'voyager1' },
+  { t: dayOf(2015, 7, 14), title: 'New Horizons at Pluto', focus: 'newhorizons' },
+  { t: dayOf(2018, 11, 5), title: 'Voyager 2 leaves the heliosphere', focus: 'voyager2' },
+  { t: dayOf(2021, 12, 25), title: 'James Webb launch', focus: 'jwst' },
+  { t: dayOf(2061, 7, 28), title: 'Halley’s next return', focus: 'halley' },
 ];
 export const KIND_LABEL = { star: 'Star', planet: 'Planet', dwarf: 'Dwarf planet', moon: 'Moon', craft: 'Spacecraft', comet: 'Comet', region: 'Region' };

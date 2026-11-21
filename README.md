@@ -1,0 +1,45 @@
+# Solar System 3D
+
+An interactive 3D solar system in the browser: every planet, dwarf planet and major moon, plus spacecraft, comets,
+belts, eclipses and a time machine. No build step. It uses Three.js from a CDN via an import map.
+
+## Run it
+
+Serve this folder with any static server and open it in a browser (it needs an internet connection for Three.js and fonts):
+
+```powershell
+python -m http.server 8766 --directory solar-system
+```
+
+Then open <http://localhost:8766/>.
+
+## What is in it
+
+- **Worlds:** the Sun, 8 planets, 5 dwarf planets, 22 moons, the ISS, James Webb, Voyager 1 and 2, New Horizons,
+  Halley's, Encke and Hale-Bopp comets, the asteroid belt and the Kuiper belt.
+- **Real motion:** Earth and the Moon use real position formulas (Meeus), so phases, seasons, day and night and
+  eclipses match the calendar. Earth's rotation locks to the real date at slow time rates.
+- **Eclipses:** an eclipse finder for the next 16 years. Pick one and the clock glides to it; the Moon's shadow
+  falls on Earth, or Earth's shadow turns the Moon red.
+- **True scale:** switch between compressed and real sizes and distances; the change morphs smoothly.
+- **Surface view:** stand on any world and watch the sky, with real angular sizes and a coloured sky on Earth, Mars,
+  Venus and Titan.
+- **Time machine:** scrub 1957 to 2070 or jump to milestones (Apollo 11, Voyager launches, Halley 1986...).
+- **Tools:** guided tour, compare worlds, weight calculator, quiz, constellations, ambient music, read-aloud,
+  screenshots, and shareable links that remember the world, date, speed and scale.
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| Drag / scroll | Orbit / zoom (pinch on touch screens) |
+| Space | Pause or play |
+| `[` `]` | Slower / faster time |
+| `←` `→` | Previous / next world |
+| `Esc` | Back to overview (or leave the surface) |
+| `O` `L` `B` `S` `C` | Orbits, labels, belts, true scale, constellations |
+
+## Textures
+
+Photo-real planet maps live in `textures/` (see `textures/README.md` for credits and licence: CC BY 4.0, Solar System
+Scope). They are optional: any missing file falls back to a painted texture generated in code.

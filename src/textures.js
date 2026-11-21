@@ -320,16 +320,110 @@ function skyGen(x, y, z, lat, lon, o) {
   o[0] *= v * 0.55; o[1] *= v * 0.55; o[2] *= v * 0.55;
 }
 
+// ---------- photo-real maps (optional: any missing file falls back to the painted texture) ----------
+// Maps by Solar System Scope (solarsystemscope.com/textures), CC BY 4.0, derived from NASA data.
+const PHOTO = {
+  sun: 'sun.jpg', mercury: 'mercury.jpg', venus: 'venus.jpg', moon: 'moon.jpg', mars: 'mars.jpg',
+  jupiter: 'jupiter.jpg', saturn: 'saturn.jpg', uranus: 'uranus.jpg', neptune: 'neptune.jpg',
+};
+const PHOTO_LABEL = {
+  sun: 'the Sun', mercury: 'Mercury', venus: 'Venus', moon: 'the Moon', mars: 'Mars', jupiter: 'Jupiter',
+  saturn: 'Saturn', uranus: 'Uranus', neptune: 'Neptune', earth: 'Earth', earthClouds: 'Earth’s clouds',
+};
+const BUMPY = new Set(['mercury', 'moon', 'mars']);
+const loadImage = (url) => new Promise((res) => {
+  const img = new Image();
+  img.onload = () => res(img);
+  img.onerror = () => res(null);
+  img.src = url;
+});
+async function photoTexture(file, srgb = true) {
+  const img = await loadImage('textures/' + file);
+  if (!img) return null;
+  const t = new THREE.Texture(img);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  t.wrapS = THREE.RepeatWrapping;
+  t.needsUpdate = true;
+  return t;
+}
+// ocean = shiny, land = rough, derived from the colours of the day map
+function oceanRoughness(img) {
+  const w = 1024, h = 512;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(img, 0, 0, w, h);
+  const d = ctx.getImageData(0, 0, w, h);
+  for (let i = 0; i < d.data.length; i += 4) {
+    const r = d.data[i], g = d.data[i + 1], b = d.data[i + 2];
+    const ocean = b > r * 1.25 && b > g * 1.02 ? 1 : 0;
+    const v = ocean ? 56 : 235;
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
+  }
+  ctx.putImageData(d, 0, 0);
+  ctx.filter = 'blur(2px)';
+  ctx.drawImage(c, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  return t;
+}
+
+// The ring map is a thin strip (2048 x 125): radial detail along x, with an alpha channel. Re-draw its middle rows
+// onto a small canvas, keep the real transparency and tint it the colour of Saturn's rings.
+function ringFromPhoto(img) {
+  if (!img) return null;
+  const w = 2048, h = 8;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  const mid = Math.max(0, Math.floor(img.height / 2) - 2);
+  ctx.drawImage(img, 0, mid, img.width, 4, 0, 0, w, h);
+  const d = ctx.getImageData(0, 0, w, h);
+  for (let i = 0; i < d.data.length; i += 4) {
+    const lum = (d.data[i] + d.data[i + 1] + d.data[i + 2]) / 765;
+    const k = clamp(0.5 + lum * 2.0, 0, 1.15);
+    d.data[i] = 222 * k;
+    d.data[i + 1] = 196 * k;
+    d.data[i + 2] = 156 * k;
+  }
+  ctx.putImageData(d, 0, 0);
+  return asTexture(c, true);
+}
+
 export async function buildTextures(onProgress) {
   const out = {};
   for (let i = 0; i < JOBS.length; i++) {
     const [key, w, h, fn, opt, label] = JOBS[i];
-    onProgress(i / JOBS.length, label);
+    const photoName = PHOTO_LABEL[key];
+    onProgress(i / JOBS.length, photoName ? `Loading ${photoName}` : label);
     await tick();
-    out[key] = await makeTex(w, h, fn, opt);
+    let done = false;
+    if (key === 'earth') {
+      const [day, night] = await Promise.all([photoTexture('earth.jpg'), photoTexture('earth_night.jpg')]);
+      if (day) {
+        out.earth = { map: day, photo: true, lights: night, rough: oceanRoughness(day.image) };
+        done = true;
+      }
+    } else if (key === 'earthClouds') {
+      const c = await photoTexture('earth_clouds.jpg', false);
+      if (c) {
+        out.earthClouds = { alphaMap: c, photo: true };
+        done = true;
+      }
+    } else if (PHOTO[key]) {
+      const t = await photoTexture(PHOTO[key]);
+      if (t) {
+        out[key] = { map: t, photo: true, bump: BUMPY.has(key) ? t : null };
+        done = true;
+      }
+    }
+    if (!done) out[key] = await makeTex(w, h, fn, opt);
   }
+  out.saturnRing = ringFromPhoto(await loadImage('textures/saturn_ring.png'));
   onProgress(1, 'Ready');
-  out.earthClouds.alpha = true;
   return out;
 }
 
@@ -355,6 +449,11 @@ export function makeRingTexture(kind) {
       a += band(2.285, 2.3, 0.35, 0.004);
       br = r < 1.53 ? 0.7 : r < 1.95 ? 1 : 0.88;
       a *= ripple;
+    } else if (kind === 'jupiter') {
+      // faint halo, main ring and the gossamer rings (r in planet radii: 1.28 .. 1.82)
+      const r = 1.28 + t * 0.54;
+      a = 0.035 * (1 - sstep(1.28, 1.7, r)) + 0.13 * sstep(1.68, 1.72, r) * (1 - sstep(1.79, 1.82, r));
+      br = 0.55;
     } else {
       const r = 1.6 + t * 0.5;
       for (const [p, wd, v] of [[1.64, 0.008, 0.3], [1.72, 0.01, 0.35], [1.8, 0.008, 0.3], [1.88, 0.01, 0.4], [1.94, 0.008, 0.35], [2.0, 0.018, 0.55]]) {
