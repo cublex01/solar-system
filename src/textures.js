@@ -306,6 +306,9 @@ const GEN = {
       const e = clamp((el - sea) / 0.22);
       mix(o, [0.62, 0.44, 0.78], [0.92, 0.8, 0.96], e);
       h = 0.45 + e * 0.5;
+      // the Nibirans' bright cities on the land
+      const pop = sstep(0.5, 0.66, fbm(x * 5 + 3, y * 5, z * 5, 3)) * (1 - sstep(0.62, 0.86, al));
+      o[4] = pop * sstep(0.56, 0.7, fbm(x * 44, y * 44, z * 44, 2));
     }
     const ice = sstep(0.8, 0.88, al + (fbm(x * 7, y * 7, z * 7, 3) - 0.5) * 0.12);
     if (ice > 0) { mix(o, o.slice(0, 3), [0.9, 0.95, 1], ice); o[4] *= 1 - ice; h = 0.6; }

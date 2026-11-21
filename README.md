@@ -29,6 +29,10 @@ Then open <http://localhost:8766/>.
   "Take the wormhole") for a warp-tunnel trip to the imaginary **Nibiru galaxy**: a 90,000-star spiral with a
   five-world system, including the planet **Nibiru** (violet seas, glowing reefs, two moons). A return gate brings you
   home. Everything there is fiction, and the panels say so.
+- **The Nibirans:** an imaginary advanced civilization that travels space with ease. Nibiru has glowing cities, an
+  orbital **Aurora Ring** with a hub you can visit, and a **Sky Elevator** whose cable climbs from the equator. About 35
+  starships stream between the worlds in seconds, and you can follow the flagship **Solace** on its route. In the Nibiru
+  system, picking a world plays a quick **fold jump** streak instead of a slow flight.
 - **Tools:** guided tour, compare worlds, weight calculator, quiz, constellations, ambient music, read-aloud,
   screenshots, and shareable links that remember the world, date, speed and scale.
 

@@ -428,4 +428,4 @@ export const EVENTS = [
   { t: dayOf(2021, 12, 25), title: 'James Webb launch', focus: 'jwst' },
   { t: dayOf(2061, 7, 28), title: 'Halley’s next return', focus: 'halley' },
 ];
-export const KIND_LABEL = { star: 'Star', planet: 'Planet', dwarf: 'Dwarf planet', moon: 'Moon', craft: 'Spacecraft', comet: 'Comet', region: 'Region', portal: 'Wormhole' };
+export const KIND_LABEL = { star: 'Star', planet: 'Planet', dwarf: 'Dwarf planet', moon: 'Moon', craft: 'Spacecraft', comet: 'Comet', region: 'Region', portal: 'Wormhole', station: 'Station' };

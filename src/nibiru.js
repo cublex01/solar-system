@@ -8,7 +8,7 @@ export const WORMHOLE = {
   colors: { c1: [0.32, 0.1, 0.85], c2: [0.25, 1.0, 0.9] },
   tagline: 'A shortcut to the Nibiru galaxy',
   stats: [['Leads to', 'The Nibiru galaxy'], ['Distance', 'An imaginary 2.4 billion light-years'], ['Mouth size', '~3,000 km (imaginary)'], ['Trip time', 'About 5 seconds'], ['Real?', 'No, it is fiction'], ['Science', 'Only a theoretical idea']],
-  about: 'An imaginary wormhole, a tunnel through space that folds two distant places together. Physicists have studied wormholes as a mathematical possibility in Einstein’s equations, but none has ever been found. This one opens beyond Neptune and leads to the Nibiru galaxy. Press the button and fly in.',
+  about: 'An imaginary wormhole, opened by the Nibirans, an advanced civilization that crosses space as easily as we cross town. Real physicists have studied wormholes only as a mathematical possibility, and none has ever been found. This one opens beyond Neptune and leads to the Nibiru galaxy. Press the button and fly in.',
   fact: 'A real wormhole would need a strange kind of matter with negative energy to hold it open. Nobody knows if such matter can exist.',
 };
 
@@ -18,7 +18,7 @@ export const RETURN_GATE = {
   colors: { c1: [0.1, 0.3, 0.95], c2: [1.0, 0.9, 0.6] },
   tagline: 'The way home to the solar system',
   stats: [['Leads to', 'Our solar system'], ['Distance', 'An imaginary 2.4 billion light-years'], ['Trip time', 'About 5 seconds'], ['Real?', 'No, it is fiction']],
-  about: 'The other end of the wormhole. Step through and you come out beyond Neptune, with the Sun a faint star far behind you.',
+  about: 'The Nibirans’ gate, the other end of the wormhole. Step through and you come out beyond Neptune, with the Sun a faint star far behind you.',
   fact: 'In stories, wormholes are usually two-way, though real physics suggests they would pinch shut almost instantly.',
 };
 
@@ -52,9 +52,19 @@ export const NUB_PLANETS = [
     sky: { day: [124, 112, 236], dusk: [255, 120, 170], alpha: 0.9 },
     tagline: 'The legendary planet, imagined as a violet ocean world',
     stats: [['Diameter', '19,000 km'], ['From star', '71 million km (varies)'], ['Day', '21 hours'], ['Year', '210 Earth days'], ['Moons', '2 (Lumen, Vesper)'], ['Avg. temp', '19 °C'], ['Gravity', '10.4 m/s²'], ['Real?', 'Imaginary']],
-    about: 'Nibiru is a planet from legend. Astronomers have searched and found no such world in our solar system, so this one is imagined. Here it is a big ocean world of deep violet seas and glowing coral reefs, on a stretched orbit, with reefs that shine cyan after dark. Two moons pull its tides high and low across the day.',
+    about: 'Nibiru is a planet from legend. Astronomers have searched and found no such world in our solar system, so this one is imagined. Here it is the home of the Nibirans, an advanced civilization. Its violet seas and coral reefs glow beside bright cities, a space elevator climbs from the equator, and the Aurora Ring circles above, busy with starships.',
     fact: 'In the stories, Nibiru is a hidden planet on a long orbit. Real searches have turned up nothing. Our imagined version is a place you can actually visit.',
     moons: [
+      { id: 'aurora-ring', name: 'Aurora Ring', kind: 'station', model: 'nibhub', attach: 'tilt', color: '#8ff0ff', radius: 0.3, view: 2.4, realm: 'nibiru', fictional: true,
+        tagline: 'A city that circles the planet',
+        stats: [['Type', 'Orbital ring city (imaginary)'], ['Circumference', '~86,000 km'], ['Residents', '4 million'], ['Docked ships', 'Over 3,000'], ['Altitude', '~4,300 km'], ['Built', '12,000 years ago']],
+        about: 'A glittering ring of homes and docks that circles Nibiru above the equator. Thousands of starships arrive and leave every day, in every direction, and a trip between the ring and the surface takes only minutes.',
+        fact: 'The ring turns slowly, which gives its residents a feeling of weight, so it never needs engines to hold its shape.' },
+      { id: 'sky-elevator', name: 'Sky Elevator', kind: 'station', model: 'nibtip', attach: 'mesh', local: [3.9, 0, 0], color: '#ffd9a0', radius: 0.32, view: 2.4, realm: 'nibiru', fictional: true,
+        tagline: 'A cable from the sea to the stars',
+        stats: [['Height', '~9,000 km (imaginary)'], ['Cable', 'Diamond nanotube'], ['Riders per day', '60,000'], ['Trip time', '3 hours'], ['Top station', 'Skyhook launcher'], ['Base', 'Nibiru’s equator']],
+        about: 'A cable that climbs from Nibiru’s equator past the Aurora Ring to a counterweight station high above. Cars carry people up for a few hours instead of burning rocket fuel. At the top, a skyhook catches ships and flings them out toward other worlds.',
+        fact: 'Because the elevator turns with the planet, its top station stays above the same spot on the ocean day after day.' },
       moon({ id: 'lumen', name: 'Lumen', color: '#bcd0ff', radius: 0.38, a: 4.6, period: 11, tex: 'nubMoon', view: 1.6, L0: 30,
         tagline: 'The pale blue moon', stats: [['Diameter', '3,900 km'], ['Orbit', '300,000 km from Nibiru'], ['Period', '11 days'], ['Real?', 'Imaginary']],
         about: 'Nibiru’s large pale-blue moon, crossed by shallow seas of ice.', fact: 'Lumen reflects so much starlight that Nibiru’s nights are never fully dark.' }),
@@ -98,5 +108,21 @@ export const NUB_PLANETS = [
   }),
 ];
 
-export const NUB_ROOTS = [NUB_STAR, ...NUB_PLANETS, RETURN_GATE, NUB_GALAXY];
-export const NUB_DOCK = ['nibiru-star', 'embera', 'nibiru', 'ossa', 'titanos', 'cinder', '|', 'returngate', 'nibiru-galaxy'];
+export const SOLACE = {
+  id: 'solace', name: 'Solace', kind: 'craft', model: 'nibship', color: '#9ad8ff', radius: 0.45, rTrue: 0.45, view: 3.4, hero: true, realm: 'nibiru', fictional: true,
+  tagline: 'A Nibiran starship you can follow',
+  stats: [['Class', 'Fold-drive cruiser (imaginary)'], ['Length', '1.4 km'], ['Crew', '600'], ['Drive', 'Fold drive'], ['Speed', 'Planet to planet in minutes'], ['Home port', 'Aurora Ring']],
+  about: 'Solace is a Nibiran deep-space cruiser. Instead of burning fuel to push through space, its fold drive bends space around the ship, so crossing the whole system takes minutes. Follow it as it travels from world to world.',
+  fact: 'Nibiran captains say a fold jump feels like nothing at all: one moment you are leaving, the next you have already arrived.',
+};
+
+export const NIBIRANS = {
+  id: 'nibirans', name: 'The Nibirans', kind: 'region', follow: 'nibiru', color: '#9ad8ff', radius: 1, view: 9.5, realm: 'nibiru', fictional: true,
+  tagline: 'An advanced civilization at home among the stars',
+  stats: [['Home world', 'Nibiru'], ['Population', '11 billion across 5 worlds'], ['Civilization age', '40,000 years'], ['Energy', 'Fusion and star power'], ['Travel', 'Fold drives, wormhole gates'], ['Real?', 'Imaginary']],
+  about: 'The Nibirans are an imaginary people who learned to travel through space as easily as we cross a city. They live on Nibiru, in the Aurora Ring, and on every world and moon of their system. Fold-drive ships hop between planets in minutes, and they built the wormhole gates that link their home to distant galaxies, including our own solar system.',
+  fact: 'The Nibirans opened the wormhole to our solar system on purpose, so that curious visitors could come and see them.',
+};
+
+export const NUB_ROOTS = [NUB_STAR, ...NUB_PLANETS, NIBIRANS, SOLACE, RETURN_GATE, NUB_GALAXY];
+export const NUB_DOCK = ['nibiru-star', 'embera', 'nibiru', 'ossa', 'titanos', 'cinder', '|', 'nibirans', 'solace', '|', 'returngate', 'nibiru-galaxy'];

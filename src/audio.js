@@ -157,6 +157,42 @@ export function warpSound() {
   } catch { /* no audio available */ }
 }
 
+// A quick rising swoosh for a fold jump between worlds.
+export function jumpSound() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const now = ctx.currentTime;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, now);
+    out.gain.exponentialRampToValueAtTime(0.32, now + 0.45);
+    out.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
+    out.connect(ctx.destination);
+    const len = ctx.sampleRate * 1.5;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 1.2;
+    bp.frequency.setValueAtTime(300, now);
+    bp.frequency.exponentialRampToValueAtTime(4200, now + 1.1);
+    noise.connect(bp).connect(out);
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(90, now);
+    o.frequency.exponentialRampToValueAtTime(700, now + 1.1);
+    const og = ctx.createGain();
+    og.gain.value = 0.08;
+    o.connect(og).connect(out);
+    noise.start(now);
+    o.start(now);
+    o.stop(now + 1.5);
+    setTimeout(() => ctx.close().catch(() => {}), 2500);
+  } catch { /* no audio available */ }
+}
+
 // ---------- narration ----------
 // Each world's story is a pre-recorded clip (audio/<id>.mp3) spoken by a natural neural female voice, so it starts
 // instantly, plays smoothly and works offline. If a clip is missing, the best female English voice installed in the
