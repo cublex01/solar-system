@@ -4,6 +4,7 @@ import { EVENTS } from './data.js';
 import { findEclipses, moonPhase } from './astro.js';
 import { createAmbient, narrator } from './audio.js';
 import { initOrigins } from './origins.js';
+import { initSearch } from './search.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -104,6 +105,7 @@ export function initTools(api) {
     wormhole: () => api.travel && api.travel(),
     gates: () => openGates(),
     origins: () => api.openOrigins && api.openOrigins(),
+    search: () => api.openSearch && api.openSearch(),
   };
   menu.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
@@ -127,6 +129,7 @@ export function initTools(api) {
   api.narrator = narrator;
   api.ambient = ambient;
   initOrigins(api);
+  initSearch(api, { timeline: () => toggleTimeline(), tour: () => startTour() });
 
   function speakBody(b, onend) {
     narrator.speakBody(b.def, onend);

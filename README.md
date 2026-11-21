@@ -50,6 +50,7 @@ Then open <http://localhost:8766/>.
   and the earth, the seven heavens, Adam from clay, the angels, the Garden, forgiveness). Each is told on its own terms.
   God is shown only as light, Genesis figures are faceless silhouettes, and in the Quran's account Adam and the angels
   are light only. A fourth journey, **Earth's future**, follows scientists' projections: the Moon drifting away, a brighter Sun, the last oceans, Andromeda's arrival, the red-giant Sun and a quiet white-dwarf end. A fifth card, **More creation stories**, retells six traditions: Hindu (Rigveda and Puranas), Māori (Ranginui and Papatūānuku), Norse (Prose Edda), Egyptian (Heliopolis), Babylonian (Enuma Elish) and a brief, general Aboriginal Australian Dreaming, with gods and ancestral beings shown only as light and symbols. A sixth card, **Space missions**, tells Apollo 11, Voyager and Cassini–Huygens in narrated chapters (schematic paths, real facts). Space pauses, ←/→ skip chapters, Esc closes.
+- **Search:** press `/` or Ctrl+K (or the Search button) to find any world, moon, spacecraft or tool and jump to it.
 - **Tools:** guided tour, compare worlds, weight calculator, quiz, constellations, ambient music, read-aloud,
   screenshots, and shareable links that remember the world, date, speed and scale.
 
@@ -62,6 +63,7 @@ Then open <http://localhost:8766/>.
 | `[` `]` | Slower / faster time |
 | `←` `→` | Previous / next world |
 | `Esc` | Back to overview (or leave the surface) |
+| `/` or Ctrl+K | Search worlds and tools |
 | `O` `L` `B` `S` `C` | Orbits, labels, belts, true scale, constellations |
 
 ## Narration

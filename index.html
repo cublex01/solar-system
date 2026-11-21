@@ -38,11 +38,13 @@
       <button class="tbtn on" data-toggle="labels" title="Toggle labels (L)">Labels</button>
       <button class="tbtn on" data-toggle="belts" title="Toggle asteroid and Kuiper belts (B)">Belts</button>
       <button class="tbtn" data-toggle="scale" title="Switch between compressed and true-to-scale sizes and distances (S)">True scale</button>
+      <button class="tbtn" id="btnSearch" aria-label="Search worlds" title="Search worlds (/)">Search</button>
       <button class="tbtn tools" id="btnTools" aria-haspopup="true">Tools <span aria-hidden="true">▾</span></button>
     </div>
   </header>
 
   <div id="toolsMenu" class="menu hidden" role="menu">
+    <button data-act="search"><b>Search worlds</b><small>Find any world, moon or spacecraft (press /)</small></button>
     <button data-act="tour"><b>Guided tour</b><small>Fly through the planets</small></button>
     <button data-act="compare"><b>Compare worlds</b><small>Size and stats side by side</small></button>
     <button data-act="weight"><b>Weight on other worlds</b><small>What would a scale say?</small></button>
