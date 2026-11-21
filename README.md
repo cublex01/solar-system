@@ -33,6 +33,13 @@ Then open <http://localhost:8766/>.
   orbital **Aurora Ring** with a hub you can visit, and a **Sky Elevator** whose cable climbs from the equator. About 35
   starships stream between the worlds in seconds, and you can follow the flagship **Solace** on its route. In the Nibiru
   system, picking a world plays a quick **fold jump** streak instead of a slow flight.
+  Ships are drawn in code in several classes (cruiser, shuttles, couriers, freighters and golden solar-sail clippers),
+  with glowing engines, running lights and ribbon trails. Also there: the stepped **Great Ziggurat**, an orbital
+  **shipyard** with a cruiser under construction, and a **solar swarm** of mirror sails around the star. A
+  winged-disc emblem, a real Mesopotamian symbol, marks the gates, ships and the Ziggurat.
+- **Anunnaki, honestly:** the Nibirans borrow names and art from ancient Mesopotamia (a made-up **Council of Anu**), but
+  they are fiction. A **Legend vs. history** card explains what the real tablets say about the Anunnaki and "Nibiru"
+  and why the modern ancient-aliens story is not supported by evidence.
 - **Tools:** guided tour, compare worlds, weight calculator, quiz, constellations, ambient music, read-aloud,
   screenshots, and shareable links that remember the world, date, speed and scale.
 

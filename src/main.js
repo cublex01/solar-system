@@ -415,6 +415,160 @@ function build(def, parent) {
   return b;
 }
 
+// ---------- Nibiran ship and structure models (all drawn in code) ----------
+const sharedMats = {};
+const shared = (key, make) => (sharedMats[key] ||= make());
+let _emblemTex;
+
+// a glowing winged disc, the old Mesopotamian symbol, used as the Nibirans' emblem
+function emblemTexture() {
+  if (_emblemTex) return _emblemTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const x = c.getContext('2d');
+  x.translate(128, 120);
+  x.lineCap = 'round';
+  x.strokeStyle = 'rgba(255,236,190,1)';
+  x.shadowColor = 'rgba(255,190,100,0.95)';
+  x.shadowBlur = 10;
+  x.lineWidth = 4;
+  x.beginPath(); x.arc(0, 0, 21, 0, 6.2832); x.stroke();
+  x.lineWidth = 2.5;
+  x.beginPath(); x.arc(0, 0, 11, 0, 6.2832); x.stroke();
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 6; i++) {
+      x.lineWidth = 3.2 - i * 0.25;
+      x.beginPath();
+      x.moveTo(side * 24, -3 + i * 4.2);
+      x.quadraticCurveTo(side * (62 + i * 6), -22 + i * 9, side * (112 - i * 3), -6 + i * 12);
+      x.stroke();
+    }
+  }
+  x.lineWidth = 3;
+  for (const d of [-1, 0, 1]) { x.beginPath(); x.moveTo(d * 7, 24); x.lineTo(d * 16, 58); x.stroke(); }
+  _emblemTex = new THREE.CanvasTexture(c);
+  _emblemTex.colorSpace = THREE.SRGBColorSpace;
+  return _emblemTex;
+}
+
+const FLAME = { cyan: new THREE.Color(0.35, 1.1, 1.7), gold: new THREE.Color(1.7, 1.1, 0.45), violet: new THREE.Color(1.1, 0.6, 1.8) };
+
+// Builds a ship into group g. L = length (nose toward +Z). cls: cruiser | shuttle | courier | freighter | clipper
+function buildShip(g, cls, L, flame = 'cyan') {
+  const hull = shared('hull', () => new THREE.MeshStandardMaterial({ color: 0xd6dcf2, metalness: 0.85, roughness: 0.28, emissive: 0x1c2450, emissiveIntensity: 0.6 }));
+  const gold = shared('goldhull', () => new THREE.MeshStandardMaterial({ color: 0xe6c27a, metalness: 0.9, roughness: 0.3, emissive: 0x4a3410, emissiveIntensity: 0.6 }));
+  const dark = shared('darkhull', () => new THREE.MeshStandardMaterial({ color: 0x3a3f66, metalness: 0.7, roughness: 0.45, emissive: 0x121634 }));
+  const cyanWin = shared('cwin', () => new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 1.6, 1.8) }));
+  const amberWin = shared('awin', () => new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.3, 0.6) }));
+  const flameMat = shared('flame' + flame, () => new THREE.MeshBasicMaterial({ color: FLAME[flame], transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  const anim = (g.userData.anim = { flames: [], blink: [], spin: [] });
+  const add = (geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.rotation.set(rx, ry, rz);
+    g.add(m);
+    return m;
+  };
+  const box = (w, h, d, mat, x, y, z, ry = 0, rz = 0) => add(new THREE.BoxGeometry(w * L, h * L, d * L), mat, x * L, y * L, z * L, 0, ry, rz);
+  const nozzle = (x, y, z, r, len) => {
+    add(new THREE.CylinderGeometry(r * L, r * 1.25 * L, 0.05 * L, 10), dark, x * L, y * L, z * L, Math.PI / 2, 0, 0);
+    const fg = new THREE.ConeGeometry(r * 0.95 * L, len * L, 10, 1, true);
+    fg.translate(0, (len * L) / 2, 0);
+    const f = new THREE.Mesh(fg, flameMat);
+    f.position.set(x * L, y * L, (z - 0.03) * L);
+    f.rotation.x = -Math.PI / 2;
+    f.userData = { ph: Math.random() * 6, base: 1 };
+    g.add(f);
+    anim.flames.push(f);
+  };
+  const light = (x, y, z, color) => {
+    const mat = new THREE.MeshBasicMaterial({ color: color.clone().multiplyScalar(2) });
+    add(new THREE.SphereGeometry(0.012 * L, 6, 4), mat, x * L, y * L, z * L);
+    anim.blink.push({ mat, base: color.clone().multiplyScalar(2), ph: Math.random() * 6, rate: 3 + Math.random() * 3 });
+  };
+  const nose = (r, len, z, mat) => add(new THREE.ConeGeometry(r * L, len * L, 12), mat, 0, 0, z * L, Math.PI / 2, 0, 0);
+
+  if (cls === 'cruiser') {
+    // a stepped, ziggurat-like hull: wide base, three narrowing tiers on top
+    box(0.22, 0.1, 0.78, hull, 0, 0, 0);
+    nose(0.11, 0.3, 0.52, hull);
+    box(0.16, 0.04, 0.52, gold, 0, 0.07, -0.04);
+    box(0.11, 0.04, 0.34, hull, 0, 0.11, -0.04);
+    box(0.06, 0.04, 0.17, gold, 0, 0.15, -0.04);
+    box(0.28, 0.12, 0.13, dark, 0, 0, -0.45);
+    box(0.012, 0.012, 0.6, cyanWin, 0.112, 0.012, 0.02);
+    box(0.012, 0.012, 0.6, cyanWin, -0.112, 0.012, 0.02);
+    box(0.012, 0.012, 0.42, amberWin, 0.112, -0.022, 0.0);
+    box(0.012, 0.012, 0.42, amberWin, -0.112, -0.022, 0.0);
+    for (const s of [-1, 1]) {
+      box(0.2, 0.014, 0.3, gold, s * 0.2, -0.01, -0.22, s * 0.45);
+      box(0.006, 0.05, 0.26, cyanWin, s * 0.27, -0.01, -0.3, s * 0.45);
+    }
+    nozzle(-0.085, 0, -0.52, 0.034, 0.3);
+    nozzle(0, 0, -0.52, 0.04, 0.38);
+    nozzle(0.085, 0, -0.52, 0.034, 0.3);
+    const ring = add(new THREE.TorusGeometry(0.1 * L, 0.006 * L, 6, 28), gold, 0, 0, 0.2 * L);
+    anim.spin.push({ obj: ring, speed: 0.9 });
+    light(-0.225, 0, -0.05, new THREE.Color(1, 0.1, 0.1));
+    light(0.225, 0, -0.05, new THREE.Color(0.1, 1, 0.2));
+    light(0, 0.17, -0.1, new THREE.Color(1, 1, 1));
+    const em = new THREE.Sprite(new THREE.SpriteMaterial({ map: emblemTexture(), color: new THREE.Color(1.6, 1.3, 0.8), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    em.scale.setScalar(0.2 * L);
+    em.position.set(0, 0.27 * L, -0.04 * L);
+    g.add(em);
+  } else if (cls === 'shuttle') {
+    box(0.3, 0.12, 0.56, hull, 0, 0, -0.05);
+    nose(0.13, 0.3, 0.38, hull);
+    box(0.2, 0.04, 0.2, cyanWin, 0, 0.06, 0.1);
+    box(0.5, 0.02, 0.16, gold, 0, -0.02, -0.2);
+    nozzle(-0.08, 0, -0.34, 0.05, 0.4);
+    nozzle(0.08, 0, -0.34, 0.05, 0.4);
+    light(-0.3, 0, -0.15, new THREE.Color(1, 0.1, 0.1));
+    light(0.3, 0, -0.15, new THREE.Color(0.1, 1, 0.2));
+  } else if (cls === 'courier') {
+    nose(0.07, 0.55, 0.28, hull);
+    box(0.12, 0.08, 0.52, hull, 0, 0, -0.2);
+    for (const s of [-1, 1]) { box(0.22, 0.012, 0.22, gold, s * 0.14, 0, -0.32, s * 0.6); box(0.012, 0.1, 0.2, hull, s * 0.07, 0.06, -0.38); }
+    box(0.014, 0.014, 0.4, cyanWin, 0, 0.045, -0.15);
+    nozzle(0, 0, -0.47, 0.05, 0.55);
+    light(0, 0.1, -0.4, new THREE.Color(1, 0.3, 0.3));
+  } else if (cls === 'freighter') {
+    box(0.12, 0.12, 1, dark, 0, 0, 0);
+    nose(0.08, 0.2, 0.58, hull);
+    const tint = [0x8fa6ff, 0xc99aff, 0xffc98a, 0x9be8d6];
+    for (let i = 0; i < 5; i++) {
+      const cm = shared('cont' + (i % 4), () => new THREE.MeshStandardMaterial({ color: tint[i % 4], metalness: 0.5, roughness: 0.5, emissive: tint[i % 4], emissiveIntensity: 0.18 }));
+      box(0.3, 0.2, 0.14, cm, 0, 0, -0.34 + i * 0.17);
+    }
+    box(0.34, 0.24, 0.1, dark, 0, 0, -0.5);
+    nozzle(-0.09, 0.04, -0.57, 0.045, 0.34);
+    nozzle(0.09, 0.04, -0.57, 0.045, 0.34);
+    nozzle(0, -0.07, -0.57, 0.045, 0.34);
+    light(-0.17, 0.1, 0.0, new THREE.Color(1, 0.1, 0.1));
+    light(0.17, 0.1, 0.0, new THREE.Color(0.1, 1, 0.2));
+  } else if (cls === 'clipper') {
+    // a slim hull trailing a big golden solar sail
+    box(0.1, 0.1, 0.6, hull, 0, 0, 0.1);
+    nose(0.06, 0.24, 0.52, gold);
+    add(new THREE.CylinderGeometry(0.008 * L, 0.008 * L, 0.7 * L, 6), gold, 0, 0.18 * L, -0.12 * L);
+    const sailMat = shared('sail', () => new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.1, 0.5), transparent: true, opacity: 0.42, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+    add(new THREE.PlaneGeometry(0.9 * L, 0.62 * L), sailMat, 0, 0.17 * L, -0.22 * L, 0, 0, 0);
+    nozzle(0, 0, -0.22, 0.035, 0.22);
+    light(0, 0.07, 0.3, new THREE.Color(1, 1, 1));
+  }
+  return g;
+}
+
+function animateShip(g, t, dt) {
+  const a = g.userData.anim;
+  if (!a) return;
+  for (const f of a.flames) f.scale.y = f.userData.base * (0.78 + 0.28 * Math.sin(t * 38 + f.userData.ph) + 0.1 * Math.sin(t * 93 + f.userData.ph * 2));
+  for (const b of a.blink) b.mat.color.copy(b.base).multiplyScalar(Math.sin(t * b.rate + b.ph) > 0.55 ? 1 : 0.18);
+  for (const s of a.spin) s.obj.rotation.z += s.speed * dt;
+  if (a.spark) a.spark.material.opacity = 0.35 + 0.65 * Math.random();
+  if (a.pulse) a.pulse.material.opacity = 0.35 + 0.15 * Math.sin(t * 2.2);
+}
+
 // spacecraft, comets and region markers
 function makeCraftModel(def) {
   const g = new THREE.Group();
@@ -445,16 +599,61 @@ function makeCraftModel(def) {
     add(new THREE.BoxGeometry(R * 1.9, R * 0.03, R * 1.1), new THREE.MeshStandardMaterial({ color: 0xb8c0d8, metalness: 0.5, roughness: 0.4, emissive: 0x1a1e2c, side: THREE.DoubleSide }), [0, -R * 0.12, 0]);
     add(new THREE.CylinderGeometry(R * 0.04, R * 0.04, R * 0.5, 6), white, [0, R * 0.0, 0]);
   } else if (def.model === 'nibship') {
-    // a sleek Nibiran cruiser, nose toward +Z, glowing engines at the back
-    const hull = new THREE.MeshStandardMaterial({ color: 0xcfd8ff, metalness: 0.7, roughness: 0.3, emissive: 0x2a3a7a });
-    const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1.4, 1.6) });
-    add(new THREE.ConeGeometry(R * 0.32, R * 2.2, 12), hull, [0, 0, R * 0.2], [Math.PI / 2, 0, 0]);
-    add(new THREE.CylinderGeometry(R * 0.32, R * 0.2, R * 0.9, 12), hull, [0, 0, -R * 1.2], [Math.PI / 2, 0, 0]);
-    for (const x of [-1, 1]) {
-      add(new THREE.BoxGeometry(R * 0.06, R * 0.5, R * 0.9), hull, [x * R * 0.55, 0, -R * 0.9], [0, 0, x * 0.25]);
-      add(new THREE.CylinderGeometry(R * 0.1, R * 0.1, R * 0.3, 8), glow, [x * R * 0.3, 0, -R * 1.7], [Math.PI / 2, 0, 0]);
+    buildShip(g, 'cruiser', R * 5.2, 'cyan'); // the flagship Solace
+  } else if (def.model === 'nibzig') {
+    // the Great Ziggurat: seven glowing tiers, a base ring of lights, a guiding beam and the winged-disc emblem
+    const stone = shared('zig', () => new THREE.MeshStandardMaterial({ color: 0xe8c98c, roughness: 0.8, emissive: 0x7a4a14, emissiveIntensity: 0.9 }));
+    const edge = shared('zigedge', () => new THREE.LineBasicMaterial({ color: new THREE.Color(2, 1.35, 0.6) }));
+    const h = R * 0.26;
+    for (let i = 0; i < 7; i++) {
+      const w = R * 2 * (1 - 0.115 * i);
+      const geo = new THREE.BoxGeometry(w, h, w);
+      const m = add(geo, stone, [0, i * h + h / 2, 0]);
+      const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), edge);
+      e.position.copy(m.position);
+      g.add(e);
     }
-    add(new THREE.CylinderGeometry(R * 0.14, R * 0.14, R * 0.2, 8), glow, [0, 0, -R * 1.75], [Math.PI / 2, 0, 0]);
+    const n = 28, lp = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) lp.set([Math.cos((i / n) * 6.2832) * R * 1.4, 0.02, Math.sin((i / n) * 6.2832) * R * 1.4], i * 3);
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.BufferAttribute(lp, 3));
+    const ring = new THREE.Points(lg, new THREE.PointsMaterial({ color: new THREE.Color(2, 1.5, 0.8), size: 2.6, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    ring.frustumCulled = false;
+    g.add(ring);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.035, R * 0.05, R * 8, 8, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.2, 0.5), transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    beam.position.y = 7 * h + R * 4;
+    g.add(beam);
+    g.userData.anim = { flames: [], blink: [], spin: [], pulse: beam };
+    const em = new THREE.Sprite(new THREE.SpriteMaterial({ map: emblemTexture(), color: new THREE.Color(1.8, 1.4, 0.8), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    em.scale.setScalar(R * 2.6);
+    em.position.y = 7 * h + R * 1.5;
+    g.add(em);
+  } else if (def.model === 'nibyard') {
+    // an open gantry with a half-built cruiser inside, ringed by work lights and sparks
+    const beamM = shared('beam', () => new THREE.MeshStandardMaterial({ color: 0x9aa6d6, metalness: 0.8, roughness: 0.4, emissive: 0x20284e }));
+    const lit = shared('yardlit', () => new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.25, 0.6) }));
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) add(new THREE.BoxGeometry(R * 0.07, R * 0.07, R * 6), beamM, [sx * R * 0.95, sy * R * 0.65, 0]);
+    for (const z of [-2.6, -1.3, 0, 1.3, 2.6]) {
+      add(new THREE.BoxGeometry(R * 1.95, R * 0.05, R * 0.05), beamM, [0, R * 0.65, z * R]);
+      add(new THREE.BoxGeometry(R * 1.95, R * 0.05, R * 0.05), beamM, [0, -R * 0.65, z * R]);
+      add(new THREE.BoxGeometry(R * 0.05, R * 1.35, R * 0.05), beamM, [R * 0.95, 0, z * R]);
+      add(new THREE.BoxGeometry(R * 0.05, R * 1.35, R * 0.05), beamM, [-R * 0.95, 0, z * R]);
+      add(new THREE.SphereGeometry(R * 0.04, 6, 4), lit, [R * 0.95, R * 0.65, z * R]);
+      add(new THREE.SphereGeometry(R * 0.04, 6, 4), lit, [-R * 0.95, -R * 0.65, z * R]);
+    }
+    const ship = new THREE.Group();
+    buildShip(ship, 'cruiser', R * 3.6, 'gold');
+    ship.position.z = -R * 0.3;
+    g.add(ship);
+    const n = 40, sp = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) sp.set([(Math.random() - 0.5) * R * 1.8, (Math.random() - 0.5) * R * 1.2, (Math.random() - 0.5) * R * 5.2], i * 3);
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+    const sparks = new THREE.Points(sg, new THREE.PointsMaterial({ color: new THREE.Color(2.2, 1.6, 0.8), size: 2.4, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    sparks.frustumCulled = false;
+    g.add(sparks);
+    g.userData.anim = ship.userData.anim;
+    g.userData.anim.spark = sparks;
   } else if (def.model === 'nibhub') {
     // a hub on the orbital ring: a lit habitat block with dock arms
     const body = new THREE.MeshStandardMaterial({ color: 0xcfe6ff, metalness: 0.6, roughness: 0.35, emissive: 0x1a5a7a });
@@ -503,12 +702,15 @@ function buildSpecial(def, parent) {
   b.phase = Math.random() * 6;
   if (def.local) b.holder.position.set(...def.local); // fixed spot on a parent (the elevator's top station)
 
+  if (def.local && def.align) b.tilt.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...def.local).normalize()); // stand upright on the planet's surface
   if (def.kind === 'station') {
     b.rTrue = def.radius;
-    b.tilt.add(makeCraftModel(def));
+    b.model = makeCraftModel(def);
+    b.tilt.add(b.model);
   }
   if (def.kind === 'craft') {
-    b.tilt.add(makeCraftModel(def));
+    b.model = makeCraftModel(def);
+    b.tilt.add(b.model);
     if (def.model === 'voyager') {
       b.trailN = 140;
       b.trailPos = new Float32Array(b.trailN * 3);
@@ -564,6 +766,11 @@ function buildSpecial(def, parent) {
     b.portalMesh.scale.setScalar(def.radius * 1.6);
     b.portalMesh.frustumCulled = false;
     b.tilt.add(b.portalMesh);
+    // the winged-disc emblem of the Nibirans glows above the gate
+    b.emblem = new THREE.Sprite(new THREE.SpriteMaterial({ map: emblemTexture(), color: new THREE.Color(1.7, 1.35, 0.8), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    b.emblem.scale.setScalar(def.radius * 1.9);
+    b.emblem.position.y = def.radius * 2.15;
+    b.tilt.add(b.emblem);
     b.holder.position.set(...def.pos);
   }
 
@@ -818,6 +1025,13 @@ function focusOn(b, dur = 2.4, fromTour = false, opts = {}) {
   if (b) {
     b.holder.getWorldPosition(tmpV);
     if (opts.dirFn) dir = opts.dirFn(b);
+    else if (b.def.align && b.parent) {
+      // a structure standing on a planet: look at it from the side and a little above, with the planet behind
+      const c = b.parent.holder.getWorldPosition(new THREE.Vector3());
+      const n = tmpV.clone().sub(c).normalize();
+      const side = new THREE.Vector3().crossVectors(n, UP).normalize();
+      dir = n.multiplyScalar(0.45).addScaledVector(side, 0.85).add(new THREE.Vector3(0, 0.28, 0)).normalize();
+    }
     else if (b.def.kind === 'region') dir = new THREE.Vector3(0.1, 0.9, 0.45).normalize();
     else {
       dir = tmpV.lengthSq() < 1e-12 ? new THREE.Vector3(0.3, 0.25, 1) : tmpV.clone().normalize().negate();
@@ -1117,7 +1331,7 @@ function updateUI() {
   panel.style.setProperty('--accent', d.color);
   panel.innerHTML = `
     <div class="p-top">
-      <div class="kind">${d.fictional ? 'Imaginary · ' : ''}${KIND_LABEL[d.kind]}${sat ? ' · ' + focus.parent.def.name : ''}</div>
+      <div class="kind">${d.fictional ? 'Imaginary · ' : ''}${d.kindLabel || KIND_LABEL[d.kind]}${sat ? ' · ' + focus.parent.def.name : ''}</div>
       <div class="p-nav">
         ${canLand(focus) ? `<button data-act="land" aria-label="Stand on the surface" title="Stand on the surface">${ICON.land}</button>` : ''}
         ${eclipseBtn}
@@ -1415,6 +1629,7 @@ function updateTrail(b) {
 const sunDirTmp = new THREE.Vector3();
 function updateSpecial(b, dt) {
   const d = b.def;
+  if (b.model && b.model.userData.anim) animateShip(b.model, t0, dt);
   if (d.kind === 'craft') {
     if (d.model === 'voyager') {
       const au = voyagerAU(d, T);
@@ -1452,6 +1667,11 @@ function updateSpecial(b, dt) {
     if (b.line) b.line.visible = showOrbits && !surface;
   } else if (d.kind === 'region' && d.follow) {
     byId[d.follow].holder.getWorldPosition(b.holder.position); // the civilization card travels with its planet
+  } else if (d.kind === 'station' && d.model === 'nibyard') {
+    // the shipyard slowly orbits Nibiru, a little above the equator
+    b.phase += 0.05 * dt;
+    b.holder.position.set(Math.cos(b.phase) * 5.5, 0.5 * Math.sin(b.phase * 2), -Math.sin(b.phase) * 5.5);
+    b.tilt.rotation.y = b.phase;
   } else if (d.kind === 'station' && d.model === 'nibhub') {
     // the ring hub circles the planet above the equator
     b.phase += 0.16 * dt;
@@ -1730,7 +1950,8 @@ function buildNibiruRealm() {
 // ---------- the Nibiran civilization: ring city, elevator and starship traffic ----------
 const fleet = [];
 const TRAIL_N = 22;
-let fleetTrail, ringLights, climbers;
+let fleetTrail, fleetGlow, ringLights, climbers;
+const swarmSpin = [];
 let civNodes = [];
 const _A = new THREE.Vector3(), _B = new THREE.Vector3(), _D = new THREE.Vector3(), _S = new THREE.Vector3(), _E = new THREE.Vector3(), _P2 = new THREE.Vector3(), _side = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -1776,7 +1997,7 @@ function makeShip(hero) {
 
 function buildCivilization() {
   const nib = byId.nibiru;
-  civNodes = ['embera', 'nibiru', 'ossa', 'titanos', 'cinder', 'lumen', 'vesper', 'gala', 'murk', 'returngate', 'aurora-ring', 'sky-elevator'].map((id) => byId[id]).filter(Boolean);
+  civNodes = ['embera', 'nibiru', 'ossa', 'titanos', 'cinder', 'lumen', 'vesper', 'gala', 'murk', 'returngate', 'aurora-ring', 'sky-elevator', 'shipyard', 'great-ziggurat'].map((id) => byId[id]).filter(Boolean);
 
   // the orbital ring around Nibiru, with a string of lights that slowly turns
   const ringMesh = new THREE.Mesh(
@@ -1809,18 +2030,30 @@ function buildCivilization() {
   const hero = makeShip(true);
   hero.body = byId.solace;
   fleet.push(hero);
-  const shipGeo = new THREE.ConeGeometry(0.06, 0.34, 8);
-  shipGeo.rotateX(Math.PI / 2);
-  for (let i = 0; i < 34; i++) {
-    const s = makeShip(false);
-    s.mesh = new THREE.Mesh(shipGeo, new THREE.MeshBasicMaterial({ color: s.color.clone().multiplyScalar(1.7) }));
-    const eng = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: s.color, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    eng.scale.setScalar(0.014);
-    s.mesh.add(eng);
-    s.mesh.frustumCulled = false;
-    nibRoot.add(s.mesh);
-    fleet.push(s);
+  // a mixed fleet: shuttles, couriers, freighters and solar-sail clippers
+  for (const [cls, L, flame, count] of [['shuttle', 0.3, 'cyan', 14], ['courier', 0.42, 'violet', 8], ['freighter', 0.75, 'gold', 6], ['clipper', 0.55, 'gold', 6]]) {
+    for (let i = 0; i < count; i++) {
+      const s = makeShip(false);
+      s.color.copy(FLAME[flame]).multiplyScalar(0.55);
+      s.mesh = new THREE.Group();
+      buildShip(s.mesh, cls, L, flame);
+      const eng = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: FLAME[flame], sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      eng.scale.setScalar(0.016);
+      eng.position.z = -0.4 * L;
+      s.mesh.add(eng);
+      nibRoot.add(s.mesh);
+      fleet.push(s);
+    }
   }
+  // soft glowing ribbons behind every ship: points between the line samples
+  const gn = fleet.length * TRAIL_N * 2;
+  const gg = new THREE.BufferGeometry();
+  gg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(gn * 3), 3));
+  gg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(gn * 3), 3));
+  fleetGlow = new THREE.Points(gg, new THREE.PointsMaterial({ size: 3.4, sizeAttenuation: false, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  fleetGlow.frustumCulled = false;
+  nibRoot.add(fleetGlow);
+  buildSwarm();
   const segs = fleet.length * (TRAIL_N - 1) * 2;
   const tg = new THREE.BufferGeometry();
   tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(segs * 3), 3));
@@ -1828,6 +2061,41 @@ function buildCivilization() {
   fleetTrail = new THREE.LineSegments(tg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
   fleetTrail.frustumCulled = false;
   nibRoot.add(fleetTrail);
+}
+
+// a swarm of mirror sails circling the star (a "Dyson swarm"), in three tilted bands
+function buildSwarm() {
+  const mirrorGeo = new THREE.PlaneGeometry(0.34, 0.34);
+  const mirrorMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.7, 0.9), side: THREE.DoubleSide });
+  const dummy = new THREE.Object3D();
+  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+  [[0.0, 0.0, 0.03], [0.95, 0.4, -0.022], [-0.8, -0.6, 0.017]].forEach(([tx, tz, speed]) => {
+    const tilt = new THREE.Group();
+    tilt.rotation.set(tx, 0, tz);
+    nibRoot.add(tilt);
+    const spin = new THREE.Group();
+    tilt.add(spin);
+    swarmSpin.push({ g: spin, speed });
+    const nP = 760, nM = 190;
+    const pp = new Float32Array(nP * 3);
+    const inst = new THREE.InstancedMesh(mirrorGeo, mirrorMat, nM);
+    for (let i = 0; i < nP; i++) {
+      const a = Math.random() * 6.2832, r = 11.8 + Math.random() * 1.9;
+      pp.set([Math.cos(a) * r, gauss() * 0.55, Math.sin(a) * r], i * 3);
+      if (i < nM) {
+        dummy.position.set(Math.cos(a) * r, gauss() * 0.4, Math.sin(a) * r);
+        dummy.lookAt(0, 0, 0);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+      }
+    }
+    const pg = new THREE.BufferGeometry();
+    pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
+    const pts = new THREE.Points(pg, new THREE.PointsMaterial({ color: new THREE.Color(2.2, 1.6, 0.8), size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+    pts.frustumCulled = false;
+    inst.frustumCulled = false;
+    spin.add(pts, inst);
+  });
 }
 
 function updateFleet(dt) {
@@ -1856,7 +2124,7 @@ function updateFleet(dt) {
     // orientation and mesh placement
     if (s.dwell <= 0) shipAt(s, Math.min(s.p + 0.02, 1.02), _P2);
     else _P2.set(s.pos.x + Math.sin(s.t * 0.5), s.pos.y, s.pos.z - Math.cos(s.t * 0.5));
-    if (s.mesh) { s.mesh.position.copy(s.pos); s.mesh.lookAt(_P2); }
+    if (s.mesh) { s.mesh.position.copy(s.pos); s.mesh.lookAt(_P2); animateShip(s.mesh, t0 + s.t, dt); }
     if (s.body) { s.body.holder.position.copy(s.pos); s.body.tilt.lookAt(_P2); }
     // trail history
     if (!s.init) { for (let i = 0; i < TRAIL_N; i++) s.hist.set([s.pos.x, s.pos.y, s.pos.z], i * 3); s.init = true; }
@@ -1879,6 +2147,25 @@ function updateFleet(dt) {
   }
   pa.needsUpdate = true;
   ca.needsUpdate = true;
+  const ga = fleetGlow.geometry.attributes.position, gc = fleetGlow.geometry.attributes.color;
+  let q = 0;
+  for (const s of fleet) {
+    for (let j = 0; j < TRAIL_N; j++) {
+      const jn = Math.min(j + 1, TRAIL_N - 1);
+      const f = Math.pow(1 - j / TRAIL_N, 1.5);
+      for (let h = 0; h < 2; h++) {
+        const mx = h ? (s.hist[j * 3] + s.hist[jn * 3]) / 2 : s.hist[j * 3];
+        const my = h ? (s.hist[j * 3 + 1] + s.hist[jn * 3 + 1]) / 2 : s.hist[j * 3 + 1];
+        const mz = h ? (s.hist[j * 3 + 2] + s.hist[jn * 3 + 2]) / 2 : s.hist[j * 3 + 2];
+        ga.array[q * 3] = mx; ga.array[q * 3 + 1] = my; ga.array[q * 3 + 2] = mz;
+        gc.array[q * 3] = s.color.r * f; gc.array[q * 3 + 1] = s.color.g * f; gc.array[q * 3 + 2] = s.color.b * f;
+        q++;
+      }
+    }
+  }
+  ga.needsUpdate = true;
+  gc.needsUpdate = true;
+  for (const sp of swarmSpin) sp.g.rotation.y += sp.speed * dt;
   // the ring's lights turn, and little cars climb the elevator cable
   ringLights.rotation.y += 0.16 * dt;
   const cp = climbers.geometry.attributes.position;

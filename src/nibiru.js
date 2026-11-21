@@ -65,6 +65,16 @@ export const NUB_PLANETS = [
         stats: [['Height', '~9,000 km (imaginary)'], ['Cable', 'Diamond nanotube'], ['Riders per day', '60,000'], ['Trip time', '3 hours'], ['Top station', 'Skyhook launcher'], ['Base', 'Nibiru’s equator']],
         about: 'A cable that climbs from Nibiru’s equator past the Aurora Ring to a counterweight station high above. Cars carry people up for a few hours instead of burning rocket fuel. At the top, a skyhook catches ships and flings them out toward other worlds.',
         fact: 'Because the elevator turns with the planet, its top station stays above the same spot on the ocean day after day.' },
+      { id: 'great-ziggurat', name: 'Great Ziggurat', kind: 'station', model: 'nibzig', attach: 'mesh', local: [0.643, 0.684, -1.766], align: true, color: '#ffc46b', radius: 0.2, view: 1.6, realm: 'nibiru', fictional: true,
+        tagline: 'The stepped temple-city of the Nibirans',
+        stats: [['Type', 'Stepped temple-city (imaginary)'], ['Height', '4 km'], ['Tiers', 'Seven'], ['Seat of', 'The Council of Anu'], ['Residents', '2 million'], ['Inspired by', 'Mesopotamian ziggurats']],
+        about: 'A towering stepped temple-city that glows amber after dark, inspired by the ziggurats of ancient Mesopotamia. It is the Nibirans’ capital and the seat of the Council of Anu. A beam of light from its summit guides ships down from the ring, and its winged-disc emblem shines over the city.',
+        fact: 'Real ziggurats were stepped temple towers built in ancient Mesopotamia. The Great Ziggurat of Ur, about 4,000 years old, still stands in Iraq.' },
+      { id: 'shipyard', name: 'Orbital Shipyard', kind: 'station', model: 'nibyard', attach: 'holder', color: '#ffb36b', radius: 0.5, view: 3.2, realm: 'nibiru', fictional: true,
+        tagline: 'Where fold-drive ships are born',
+        stats: [['Type', 'Orbital shipyard (imaginary)'], ['Length', '160 km'], ['Workers', '90,000 people and robots'], ['Ships in progress', '12'], ['Builds', 'Cruisers, freighters, couriers'], ['Orbit', 'Around Nibiru']],
+        about: 'A huge open gantry in orbit around Nibiru where fold-drive ships are built, piece by piece, by crews and swarms of robots. A new cruiser takes shape inside the frame, lit by the sparks of construction.',
+        fact: 'Building in orbit means ships never have to fight a planet’s gravity, so they can be huge and delicate.' },
       moon({ id: 'lumen', name: 'Lumen', color: '#bcd0ff', radius: 0.38, a: 4.6, period: 11, tex: 'nubMoon', view: 1.6, L0: 30,
         tagline: 'The pale blue moon', stats: [['Diameter', '3,900 km'], ['Orbit', '300,000 km from Nibiru'], ['Period', '11 days'], ['Real?', 'Imaginary']],
         about: 'Nibiru’s large pale-blue moon, crossed by shallow seas of ice.', fact: 'Lumen reflects so much starlight that Nibiru’s nights are never fully dark.' }),
@@ -109,7 +119,7 @@ export const NUB_PLANETS = [
 ];
 
 export const SOLACE = {
-  id: 'solace', name: 'Solace', kind: 'craft', model: 'nibship', color: '#9ad8ff', radius: 0.45, rTrue: 0.45, view: 3.4, hero: true, realm: 'nibiru', fictional: true,
+  id: 'solace', name: 'Solace', kind: 'craft', model: 'nibship', color: '#9ad8ff', radius: 0.45, rTrue: 0.45, view: 5.4, hero: true, realm: 'nibiru', fictional: true,
   tagline: 'A Nibiran starship you can follow',
   stats: [['Class', 'Fold-drive cruiser (imaginary)'], ['Length', '1.4 km'], ['Crew', '600'], ['Drive', 'Fold drive'], ['Speed', 'Planet to planet in minutes'], ['Home port', 'Aurora Ring']],
   about: 'Solace is a Nibiran deep-space cruiser. Instead of burning fuel to push through space, its fold drive bends space around the ship, so crossing the whole system takes minutes. Follow it as it travels from world to world.',
@@ -120,9 +130,33 @@ export const NIBIRANS = {
   id: 'nibirans', name: 'The Nibirans', kind: 'region', follow: 'nibiru', color: '#9ad8ff', radius: 1, view: 9.5, realm: 'nibiru', fictional: true,
   tagline: 'An advanced civilization at home among the stars',
   stats: [['Home world', 'Nibiru'], ['Population', '11 billion across 5 worlds'], ['Civilization age', '40,000 years'], ['Energy', 'Fusion and star power'], ['Travel', 'Fold drives, wormhole gates'], ['Real?', 'Imaginary']],
-  about: 'The Nibirans are an imaginary people who learned to travel through space as easily as we cross a city. They live on Nibiru, in the Aurora Ring, and on every world and moon of their system. Fold-drive ships hop between planets in minutes, and they built the wormhole gates that link their home to distant galaxies, including our own solar system.',
+  about: 'The Nibirans are an imaginary people who learned to travel through space as easily as we cross a city. They are led by the Council of Anu from the Great Ziggurat, and they live on Nibiru, in the Aurora Ring, and on every world and moon of their system. Fold-drive ships hop between planets in minutes, and they built the wormhole gates that link their home to distant galaxies, including our own solar system.',
   fact: 'The Nibirans opened the wormhole to our solar system on purpose, so that curious visitors could come and see them.',
 };
 
-export const NUB_ROOTS = [NUB_STAR, ...NUB_PLANETS, NIBIRANS, SOLACE, RETURN_GATE, NUB_GALAXY];
-export const NUB_DOCK = ['nibiru-star', 'embera', 'nibiru', 'ossa', 'titanos', 'cinder', '|', 'nibirans', 'solace', '|', 'returngate', 'nibiru-galaxy'];
+export const COUNCIL = {
+  id: 'council', name: 'Council of Anu', kind: 'region', follow: 'nibiru', color: '#ffc46b', radius: 1, view: 9.5, realm: 'nibiru', fictional: true,
+  tagline: 'The imaginary leaders of the Nibirans',
+  stats: [['Anu', 'High Counselor, keeper of the gates'], ['Enlil', 'Warden of the fleet'], ['Enki', 'Master of seas and science'], ['Ninhursag', 'Healer and builder of cities'], ['Seat', 'The Great Ziggurat'], ['Inspired by', 'Mesopotamian mythology']],
+  about: 'The Council of Anu leads the Nibirans. Its four members borrow their names from the gods of ancient Mesopotamia as a nod to the old stories, but here they are made-up characters in a work of fiction. They meet in the Great Ziggurat and decide where the fleet sails and which gates open.',
+  fact: 'In the real myths, Anu was the father of the gods and the sky itself, so naming the leader of a star-travelling people after him fits.',
+};
+
+export const SOLAR_SWARM = {
+  id: 'solar-swarm', name: 'Solar Swarm', kind: 'region', follow: 'nibiru-star', color: '#ffd27a', radius: 1, view: 44, realm: 'nibiru', fictional: true,
+  tagline: 'Millions of mirrors that drink starlight',
+  stats: [['Collectors', 'Millions of mirror sails'], ['Shown here', 'About two thousand'], ['Captures', 'Around 40% of the star’s light'], ['Orbit', 'Around Nibiru Prime'], ['Powers', 'Cities, gates, fold drives'], ['Real idea', 'A “Dyson swarm”']],
+  about: 'A cloud of mirror sails circling Nibiru Prime, collecting a large part of the star’s light and beaming it to the worlds and gates that need it. The idea is real: physicist Freeman Dyson suggested that an advanced civilization might surround its star with collectors.',
+  fact: 'Some astronomers have searched real stars for the odd dimming that a Dyson swarm would cause. So far none has been confirmed.',
+};
+
+export const LEGEND = {
+  id: 'legend', name: 'Legend vs. history', kind: 'region', follow: 'nibiru', kindLabel: 'History & legend', color: '#c9b79a', radius: 1, view: 9.5, realm: 'nibiru',
+  tagline: 'What the old tablets say, and what is only a modern story',
+  stats: [['Anunnaki', 'Gods of ancient Mesopotamia'], ['Where', 'Sumer, Akkad and Babylon'], ['Real "Nibiru"', 'A Babylonian name for a point or star in the sky'], ['"Planet X" claim', 'A modern idea, popular since the 1970s'], ['Ancient aliens?', 'Not supported by evidence'], ['Here', 'The Nibirans are imaginary']],
+  about: 'The Anunnaki appear in Sumerian and Babylonian texts as powerful gods who judged fates and ruled heaven and earth. "Nibiru" appears in Babylonian astronomy, usually naming a point in the sky or a star linked to the god Marduk, often thought to be Jupiter. In the 1970s the writer Zecharia Sitchin claimed Nibiru was a hidden planet and that the Anunnaki were alien visitors. Scholars who read cuneiform do not support this, and astronomers have found no such planet. The Nibirans in this world are made up, inspired by the old names and art.',
+  fact: 'Babylonian astronomers kept careful records of the sky on clay tablets for centuries. The Venus Tablet of Ammisaduqa, about 3,600 years old, is one of the oldest scientific observations we have.',
+};
+
+export const NUB_ROOTS = [NUB_STAR, ...NUB_PLANETS, NIBIRANS, COUNCIL, LEGEND, SOLAR_SWARM, SOLACE, RETURN_GATE, NUB_GALAXY];
+export const NUB_DOCK = ['nibiru-star', 'embera', 'nibiru', 'ossa', 'titanos', 'cinder', '|', 'nibirans', 'council', 'legend', '|', 'solace', 'great-ziggurat', 'shipyard', 'solar-swarm', '|', 'returngate', 'nibiru-galaxy'];
