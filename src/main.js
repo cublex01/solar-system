@@ -1181,11 +1181,12 @@ function updateCamera(dt) {
 }
 
 // Slide the 3D view while the info panel is open so the focused world stays visible.
+let panelOpen = false; // the info panel can be closed without leaving the world you are looking at
 let viewShift = 0;
 let shiftIsY = false;
 function updateViewShift(dt) {
   const phone = innerWidth <= 760;
-  const want = focus && !surface ? (phone ? innerHeight * 0.2 : 195) : 0;
+  const want = focus && !surface && panelOpen ? (phone ? innerHeight * 0.2 : 195) : 0;
   if (viewShift === want && shiftIsY === phone) return;
   viewShift += (want - viewShift) * (1 - Math.exp(-dt * 5));
   if (Math.abs(want - viewShift) < 0.3) viewShift = want;
@@ -1405,6 +1406,7 @@ function updateUI() {
   const act = dock.querySelector('.chip.active');
   if (act) act.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
   if (!focus || surface) {
+    panelOpen = false;
     panel.classList.add('hidden');
     return;
   }
@@ -1446,6 +1448,7 @@ function updateUI() {
     <div class="fact"><span>Did you know?</span>${d.fact}</div>
     ${kids}${parentBtn}`;
   panel.scrollTop = 0;
+  panelOpen = true;
   panel.classList.remove('hidden');
   updateLive();
 }
@@ -1462,11 +1465,16 @@ panel.addEventListener('click', (e) => {
   if (btn.dataset.act === 'gates') return api.openGates && api.openGates();
   if (btn.dataset.nav !== undefined) {
     const n = Number(btn.dataset.nav);
-    if (n === 0) return focusOn(null);
+    if (n === 0) return closePanel(); // × only closes the panel; use Overview to zoom back out
     stepFocus(n);
   }
 });
 $('#hudExit').onclick = () => exitSurface();
+
+function closePanel() {
+  panelOpen = false;
+  panel.classList.add('hidden');
+}
 
 function stepFocus(n) {
   const ids = (realm === 'nibiru' ? NUB_DOCK : DOCK_IDS).filter((x) => x !== '|' && byId[x]);
@@ -1565,7 +1573,11 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') { e.preventDefault(); paused = !paused; updateTimeUI(); }
   else if (e.key === ']' || e.key === '+' || e.key === '=') setSpeed(1);
   else if (e.key === '[' || e.key === '-') setSpeed(-1);
-  else if (e.key === 'Escape' || e.key === 'h') { if (surface) exitSurface(); else focusOn(null); }
+  else if (e.key === 'Escape' || e.key === 'h') {
+    if (surface) exitSurface();
+    else if (e.key === 'Escape' && panelOpen) closePanel(); // Esc closes the panel first; press again for the overview
+    else focusOn(null);
+  }
   else if (e.key === 'ArrowRight') stepFocus(1);
   else if (e.key === 'ArrowLeft') stepFocus(-1);
   else if (e.key === 'o') setToggle('orbits', !toggles.orbits.v);
@@ -1623,6 +1635,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (!surface && moved < 6 && quick) {
     const b = pick(e);
     if (b && b !== focus) focusOn(b);
+    else if (b && !panelOpen) updateUI(); // click the world you are already at to bring its panel back
   }
 });
 canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); });
