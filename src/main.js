@@ -769,15 +769,19 @@ function makeCraftModel(def) {
 }
 
 function makeTail(color, n, spread, size) {
-  const pos = new Float32Array(n * 3);
+  // soft, fading particles: dense and bright at the head, thinning to nothing along the tail
+  const pos = new Float32Array(n * 3), cols = new Float32Array(n * 3), c = new THREE.Color(color);
   for (let i = 0; i < n; i++) {
-    const s = Math.pow(Math.random(), 1.6);
-    const sp = spread * s;
-    pos.set([(Math.random() - 0.5) * sp, (Math.random() - 0.5) * sp, s], i * 3);
+    const s = Math.pow(Math.random(), 1.5);
+    const sp = spread * (0.05 + s * 0.95);
+    const fade = 0.5 * Math.pow(1 - s, 1.25);
+    pos.set([(Math.random() + Math.random() - 1) * sp, (Math.random() + Math.random() - 1) * sp, s], i * 3);
+    cols.set([c.r * fade, c.g * fade, c.b * fade], i * 3);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  return new THREE.Points(g, new THREE.PointsMaterial({ color, size, sizeAttenuation: false, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
+  g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  return new THREE.Points(g, new THREE.PointsMaterial({ map: dotTex, vertexColors: true, size, sizeAttenuation: false, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
 }
 
 function buildSpecial(def, parent) {
@@ -823,10 +827,18 @@ function buildSpecial(def, parent) {
       b.pivot.add(b.line);
     }
   } else if (def.kind === 'comet') {
-    b.tilt.add(new THREE.Mesh(new THREE.IcosahedronGeometry(def.radius, 2), new THREE.MeshStandardMaterial({ map: TEX.rockmoon.map, color: 0x9a9088, roughness: 1, flatShading: true })));
+    // an irregular, potato-shaped nucleus (smooth, lit, never pure black)
+    const ng = new THREE.IcosahedronGeometry(def.radius, 4), np = ng.attributes.position, rr = def.radius;
+    for (let i = 0; i < np.count; i++) {
+      const x = np.getX(i) / rr, y = np.getY(i) / rr, z = np.getZ(i) / rr;
+      const k = 1 + 0.16 * Math.sin(x * 7.3 + 1.1) * Math.cos(y * 5.9) + 0.1 * Math.sin(z * 11.7 + x * 3) + 0.06 * Math.sin((x + y + z) * 17);
+      np.setXYZ(i, x * rr * k * 1.55, y * rr * k * 0.85, z * rr * k * 0.85);
+    }
+    ng.computeVertexNormals();
+    b.tilt.add(new THREE.Mesh(ng, new THREE.MeshStandardMaterial({ map: TEX.rockmoon.map, color: 0x8a8078, roughness: 1, emissive: 0x3a3126, emissiveIntensity: 1.2 })));
     b.tail = new THREE.Group();
-    b.dust = makeTail(0xffe9c8, 2600, 0.22, 1.7);
-    b.ion = makeTail(0x7ec8ff, 1400, 0.06, 1.4);
+    b.dust = makeTail(0xffe9c8, 12000, 0.22, 5);
+    b.ion = makeTail(0x7ec8ff, 9000, 0.04, 5);
     b.tail.add(b.dust, b.ion);
     b.holder.add(b.tail);
     const coma = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: 0xcfe9ff, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 }));
@@ -1781,6 +1793,7 @@ function updateSpecial(b, dt) {
     b.dust.material.opacity = clamp(act, 0, 0.85);
     b.ion.material.opacity = clamp(act * 1.1, 0, 0.9);
     b.coma.material.opacity = clamp(act * 0.6, 0.12, 0.7);
+    b.coma.scale.setScalar(0.05 + 0.07 * Math.min(act, 1.3));
     b.tilt.rotation.y += 0.4 * dt;
     if (b.line) b.line.visible = showOrbits && !surface;
   } else if (d.kind === 'region' && d.follow) {
