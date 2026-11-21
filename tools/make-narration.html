@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Narration maker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; background: #0b0e1a; color: #e8ecff; max-width: 760px; margin: 24px auto; padding: 0 16px; }
+    progress { width: 100%; height: 14px; }
+    pre { background: #11162b; padding: 12px; border-radius: 10px; max-height: 46vh; overflow: auto; font-size: 12px; }
+    button { padding: 8px 16px; border-radius: 10px; border: 0; background: #7aa7ff; font-weight: 600; cursor: pointer; }
+    code { background: #11162b; padding: 2px 6px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <h1>Narration maker</h1>
+  <p>
+    Records the narration for every world with a neural female voice (Kokoro, "Heart") and saves it as small MP3 files in
+    <code>solar-system/audio/</code>. Needs a browser with WebGPU (Chrome or Edge) and the server started with
+    <code>python solar-system/serve.py 8780 --allow-save</code>. It downloads the voice model (about 330 MB) once, and it skips clips that already exist.
+  </p>
+  <button id="go">Record missing narration</button>
+  <p id="status">Waiting…</p>
+  <progress id="bar" value="0" max="1"></progress>
+  <pre id="log"></pre>
+
+  <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+  <script type="module">
+    import { ROOTS } from '../src/data.js';
+    import { narrationText, sentences } from '../src/audio.js';
+
+    const $ = (s) => document.querySelector(s);
+    const log = (t) => { $('#log').textContent += t + '\n'; $('#log').scrollTop = 1e9; };
+    const RATE = 24000;
+    const VOICE = 'af_heart';
+
+    // every body that has a story, including moons
+    const defs = [];
+    const walk = (d) => { if (d.about) defs.push(d); (d.moons || []).forEach(walk); };
+    ROOTS.forEach(walk);
+
+    const worker = new Worker('tts-worker.js', { type: 'module' });
+    const pending = new Map();
+    let gid = 0, ready;
+    const loaded = new Promise((res, rej) => { ready = { res, rej }; });
+    worker.onmessage = (e) => {
+      const m = e.data;
+      if (m.type === 'progress') $('#status').textContent = `Downloading the voice… ${Math.round((m.loaded / m.total) * 100)}%`;
+      else if (m.type === 'ready') ready.res();
+      else if (m.type === 'audio') { pending.get(m.id)?.res(m); pending.delete(m.id); }
+      else if (m.type === 'error') { const p = pending.get(m.id); if (p) { p.rej(new Error(m.message)); pending.delete(m.id); } else ready.rej(new Error(m.message)); }
+    };
+    const gen = (text) => new Promise((res, rej) => { const id = ++gid; pending.set(id, { res, rej }); worker.postMessage({ type: 'gen', id, text, voice: VOICE, speed: 0.97 }); });
+
+    function toMp3(f32) {
+      let peak = 0;
+      for (let i = 0; i < f32.length; i++) peak = Math.max(peak, Math.abs(f32[i]));
+      const g = peak > 0 ? 0.9 / peak : 1; // even loudness for every clip
+      const i16 = new Int16Array(f32.length);
+      for (let i = 0; i < f32.length; i++) i16[i] = Math.max(-1, Math.min(1, f32[i] * g)) * 32767;
+      const enc = new lamejs.Mp3Encoder(1, RATE, 40);
+      const out = [];
+      for (let i = 0; i < i16.length; i += 1152) {
+        const b = enc.encodeBuffer(i16.subarray(i, i + 1152));
+        if (b.length) out.push(new Uint8Array(b));
+      }
+      const end = enc.flush();
+      if (end.length) out.push(new Uint8Array(end));
+      return new Blob(out, { type: 'audio/mpeg' });
+    }
+
+    async function run() {
+      $('#go').disabled = true;
+      try {
+        worker.postMessage({ type: 'load', device: 'webgpu', dtype: 'fp32' });
+        await loaded;
+        log('Voice loaded. Warming up…');
+        await gen('Hello.');
+        let done = 0;
+        for (const d of defs) {
+          const have = await fetch(`../audio/${d.id}.mp3`, { method: 'HEAD' });
+          $('#bar').value = done / defs.length;
+          if (have.ok) { log(`skip   ${d.id}`); done++; continue; }
+          $('#status').textContent = `Recording ${d.name} (${done + 1} of ${defs.length})…`;
+          const parts = sentences(narrationText(d));
+          const chunks = [];
+          for (const p of parts) {
+            const m = await gen(p);
+            chunks.push(m.samples, new Float32Array(Math.round(RATE * 0.22))); // a breath between sentences
+          }
+          const total = chunks.reduce((n, c) => n + c.length, 0);
+          const all = new Float32Array(total);
+          let o = 0;
+          for (const c of chunks) { all.set(c, o); o += c.length; }
+          const blob = toMp3(all);
+          const r = await fetch(`/save/${d.id}.mp3`, { method: 'POST', body: blob });
+          if (!r.ok) throw new Error(`could not save ${d.id} (${r.status}); start the server with --allow-save`);
+          log(`saved  ${d.id}  ${(all.length / RATE).toFixed(1)} s  ${(blob.size / 1024).toFixed(0)} KB`);
+          done++;
+        }
+        $('#bar').value = 1;
+        $('#status').textContent = `Finished: ${done} clips.`;
+        log('DONE');
+      } catch (err) {
+        $('#status').textContent = 'Stopped: ' + err.message;
+        log('ERROR ' + err.message);
+      }
+      $('#go').disabled = false;
+    }
+    $('#go').onclick = run;
+    if (location.search.includes('auto')) run();
+  </script>
+</body>
+</html>

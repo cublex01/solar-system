@@ -118,9 +118,12 @@ export function initTools(api) {
     if (v) { const f = getFocus(); if (f) speakBody(f); } else narrator.stop();
   });
 
+  // the narrator plays a recorded female voice clip for each world (and lowers the music while it speaks)
+  narrator.onSpeaking = (v) => ambient.duck(v);
+  api.narrator = narrator;
+
   function speakBody(b, onend) {
-    const d = b.def;
-    narrator.speak(`${d.name}. ${d.tagline}. ${d.about} ${d.fact}`, onend);
+    narrator.speakBody(b.def, onend);
   }
   api.speakBody = speakBody;
   api.onFocus = (b) => { if (narrate && b && !tour.active) speakBody(b); };

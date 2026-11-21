@@ -39,6 +39,19 @@ Then open <http://localhost:8766/>.
 | `Esc` | Back to overview (or leave the surface) |
 | `O` `L` `B` `S` `C` | Orbits, labels, belts, true scale, constellations |
 
+## Narration
+
+Every world has a pre-recorded story, spoken by a natural neural female voice (Kokoro "Heart", open source), in
+`audio/<id>.mp3`. Clips start instantly, play smoothly and work offline. If a clip is missing, the browser reads the
+same text with the best female English voice installed. To re-record (for example after editing the text in
+`src/data.js`), delete the clips you want redone, start the server with saving enabled, and open the recorder page
+(needs Chrome or Edge with WebGPU; it downloads the ~330 MB voice model once):
+
+```powershell
+python solar-system/serve.py 8780 --allow-save
+# then open http://localhost:8780/tools/make-narration.html?auto=1
+```
+
 ## Textures
 
 Photo-real planet maps live in `textures/` (see `textures/README.md` for credits and licence: CC BY 4.0, Solar System
