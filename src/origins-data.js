@@ -133,6 +133,44 @@ export const JOURNEYS = {
         about: 'Walking along the shore, the gods found two trees, and from them made the first man and woman, Askr and Embla, giving them breath, thought and warmth. At the centre of everything stands Yggdrasil, the great ash tree, holding the nine worlds in its branches.', fact: '' },
     ],
   },
+  egypt: {
+    id: 'egypt', group: 'more', name: 'Egyptian tradition', title: 'Egyptian tradition: the account from Heliopolis', color: '#e8c060',
+    blurb: 'The dark waters of Nun, the first mound, and the sun’s first dawn. Three chapters.',
+    chapters: [
+      { id: 'o-egy-1', scene: 'nun', name: 'The waters of Nun', tagline: 'Ancient Egypt, Heliopolis', ref: 'Pyramid Texts',
+        about: 'In the Egyptian account from Heliopolis, before anything existed there was Nun, the dark, still, boundless waters of chaos. Within them lay the seeds of everything that would be. There was no sky, no land, and no time, only endless, silent water.', fact: '' },
+      { id: 'o-egy-2', scene: 'benben', name: 'The first mound', tagline: 'Ancient Egypt, Heliopolis', ref: 'The benben and Atum',
+        about: 'Then a mound, called the benben, rose from the waters, the first dry land. Atum, the self-created one, appeared upon it, and the sun rose for the first time. Egyptians saw every sunrise as a return of that first dawn, and the shape of their pyramids may echo the first mound.', fact: '' },
+      { id: 'o-egy-3', scene: 'atumgods', name: 'Atum and the first gods', tagline: 'Ancient Egypt, Heliopolis', ref: 'Shu, Tefnut, Geb and Nut',
+        about: 'Atum then brought forth Shu, the air, and Tefnut, moisture. From them came Geb, the earth, and Nut, the sky, who arched above him. Shu lifted Nut high above Geb, making room for the world, and for the sun to travel across her body each day.', fact: '' },
+    ],
+  },
+
+  babylon: {
+    id: 'babylon', group: 'more', name: 'Babylonian tradition', title: 'Babylonian tradition: the Enuma Elish', color: '#c89a5a',
+    blurb: 'Fresh water and salt sea, the storm god Marduk, and the heavens made from a goddess. The poem that names Nibiru. Three chapters.',
+    chapters: [
+      { id: 'o-bab-1', scene: 'apsutiamat', name: 'When on high', tagline: 'The Enuma Elish', ref: 'Apsu and Tiamat',
+        about: 'The Babylonian creation poem, the Enuma Elish, begins when the heavens above and the earth below had no names. There were only Apsu, the fresh water, and Tiamat, the salt sea, mingling together. The first gods were born in their waters, and the noise of those young gods disturbed their parents.', fact: '' },
+      { id: 'o-bab-2', scene: 'marduk', name: 'Marduk and Tiamat', tagline: 'The Enuma Elish', ref: 'The battle',
+        about: 'Tiamat prepared for war, and the gods were afraid, until young Marduk agreed to fight her, if the gods made him their king. He defeated Tiamat with the winds and a net, and split her body in two, like a shellfish.', fact: '' },
+      { id: 'o-bab-3', scene: 'tiamatsky', name: 'The sky and the earth', tagline: 'The Enuma Elish', ref: 'Tablets V to VI',
+        about: 'Marduk made the heavens from one half of Tiamat, and the earth from the other. He set the stars in place, and the moon to mark the months. In the poem, the name Nibiru is linked to Marduk as a place in the sky. Ancient astronomers used it for a point or planet they knew, not for an imaginary world.', fact: '' },
+    ],
+  },
+
+  dreaming: {
+    id: 'dreaming', group: 'more', name: 'Aboriginal Dreaming', title: 'Aboriginal Australian tradition: the Dreaming', color: '#e0794a',
+    blurb: 'A brief, general retelling of the Dreaming. These stories belong to many nations, and are best heard from Aboriginal people themselves. Three chapters.',
+    chapters: [
+      { id: 'o-dre-1', scene: 'dreamland', name: 'The sleeping land', tagline: 'Aboriginal Australian tradition', ref: 'The Dreaming',
+        about: 'In many Aboriginal Australian traditions, the Dreaming is not a distant past but a living time. Stories of the Dreaming tell how, in the beginning, ancestral beings rose up from within a flat, sleeping land. They travelled across it, and their journeys gave shape to the world.', fact: '' },
+      { id: 'o-dre-2', scene: 'songlines', name: 'Journeys across the land', tagline: 'Aboriginal Australian tradition', ref: 'Ancestral beings and songlines',
+        about: 'As they travelled, the ancestral beings made hills, rivers, waterholes and rock formations, and gave names, laws and songs to the places and the people. Many nations tell of a Rainbow Serpent, in different forms and under different names, who carved the rivers and valleys.', fact: '' },
+      { id: 'o-dre-3', scene: 'dreamliving', name: 'The living land', tagline: 'Aboriginal Australian tradition', ref: 'Country',
+        about: 'These stories belong to many different nations, each with its own language and its own Dreaming, and every place carries its own story. The land itself is held to be the record of creation, kept alive through song, dance, painting and ceremony. This is only a brief, general retelling, best heard from Aboriginal people themselves.', fact: '' },
+    ],
+  },
 };
 
 export const ORIGIN_CHAPTERS = Object.values(JOURNEYS).flatMap((j) => j.chapters);

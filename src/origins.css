@@ -56,6 +56,9 @@
 .o-card-art.hindu { background: radial-gradient(ellipse at 50% 55%, #fff1c0 0, #ffb347 14%, #8a3a1a 45%, #0a0710 100%); }
 .o-card-art.maori { background: linear-gradient(#3a5a9a 0 45%, #fff0c8 48% 52%, #1f4a2a 55% 100%); }
 .o-card-art.norse { background: linear-gradient(90deg, #9ad8ff 0, #1a2a4a 40%, #3a1208 60%, #ff7a30 100%); }
+.o-card-art.egypt { background: radial-gradient(circle at 50% 100%, #fff0b0 0, #ffb030 18%, #7a4a1a 50%, #0a0c1a 100%); }
+.o-card-art.babylon { background: linear-gradient(#0a1a3a 0 50%, #c89a5a 50% 52%, #1a4a5a 52% 100%); }
+.o-card-art.dreaming { background: radial-gradient(circle at 50% 100%, #ffd08a 0, #e0794a 25%, #6a2a1a 60%, #1a0a14 100%); }
 .o-cards.three { grid-template-columns: repeat(3, 1fr); }
 .o-card-art.quran { background: radial-gradient(circle at 50% 120%, #b8ffe6 0, #3fb59a 22%, #12405a 55%, #060c1c 100%); }
 .o-card-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }

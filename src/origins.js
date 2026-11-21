@@ -10,6 +10,7 @@ import { SCENE_BUILDERS } from './origins-scenes.js';
 import './origins-scenes2.js';
 import './origins-scenes3.js';
 import './origins-scenes4.js';
+import './origins-scenes5.js';
 import { disposeScene, sstep } from './origins-kit.js';
 import { createAmbient, MOODS, originsSfx, narrator } from './audio.js';
 
@@ -193,7 +194,7 @@ export function initOrigins(api) {
     endEl.classList.add('hidden');
     paused = true;
     const card = (j) => `<article class="o-card" style="--c:${j.color}"><div class="o-card-art ${j.id}"></div><div class="o-card-body"><small>${esc(j.title)}</small><h3>${esc(j.name)}</h3><p>${esc(j.blurb)}</p><button class="o-btn primary" data-j="${j.id}">Begin</button></div></article>`;
-    const moreCard = `<article class="o-card" style="--c:#c9a8ff"><div class="o-card-art more"></div><div class="o-card-body"><small>Other traditions</small><h3>More creation stories</h3><p>How the world began in Hindu, Māori and Norse tradition. More to come.</p><button class="o-btn primary" data-more="1">Explore</button></div></article>`;
+    const moreCard = `<article class="o-card" style="--c:#c9a8ff"><div class="o-card-art more"></div><div class="o-card-body"><small>Other traditions</small><h3>More creation stories</h3><p>How the world began in Hindu, Māori, Norse, Egyptian, Babylonian and Aboriginal Australian tradition.</p><button class="o-btn primary" data-more="1">Explore</button></div></article>`;
     menu.innerHTML = `<div class="o-menu-in"><button class="o-x" data-do="close" aria-label="Close">×</button><small class="o-kicker">Origins</small><h2>How did it all begin?</h2>
       <p class="o-lead">Travel back to the beginning of the Earth, as told by science and by two scriptures, or forward to where it is headed. Each chapter is about thirty seconds, with a spoken narration.</p>
       <div class="o-cards">${Object.values(JOURNEYS).filter((j) => !j.group).map(card).join('')}${moreCard}</div>
