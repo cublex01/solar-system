@@ -101,6 +101,7 @@ export function initTools(api) {
     shot: () => api.screenshot(), eclipses: () => openEclipses(), timeline: () => toggleTimeline(), share: () => shareLink(),
     land: () => api.enterSurface && api.enterSurface(),
     wormhole: () => api.travel && api.travel(),
+    gates: () => openGates(),
   };
   menu.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
@@ -359,6 +360,54 @@ export function initTools(api) {
     }, 30);
   }
   api.openEclipses = openEclipses;
+
+  // ---------- the Nibiran gate network map ----------
+  function openGates() {
+    if (!api.realm || api.realm() !== 'nibiru') {
+      showToast('The gate network is in the Nibiru system. Take the wormhole first.');
+      return;
+    }
+    const worlds = [['embera', 'Embera'], ['nibiru', 'Nibiru'], ['ossa', 'Ossa'], ['titanos', 'Titanos'], ['cinder', 'Cinder']];
+    const V = byId.nibiru.holder.position.constructor;
+    const MAXR = 135, SR = 220, C = 260;
+    // top-down schematic: radius is square-rooted so the inner worlds are not crowded together
+    const xy = (b) => {
+      const p = b.holder.getWorldPosition(new V());
+      const rr = Math.sqrt(Math.hypot(p.x, p.z) / MAXR) * SR, a = Math.atan2(p.z, p.x);
+      return [C + Math.cos(a) * rr, C + Math.sin(a) * rr];
+    };
+    const ring = (r) => `<circle cx="${C}" cy="${C}" r="${(Math.sqrt(r / MAXR) * SR).toFixed(1)}" class="gm-orbit"/>`;
+    const nodes = [
+      ...worlds.map(([id, name]) => ({ id: 'gate-' + id, label: name, color: byId[id].def.color, at: xy(byId[id]) })),
+      { id: 'ark', label: 'The Ark', color: '#ffd9a0', at: xy(byId.ark), square: true },
+      { id: 'returngate', label: 'Home gate', color: '#ffe9a8', at: xy(byId.returngate), home: true },
+    ];
+    const svg = `
+      <svg class="gm-svg" viewBox="0 0 520 520" role="img" aria-label="Map of the gate network">
+        <defs><radialGradient id="gmStar"><stop offset="0" stop-color="#fff2d6"/><stop offset="0.5" stop-color="#ff9a5c"/><stop offset="1" stop-color="rgba(255,120,60,0)"/></radialGradient></defs>
+        ${[17, 30, 46, 66, 88, 58, 129].map(ring).join('')}
+        <circle cx="${C}" cy="${C}" r="26" fill="url(#gmStar)"/>
+        ${nodes.map((n) => `
+          <g class="gm-node" data-go="${n.id}" tabindex="0" role="button" aria-label="Jump to ${esc(n.label)}">
+            <circle cx="${n.at[0].toFixed(1)}" cy="${n.at[1].toFixed(1)}" r="20" fill="transparent"/>
+            ${n.square
+              ? `<rect x="${(n.at[0] - 8).toFixed(1)}" y="${(n.at[1] - 8).toFixed(1)}" width="16" height="16" rx="3" fill="${n.color}"/>`
+              : `<circle cx="${n.at[0].toFixed(1)}" cy="${n.at[1].toFixed(1)}" r="${n.home ? 10 : 9}" fill="${n.home ? 'none' : n.color}" stroke="${n.home ? n.color : 'rgba(255,255,255,0.85)'}" stroke-width="${n.home ? 3 : 1.5}"/>`}
+            <text x="${n.at[0].toFixed(1)}" y="${(n.at[1] - 16).toFixed(1)}" text-anchor="middle">${esc(n.label)}</text>
+          </g>`).join('')}
+      </svg>`;
+    openModal(`
+      <h2>Gate network</h2>
+      <p class="m-sub">The Nibirans tuned a ring gate at every world, so a ship can step into one and out of another in a breath. Pick a gate to fold-jump there. The ring is the Home gate, which leads back to our solar system.</p>
+      ${svg}
+      <div class="gm-chips">${nodes.map((n) => `<button class="gm-chip" data-go="${n.id}" style="--c:${n.color}"><i></i>${esc(n.label)}</button>`).join('')}</div>`, 'wide');
+    const go = (id) => { closeModal(); const t = byId[id]; if (t) api.focusOn(t); };
+    mbody.querySelectorAll('[data-go]').forEach((el) => {
+      el.addEventListener('click', () => go(el.dataset.go));
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(el.dataset.go); } });
+    });
+  }
+  api.openGates = openGates;
 
   // ---------- time machine ----------
   const tl = $('#timeline'), tlRange = $('#tlRange');

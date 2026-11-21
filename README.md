@@ -37,6 +37,9 @@ Then open <http://localhost:8766/>.
   with glowing engines, running lights and ribbon trails. Also there: the stepped **Great Ziggurat**, an orbital
   **shipyard** with a cruiser under construction, and a **solar swarm** of mirror sails around the star. A
   winged-disc emblem, a real Mesopotamian symbol, marks the gates, ships and the Ziggurat.
+- **Gate network and the Ark:** a ring gate orbits every Nibiran world, with a **gate network map** (Tools, or any
+  gate's panel) to fold-jump to any gate, the Ark or the Home gate. **The Ark** is a huge slow-sailing city ship
+  with a stepped prow, three spinning habitat rings, golden sails and seven engines.
 - **Anunnaki, honestly:** the Nibirans borrow names and art from ancient Mesopotamia (a made-up **Council of Anu**), but
   they are fiction. A **Legend vs. history** card explains what the real tablets say about the Anunnaki and "Nibiru"
   and why the modern ancient-aliens story is not supported by evidence.

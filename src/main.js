@@ -295,7 +295,7 @@ function lumpify(geo, amt) {
 }
 
 function build(def, parent) {
-  if (def.kind === 'craft' || def.kind === 'comet' || def.kind === 'region' || def.kind === 'portal' || def.kind === 'station') return buildSpecial(def, parent);
+  if (def.kind === 'craft' || def.kind === 'comet' || def.kind === 'region' || def.kind === 'portal' || def.kind === 'station' || def.kind === 'gate') return buildSpecial(def, parent);
   const b = { def, parent, children: [], id: def.id };
   def.M0 = def.M0 ?? ((def.L0 ?? Math.random() * 360) - (def.peri || 0));
   const fact = FACTS[def.id]; // imaginary worlds have no real-world numbers, so they keep their drawn size
@@ -565,6 +565,7 @@ function animateShip(g, t, dt) {
   for (const f of a.flames) f.scale.y = f.userData.base * (0.78 + 0.28 * Math.sin(t * 38 + f.userData.ph) + 0.1 * Math.sin(t * 93 + f.userData.ph * 2));
   for (const b of a.blink) b.mat.color.copy(b.base).multiplyScalar(Math.sin(t * b.rate + b.ph) > 0.55 ? 1 : 0.18);
   for (const s of a.spin) s.obj.rotation.z += s.speed * dt;
+  if (a.timeU) a.timeU.value = t;
   if (a.spark) a.spark.material.opacity = 0.35 + 0.65 * Math.random();
   if (a.pulse) a.pulse.material.opacity = 0.35 + 0.15 * Math.sin(t * 2.2);
 }
@@ -654,6 +655,99 @@ function makeCraftModel(def) {
     g.add(sparks);
     g.userData.anim = ship.userData.anim;
     g.userData.anim.spark = sparks;
+  } else if (def.model === 'nibgate') {
+    // a ring gate: metal ring with fins, a spinning inner ring, a shimmering throat and blinking lights
+    const metal = shared('gatemetal', () => new THREE.MeshStandardMaterial({ color: 0xc9d4ff, metalness: 0.9, roughness: 0.25, emissive: 0x233a7a, emissiveIntensity: 0.7 }));
+    const goldG = shared('gategold', () => new THREE.MeshStandardMaterial({ color: 0xe6c27a, metalness: 0.9, roughness: 0.3, emissive: 0x4a3410, emissiveIntensity: 0.6 }));
+    const anim = (g.userData.anim = { flames: [], blink: [], spin: [] });
+    add(new THREE.TorusGeometry(R, R * 0.09, 10, 56), metal);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      add(new THREE.BoxGeometry(R * 0.16, R * 0.16, R * 0.34), goldG, [Math.cos(a) * R, Math.sin(a) * R, 0], [0, 0, a]);
+    }
+    const inner = add(new THREE.TorusGeometry(R * 0.8, R * 0.025, 6, 44), goldG);
+    anim.spin.push({ obj: inner, speed: 0.7 });
+    const u = { uTime: { value: 0 }, uC1: { value: new THREE.Color(0.08, 0.25, 0.9) }, uC2: { value: new THREE.Color(0.3, 0.95, 1.0) } };
+    const throat = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), portalMaterial(u));
+    throat.material.side = THREE.DoubleSide;
+    throat.scale.setScalar(R * 0.74 * 1.6);
+    g.add(throat);
+    anim.timeU = u.uTime;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.26;
+      const base = new THREE.Color(0.4, 1.4, 1.7);
+      const mat = new THREE.MeshBasicMaterial({ color: base.clone() });
+      add(new THREE.SphereGeometry(R * 0.035, 6, 4), mat, [Math.cos(a) * R * 1.02, Math.sin(a) * R * 1.02, R * 0.1]);
+      anim.blink.push({ mat, base, ph: i * 0.55, rate: 2.2 });
+    }
+    const em = new THREE.Sprite(new THREE.SpriteMaterial({ map: emblemTexture(), color: new THREE.Color(1.7, 1.35, 0.8), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    em.scale.setScalar(R * 1.1);
+    em.position.set(0, R * 1.7, 0);
+    g.add(em);
+  } else if (def.model === 'nibark') {
+    // the Ark: a city on a spine, with a stepped prow, three spinning habitat rings, golden sails and seven engines
+    const hullA = shared('arkhull', () => new THREE.MeshStandardMaterial({ color: 0xd6dcf2, metalness: 0.85, roughness: 0.3, emissive: 0x1c2450, emissiveIntensity: 0.6 }));
+    const goldA = shared('arkgold', () => new THREE.MeshStandardMaterial({ color: 0xe6c27a, metalness: 0.9, roughness: 0.3, emissive: 0x4a3410, emissiveIntensity: 0.6 }));
+    const darkA = shared('arkdark', () => new THREE.MeshStandardMaterial({ color: 0x3a3f66, metalness: 0.7, roughness: 0.45, emissive: 0x121634 }));
+    const flameA = shared('flamecyan', () => new THREE.MeshBasicMaterial({ color: FLAME.cyan, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    const sailA = shared('sail', () => new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.1, 0.5), transparent: true, opacity: 0.42, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const anim = (g.userData.anim = { flames: [], blink: [], spin: [] });
+    add(new THREE.CylinderGeometry(R * 0.16, R * 0.2, R * 4.6, 16), hullA, [0, 0, 0], [Math.PI / 2, 0, 0]);
+    add(new THREE.BoxGeometry(R * 0.95, R * 0.55, R * 1.3), goldA, [0, 0, R * 1.95]);
+    add(new THREE.BoxGeometry(R * 0.72, R * 0.3, R * 0.95), hullA, [0, R * 0.42, R * 1.95]);
+    add(new THREE.BoxGeometry(R * 0.46, R * 0.3, R * 0.6), goldA, [0, R * 0.72, R * 1.95]);
+    add(new THREE.BoxGeometry(R * 0.24, R * 0.3, R * 0.3), hullA, [0, R * 1.02, R * 1.95]);
+    add(new THREE.ConeGeometry(R * 0.4, R * 0.8, 12), hullA, [0, 0, R * 2.85], [Math.PI / 2, 0, 0]);
+    const em = new THREE.Sprite(new THREE.SpriteMaterial({ map: emblemTexture(), color: new THREE.Color(1.7, 1.35, 0.8), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    em.scale.setScalar(R * 1.9);
+    em.position.set(0, R * 1.95, R * 1.95);
+    g.add(em);
+    for (const [rad, z, spd] of [[1.15, 0.7, 0.35], [1.45, -0.3, -0.28], [0.95, -1.2, 0.4]]) {
+      const ringG = new THREE.Group();
+      ringG.position.z = z * R;
+      const tor = new THREE.Mesh(new THREE.TorusGeometry(rad * R, R * 0.07, 8, 64), goldA);
+      ringG.add(tor);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const strut = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.018, R * 0.018, rad * R, 5), hullA);
+        strut.position.set(Math.cos(a) * rad * R * 0.5, Math.sin(a) * rad * R * 0.5, 0);
+        strut.rotation.z = a + Math.PI / 2;
+        ringG.add(strut);
+      }
+      const n = 90, wp = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) wp.set([Math.cos((i / n) * 6.2832) * rad * R, Math.sin((i / n) * 6.2832) * rad * R, (i % 2 ? 1 : -1) * R * 0.05], i * 3);
+      const wg = new THREE.BufferGeometry();
+      wg.setAttribute('position', new THREE.BufferAttribute(wp, 3));
+      const wins = new THREE.Points(wg, new THREE.PointsMaterial({ color: new THREE.Color(1.6, 1.4, 0.9), size: 2.3, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      wins.frustumCulled = false;
+      ringG.add(wins);
+      g.add(ringG);
+      anim.spin.push({ obj: ringG, speed: spd });
+    }
+    add(new THREE.BoxGeometry(R * 1.2, R * 1.0, R * 0.8), darkA, [0, 0, -R * 2.2]);
+    const pts = [[0, 0]];
+    for (let i = 0; i < 6; i++) pts.push([Math.cos((i / 6) * 6.2832) * R * 0.36, Math.sin((i / 6) * 6.2832) * R * 0.36]);
+    for (const [x, y] of pts) {
+      add(new THREE.CylinderGeometry(R * 0.13, R * 0.16, R * 0.12, 10), darkA, [x, y, -R * 2.62], [Math.PI / 2, 0, 0]);
+      const fg = new THREE.ConeGeometry(R * 0.15, R * 2.2, 10, 1, true);
+      fg.translate(0, R * 1.1, 0);
+      const f = new THREE.Mesh(fg, flameA);
+      f.position.set(x, y, -R * 2.68);
+      f.rotation.x = -Math.PI / 2;
+      f.userData = { ph: Math.random() * 6, base: 1 };
+      g.add(f);
+      anim.flames.push(f);
+    }
+    for (const s of [-1, 1]) {
+      add(new THREE.CylinderGeometry(R * 0.03, R * 0.03, R * 1.8, 6), goldA, [s * R * 0.9, 0, -R * 0.3], [0, 0, Math.PI / 2]);
+      add(new THREE.PlaneGeometry(R * 2.4, R * 1.5), sailA, [s * R * 2.1, 0, -R * 0.3], [-Math.PI / 2, 0, 0]);
+    }
+    for (const [x, y, z, c] of [[-0.62, 0, 1.95, new THREE.Color(1, 0.1, 0.1)], [0.62, 0, 1.95, new THREE.Color(0.1, 1, 0.2)], [0, 1.15, 1.95, new THREE.Color(1, 1, 1)], [0, 0.55, -2.6, new THREE.Color(1, 1, 1)]]) {
+      const base = c.clone().multiplyScalar(2);
+      const mat = new THREE.MeshBasicMaterial({ color: base.clone() });
+      add(new THREE.SphereGeometry(R * 0.05, 6, 4), mat, [x * R, y * R, z * R]);
+      anim.blink.push({ mat, base, ph: Math.random() * 6, rate: 2.5 });
+    }
   } else if (def.model === 'nibhub') {
     // a hub on the orbital ring: a lit habitat block with dock arms
     const body = new THREE.MeshStandardMaterial({ color: 0xcfe6ff, metalness: 0.6, roughness: 0.35, emissive: 0x1a5a7a });
@@ -703,7 +797,7 @@ function buildSpecial(def, parent) {
   if (def.local) b.holder.position.set(...def.local); // fixed spot on a parent (the elevator's top station)
 
   if (def.local && def.align) b.tilt.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...def.local).normalize()); // stand upright on the planet's surface
-  if (def.kind === 'station') {
+  if (def.kind === 'station' || def.kind === 'gate') {
     b.rTrue = def.radius;
     b.model = makeCraftModel(def);
     b.tilt.add(b.model);
@@ -1315,7 +1409,7 @@ function updateUI() {
     return;
   }
   const d = focus.def;
-  const sat = (d.kind === 'moon' || ((d.kind === 'craft' || d.kind === 'station') && focus.parent)) && focus.parent;
+  const sat = (d.kind === 'moon' || ((d.kind === 'craft' || d.kind === 'station' || d.kind === 'gate') && focus.parent)) && focus.parent;
   const mixed = focus.children.some((c) => c.def.kind !== 'moon');
   const kids = focus.children.length
     ? `<h3>${mixed ? 'Moons &amp; more' : focus.children.length === 1 ? 'Moon' : 'Moons'} shown here</h3><div class="moons">${focus.children
@@ -1343,6 +1437,7 @@ function updateUI() {
     </div>
     <h2>${d.name}</h2>
     <p class="tag">${d.tagline}</p>
+    ${d.kind === 'gate' ? '<button class="enter-btn" data-act="gates">Open the gate network map</button>' : ''}
     ${d.kind === 'portal' ? `<button class="enter-btn" data-act="enter">${d.destination === 'nibiru' ? 'Enter the wormhole to Nibiru' : 'Go back through the gate'} →</button>` : ''}
     <div class="stats">${d.stats.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
     <div id="live" class="live"></div>
@@ -1364,6 +1459,7 @@ panel.addEventListener('click', (e) => {
   if (btn.dataset.act === 'eclipses') return api.openEclipses && api.openEclipses();
   if (btn.dataset.act === 'land') return enterSurface(focus);
   if (btn.dataset.act === 'enter') return enterPortal(focus);
+  if (btn.dataset.act === 'gates') return api.openGates && api.openGates();
   if (btn.dataset.nav !== undefined) {
     const n = Number(btn.dataset.nav);
     if (n === 0) return focusOn(null);
@@ -1646,6 +1742,13 @@ function updateSpecial(b, dt) {
       if (!paused) b.phase += SPIN_MAX * 0.7 * Math.tanh(((2 * Math.PI * rate) / d.period) / (SPIN_MAX * 0.7)) * dt;
       b.holder.position.set(Math.cos(b.phase) * b.a, 0, -Math.sin(b.phase) * b.a);
       b.tilt.rotation.y = b.phase + Math.PI / 2;
+    } else if (d.id === 'ark') {
+      // the Ark drifts slowly around the star, nose forward
+      b.phase += 0.012 * dt;
+      const R = 58;
+      b.holder.position.set(Math.cos(b.phase) * R, 2.5 * Math.sin(b.phase * 3), -Math.sin(b.phase) * R);
+      _P2.set(b.holder.position.x - Math.sin(b.phase), b.holder.position.y, b.holder.position.z - Math.cos(b.phase));
+      b.tilt.lookAt(_P2);
     } else if (d.id === 'jwst') {
       b.holder.visible = T >= d.since;
       sunDirTmp.copy(b.parent.holder.position).normalize();
@@ -1667,6 +1770,11 @@ function updateSpecial(b, dt) {
     if (b.line) b.line.visible = showOrbits && !surface;
   } else if (d.kind === 'region' && d.follow) {
     byId[d.follow].holder.getWorldPosition(b.holder.position); // the civilization card travels with its planet
+  } else if (d.kind === 'gate') {
+    // a ring gate circles its planet and always faces the star
+    b.phase += 0.08 * dt;
+    b.holder.position.set(Math.cos(b.phase) * d.orbitR, 0, -Math.sin(b.phase) * d.orbitR);
+    b.tilt.lookAt(0, 0, 0);
   } else if (d.kind === 'station' && d.model === 'nibyard') {
     // the shipyard slowly orbits Nibiru, a little above the equator
     b.phase += 0.05 * dt;
@@ -1997,7 +2105,7 @@ function makeShip(hero) {
 
 function buildCivilization() {
   const nib = byId.nibiru;
-  civNodes = ['embera', 'nibiru', 'ossa', 'titanos', 'cinder', 'lumen', 'vesper', 'gala', 'murk', 'returngate', 'aurora-ring', 'sky-elevator', 'shipyard', 'great-ziggurat'].map((id) => byId[id]).filter(Boolean);
+  civNodes = ['embera', 'nibiru', 'ossa', 'titanos', 'cinder', 'lumen', 'vesper', 'gala', 'murk', 'returngate', 'aurora-ring', 'sky-elevator', 'shipyard', 'great-ziggurat', 'ark', 'gate-embera', 'gate-nibiru', 'gate-ossa', 'gate-titanos', 'gate-cinder'].map((id) => byId[id]).filter(Boolean);
 
   // the orbital ring around Nibiru, with a string of lights that slowly turns
   const ringMesh = new THREE.Mesh(
@@ -2343,6 +2451,7 @@ function showBanner(dest) {
 }
 api.travel = () => enterPortal(realm === 'sol' ? byId.wormhole : byId.returngate);
 api.travelState = () => ({ phase: travel ? travel.phase : null, realm });
+api.realm = () => realm;
 api.setQuality = (pr) => { pixelRatio = pr; resize(); };
 
 // ---------- boot ----------

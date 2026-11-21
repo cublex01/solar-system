@@ -15,6 +15,16 @@ body.warping #labels { opacity: 0; transition: opacity 0.3s; }
 .banner span { display: block; margin-top: 10px; font-size: clamp(13px, 2.2vw, 17px); color: #d6dcff; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9); }
 .enter-btn { display: block; width: 100%; margin: 0 0 16px; padding: 14px 16px; border: 0; border-radius: 14px; font: 700 15px var(--display); color: #06101e; background: linear-gradient(90deg, #7ef0e0, #b79cff); box-shadow: 0 8px 30px rgba(120, 200, 255, 0.35); cursor: pointer; transition: transform 0.15s, filter 0.15s; }
 .enter-btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
+/* gate network map */
+.gm-svg { width: 100%; max-width: 520px; height: auto; display: block; margin: 0 auto 10px; background: radial-gradient(circle at 50% 50%, rgba(80, 60, 150, 0.35), rgba(8, 10, 26, 0.6) 70%); border-radius: 18px; border: 1px solid var(--line); }
+.gm-orbit { fill: none; stroke: rgba(160, 190, 255, 0.18); stroke-width: 1; stroke-dasharray: 3 5; }
+.gm-node { cursor: pointer; outline: none; }
+.gm-node text { fill: #e8ecff; font: 600 18px var(--font); paint-order: stroke; stroke: rgba(5, 7, 18, 0.9); stroke-width: 4px; }
+.gm-node:hover circle, .gm-node:focus-visible circle, .gm-node:hover rect { filter: drop-shadow(0 0 8px #9ad8ff); }
+.gm-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.gm-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 255, 255, 0.06); font-size: 13px; transition: 0.15s; }
+.gm-chip:hover { background: rgba(255, 255, 255, 0.16); }
+.gm-chip i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 .menu-credit { padding: 8px 12px 4px; font-size: 11px; color: var(--muted); line-height: 1.4; }
 .menu-credit a { color: #9fbcff; text-decoration: underline; }
 

@@ -158,5 +158,25 @@ export const LEGEND = {
   fact: 'Babylonian astronomers kept careful records of the sky on clay tablets for centuries. The Venus Tablet of Ammisaduqa, about 3,600 years old, is one of the oldest scientific observations we have.',
 };
 
-export const NUB_ROOTS = [NUB_STAR, ...NUB_PLANETS, NIBIRANS, COUNCIL, LEGEND, SOLAR_SWARM, SOLACE, RETURN_GATE, NUB_GALAXY];
-export const NUB_DOCK = ['nibiru-star', 'embera', 'nibiru', 'ossa', 'titanos', 'cinder', '|', 'nibirans', 'council', 'legend', '|', 'solace', 'great-ziggurat', 'shipyard', 'solar-swarm', '|', 'returngate', 'nibiru-galaxy'];
+// the gate network: a ring gate in orbit around every Nibiran world, tuned to one another
+const GATE_ORBIT = { embera: 3.2, nibiru: 8.2, ossa: 4.0, titanos: 18, cinder: 2.4 };
+for (const p of NUB_PLANETS) {
+  (p.moons ||= []).push({
+    id: 'gate-' + p.id, name: p.name + ' Gate', kind: 'gate', model: 'nibgate', attach: 'holder', orbitR: GATE_ORBIT[p.id], color: '#9ad8ff', radius: 0.42, view: 3.2, realm: 'nibiru', fictional: true,
+    tagline: 'A node of the Nibiran gate network',
+    stats: [['Network', 'Nibiran gate network'], ['Location', 'Orbit of ' + p.name], ['Jump', 'Instant fold-jump'], ['Gate type', 'Ring gate'], ['Run by', 'The Council of Anu'], ['Real?', 'Imaginary']],
+    about: 'One of the ring gates that tie the Nibiran system together. A ship that enters any gate can leave through any other, so crossing the whole system takes no longer than a breath. This gate keeps watch over ' + p.name + '. Open the gate network map to jump to any other.',
+    fact: 'The gates are tuned to one another like bells, so a ship can come out of any gate from any other.',
+  });
+}
+
+export const ARK = {
+  id: 'ark', name: 'The Ark', kind: 'craft', model: 'nibark', color: '#ffd9a0', radius: 3, rTrue: 3, view: 40, realm: 'nibiru', fictional: true,
+  tagline: 'A city that sails between the stars',
+  stats: [['Class', 'Generation ark (imaginary)'], ['Length', '~140 km'], ['Residents', '900,000'], ['Habitat rings', 'Three, spinning for gravity'], ['Drive', 'Seven fold-drive engines'], ['Purpose', 'Carries the Nibirans to new worlds']],
+  about: 'The Ark is the largest ship the Nibirans have ever built: a whole city on a spine, with three spinning habitat rings, a stepped prow, golden solar sails and seven fold-drive engines. It drifts slowly around the star, and ships from every world come and go from its docks.',
+  fact: 'It is so big that crossing it from the prow to the engines takes a whole day on foot, even though a fold jump across the system takes seconds.',
+};
+
+export const NUB_ROOTS = [NUB_STAR, ...NUB_PLANETS, NIBIRANS, COUNCIL, LEGEND, SOLAR_SWARM, SOLACE, ARK, RETURN_GATE, NUB_GALAXY];
+export const NUB_DOCK = ['nibiru-star', 'embera', 'nibiru', 'ossa', 'titanos', 'cinder', '|', 'nibirans', 'council', 'legend', '|', 'solace', 'ark', 'great-ziggurat', 'shipyard', 'solar-swarm', '|', 'returngate', 'nibiru-galaxy'];
