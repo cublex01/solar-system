@@ -131,25 +131,25 @@ SCENES.embrace = (c) => {
   scene.background = C(0x010204);
   scene.add(new THREE.HemisphereLight(0x8ab0ff, 0x203020, 0.5));
   const sunL = new THREE.DirectionalLight(0xfff0d0, 0); sunL.position.set(8, 6, 14); scene.add(sunL);
-  const skyM = new THREE.MeshStandardMaterial({ color: 0x5a7aa8, emissive: 0x2a4a8a, emissiveIntensity: 0.7, roughness: 0.9, side: THREE.DoubleSide });
-  const earthM = new THREE.MeshStandardMaterial({ color: 0x2a3a22, roughness: 1, side: THREE.DoubleSide });
+  const skyM = new THREE.MeshStandardMaterial({ color: 0x8ab0e8, emissive: 0x3a5aa8, emissiveIntensity: 0.9, roughness: 0.9, side: THREE.DoubleSide });
+  const earthM = new THREE.MeshStandardMaterial({ color: 0x3a4a2a, roughness: 1, emissive: 0x0a1a0a, emissiveIntensity: 0.6, side: THREE.DoubleSide });
   const sky = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 1.2, 64), skyM), earth = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 1.2, 64), earthM);
   scene.add(sky, earth);
-  const r = rng(13), kids = Array.from({ length: 14 }, (_, i) => { const g = glow(new THREE.Color().setHSL(0.08 + r() * 0.5, 0.6, 0.7).getHex(), 1.3, 0.8, 1.4); g.userData = { a: r() * 6.28, rr: 1 + r() * 8, ph: r() * 6 }; scene.add(g); return g; });
+  const r = rng(13), kids = Array.from({ length: 14 }, (_, i) => { const g = glow(new THREE.Color().setHSL(0.08 + r() * 0.5, 0.6, 0.7).getHex(), 2.2, 0.8, 1.6); g.userData = { a: r() * 6.28, rr: 1 + r() * 8, ph: r() * 6 }; scene.add(g); return g; });
   const tane = glow(0xfff0c0, 2.4, 0, 2); scene.add(tane);
   const flood = raySprite(0xfff0c8, 40, 0); flood.position.set(0, 0, 0); scene.add(flood);
   let sh = false;
   return (p, t) => {
     const gap = 0.25 + 15 * ease(sstep(0.3, 0.82, p));
     sky.position.y = gap + 0.6; earth.position.y = -0.6;
-    earthM.color.copy(C(0x2a3a22)).lerp(C(0x3f8a3a), sstep(0.5, 1, p));
+    earthM.color.copy(C(0x3a4a2a)).lerp(C(0x4fa04a), sstep(0.5, 1, p));
     kids.forEach((g, i) => { const u = g.userData; const sq = 1 - clamp(gap / 3); g.position.set(Math.cos(u.a + t * 0.05) * u.rr, 0.35 + gap * (0.35 + 0.3 * Math.sin(u.ph + t * 0.6)) * (1 - sq * 0.0), Math.sin(u.a + t * 0.05) * u.rr * 0.8); g.material.opacity = 0.8; });
     const push = sstep(0.2, 0.5, p);
     tane.position.set(0, 0.5 + gap * 0.5, 4); tane.material.opacity = push * 0.9; tane.scale.setScalar(2.4 + Math.sin(t * 4) * 0.2);
     if (!sh && p > 0.32) { sh = true; c.sfx('rumble'); }
     sunL.intensity = 3 * sstep(0.35, 0.8, p); flood.scale.setScalar(30 + gap * 3); flood.material.opacity = sstep(0.4, 0.8, p) * 0.35; flood.position.set(0, gap * 0.5, 0); flood.material.rotation = t * 0.05;
     scene.background.copy(C(0x010204)).lerp(C(0x4a6aa0), sstep(0.5, 1, p) * 0.5);
-    camera.position.set(Math.sin(p * 0.6) * 8, 2.5 + gap * 0.35, 24); camera.lookAt(0, gap * 0.45, 0);
+    camera.position.set(Math.sin(p * 0.6) * 10, 5 + gap * 0.3, 26); camera.lookAt(0, gap * 0.45, 0);
   };
 };
 
@@ -211,6 +211,7 @@ SCENES.fireice = (c) => {
   const fl = new THREE.PointLight(0xff7a30, 40, 60, 1.4); fl.position.set(18, 3, 2); scene.add(fl);
   const block = new THREE.Mesh(new THREE.BoxGeometry(5, 6, 4), new THREE.MeshStandardMaterial({ color: 0xcfeeff, transparent: true, opacity: 0.55, roughness: 0.1, metalness: 0.1, emissive: 0x16304a, emissiveIntensity: 0.4 }));
   block.position.set(0, 3, 0); scene.add(block);
+  const crystals = [[-3.6, 0, 1.2, 0.9], [3.8, 0, -0.6, 1.1], [-2, 0, -2.8, 0.7], [2.6, 0, 2.6, 0.8]].map(([x, y, z, k]) => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(1.6 * k, 0), block.material); m.scale.y = 2.2; m.position.set(x, 1.6 * k * 1.1, z); m.rotation.y = x; scene.add(m); return m; });
   const inner = glow(0xfff0c0, 6, 0, 2); inner.position.set(0, 3, 0); scene.add(inner);
   const gm = glowMat(0xaee4ff, 1.0), ymir = figure(gm, 1.8), YG = new THREE.Group(); YG.add(ymir.root); YG.scale.setScalar(5); YG.position.set(-14, 0, -12); scene.add(YG);
   const heat = glow(0xff6a20, 40, 0.5, 1.4); heat.position.set(22, 4, -4); scene.add(heat);

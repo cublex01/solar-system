@@ -28,15 +28,15 @@ SCENES.nun = (c) => {
   const { scene, camera } = c;
   const w = world(c, { land: false });
   scene.fog = new THREE.FogExp2(0x04060e, 0.006);
-  const seeds = cloud(260, (i, o) => { const r = rng(i + 5); o.x = (r() - 0.5) * 70; o.y = -1 - r() * 5; o.z = -r() * 70; o.r = 1; o.g = 0.8; o.b = 0.4; }, { size: 0.22, vc: true, op: 0.6 });
+  const seeds = cloud(260, (i, o) => { const r = rng(i + 5); o.x = (r() - 0.5) * 70; o.y = -1 - r() * 5; o.z = -r() * 70; o.r = 1; o.g = 0.8; o.b = 0.4; }, { size: 0.4, vc: true, op: 0.6 });
   const sb = Float32Array.from(seeds.geometry.attributes.position.array); scene.add(seeds);
   const rs = rings(scene, 0, -30);
   const mist = new THREE.Group(); const r = rng(3); for (let i = 0; i < 26; i++) { const s = puff(0x4a5a7a, 36, 0.12); s.position.set((r() - 0.5) * 120, 1 + r() * 4, -10 - r() * 80); mist.add(s); } scene.add(mist);
   return (p, t) => {
-    w.setSun(V(0, -0.5, -1), 0, 0); darkSea(w); w.water.u.uAmp.value = 0.25; w.sky.u.uStars.value = 0.15 + 0.3 * sstep(0.5, 1, p); follow(w, camera, t);
+    w.setSun(V(0, -0.5, -1), 0, 0); darkSea(w, [0.05, 0.07, 0.13]); w.sky.u.uTop.value.set(0.006, 0.01, 0.03); w.water.u.uSky.value.set(0.08, 0.11, 0.2); w.water.u.uDeep.value.set(0.006, 0.02, 0.05); w.water.u.uAmp.value = 0.3; w.sky.u.uStars.value = 0.35 + 0.4 * sstep(0.5, 1, p); follow(w, camera, t);
     const sp = seeds.geometry.attributes.position;
     for (let i = 0; i < 260; i++) sp.setXYZ(i, sb[i * 3] + Math.sin(t * 0.2 + i) * 0.8, sb[i * 3 + 1] + Math.sin(t * 0.3 + i * 2) * 0.5 + sstep(0.3, 1, p) * 1.2, sb[i * 3 + 2]);
-    sp.needsUpdate = true; seeds.material.opacity = 0.2 + 0.5 * sstep(0.1, 0.6, p);
+    sp.needsUpdate = true; seeds.material.opacity = 0.45 + 0.5 * sstep(0.1, 0.6, p);
     runRings(rs, t, sstep(0.2, 0.6, p), 0.08, 40);
     camera.position.set(Math.sin(p * 0.5) * 3, 2.6, 6 - p * 3); camera.lookAt(0, 3, -30);
   };
@@ -228,14 +228,15 @@ SCENES.dreamliving = (c) => {
   w.terr.setGreen(0.6); F.setGrow(0.7);
   const sunS = sunSprite(w, scene);
   const r = rng(61), N = 360;
-  const dots = cloud(N, () => {}, { size: 0.28, color: 0xffd8a0, op: 0.9 }); scene.add(dots);
+  const dots = cloud(N, () => {}, { size: 0.5, color: 0xffd8a0, op: 0.9 }); scene.add(dots);
   const dd = Array.from({ length: N }, (_, i) => ({ ring: i % 6, a: r() * 6.283, o: r() }));
   const cen = [[-12, -6], [6, -12], [14, 4]];
   const sp = cloud(180, () => {}, { size: 0.16, color: 0xfff0c0, op: 0.7 }); scene.add(sp);
   let sh = false;
   return (p, t) => {
     const a = lerp(0.12, -0.04, p), dir = V(-0.4, a, -1);
-    w.setSun(dir, clamp(a * 5 + 0.2), sstep(0.3, 1, p) * 0.9);
+    w.setSun(dir, Math.max(0.42, clamp(a * 5 + 0.3)), sstep(0.3, 1, p) * 0.7);
+    w.sky.u.uMid.value.lerp(col(0xff8a50), 0.35); w.water.u.uHaze.value.copy(w.sky.u.uMid.value); scene.fog.color.copy(w.sky.u.uMid.value);
     follow(w, camera, t); sunS.place(dir, clamp(a * 6 + 0.5));
     const dp = dots.geometry.attributes.position;
     for (let i = 0; i < N; i++) { const d = dd[i], c0 = cen[i % 3], rr = 1.2 + d.ring * 1.3 + Math.sin(t * 0.8 - d.ring * 0.7) * 0.25, an = d.a + i; dp.setXYZ(i, c0[0] + Math.cos(an) * rr, w.terr.hf(c0[0], c0[1]) + 0.25, c0[1] + Math.sin(an) * rr); }
