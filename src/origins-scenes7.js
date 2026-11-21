@@ -83,7 +83,7 @@ SCENES.marsCuriosity = (c) => {
   return (p, t) => {
     sky.mesh.position.copy(camera.position); sky.u.uTime.value = t;
     const x = lerp(-18, 10, ease(p)), z = lerp(8, -22, ease(p)), y = L.hf(x, z);
-    rv.position.set(x, y, z); rv.rotation.y = -Math.atan2(-14, 28) + Math.PI / 2 + 0.4; rv.userData.wheels.forEach((w) => { w.rotation.y += 0.03; });
+    rv.position.set(x, y, z); rv.rotation.y = -Math.atan2(-14, 28) + Math.PI / 2 + 0.4; rv.userData.wheels.forEach((w) => { w.rotation.y = t * 1.8; });
     const dp = dev.geometry.attributes.position, cx = -28, cz = -30;
     for (let i = 0; i < 160; i++) { const q = dd[i], k = (q.o + t * 0.12) % 1; dp.setXYZ(i, cx + Math.cos(q.a + t * 2) * (0.5 + k * 3), L.hf(cx, cz) + k * 14, cz + Math.sin(q.a + t * 2) * (0.5 + k * 3)); }
     dp.needsUpdate = true;
@@ -107,10 +107,11 @@ SCENES.marsHeli = (c) => {
   const dust = cloud(120, () => {}, { size: 0.6, color: 0xd29a70, op: 0.4 }); scene.add(dust);
   const r = rng(9), dd = Array.from({ length: 120 }, () => ({ a: r() * 6.283, s: 0.5 + r() }));
   let sh = false;
-  return (p, t) => {
+  let rph = 0;
+  return (p, t, dt) => {
     sky.mesh.position.copy(camera.position); sky.u.uTime.value = t;
     const hop = Math.sin(clamp((p - 0.12) / 0.5) * Math.PI), up = Math.pow(hop, 0.6) * 4.5, fly = sstep(0.12, 0.62, p);
-    const hx = lerp(1, 14, fly), hz = Math.sin(fly * 3) * 2; heli.position.set(hx, L.hf(hx, hz) + 0.6 + up, hz); rotors.forEach((b, i) => { b.rotation.y += (i ? -1 : 1) * (0.8 * hop + 0.05); });
+    const hx = lerp(1, 14, fly), hz = Math.sin(fly * 3) * 2; heli.position.set(hx, L.hf(hx, hz) + 0.6 + up, hz); rph += dt * (48 * hop + 3); rotors.forEach((b, i) => { b.rotation.y = (i ? -1 : 1) * rph; });
     const dp = dust.geometry.attributes.position; for (let i = 0; i < 120; i++) { const q = dd[i], rr = 0.5 + ((t * q.s) % 1) * 5 * hop; dp.setXYZ(i, hx + Math.cos(q.a) * rr, L.hf(hx, hz) + 0.2, hz + Math.sin(q.a) * rr); } dp.needsUpdate = true; dust.material.opacity = 0.45 * hop;
     tg.forEach((g, i) => { g.material.opacity = sstep(0.62 + i * 0.05, 0.75 + i * 0.05, p) * 0.9; });
     if (!sh && p > 0.14) { sh = true; c.sfx('shimmer'); }
@@ -307,7 +308,7 @@ SCENES.artOrion = (c) => {
   let sh = false;
   return (p, t) => {
     Mo.mesh.rotation.y = t * 0.01; E.u.uTime.value = t; E.mesh.rotation.y = t * 0.05;
-    const u = clamp(p * 0.98 + 0.01), pt = path.getPoint(u); orion.position.copy(pt); orion.lookAt(path.getPoint(clamp(u + 0.01))); orion.rotateX(Math.PI / 2); orion.rotation.y += t * 0.2;
+    const u = clamp(p * 0.98 + 0.01), pt = path.getPoint(u); orion.position.copy(pt); orion.lookAt(path.getPoint(clamp(u + 0.01))); orion.rotateX(Math.PI / 2); orion.rotateY(t * 0.4);
     const tp = trail.geometry.attributes.position; for (let i = 0; i < 80; i++) { const q = path.getPoint(clamp(u - i * 0.004)); tp.setXYZ(i, q.x, q.y, q.z); } tp.needsUpdate = true;
     if (!sh && p > 0.5) { sh = true; c.sfx('shimmer'); }
     const zk = camera.aspect < 1 ? 1.6 : 1;

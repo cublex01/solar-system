@@ -89,7 +89,7 @@ export function initOrigins(api) {
     const c = ch();
     scaleEl.textContent = '';
     warm = 3; // a few frames to compile shaders and upload geometry while the screen is still black
-    try { upd = SCENE_BUILDERS[c.scene]({ scene, camera: cam, sfx, veil: (v) => { sceneVeil = Math.max(sceneVeil, v); }, label: (txt) => { if (scaleEl.textContent !== txt) scaleEl.textContent = txt; } }); }
+    try { upd = SCENE_BUILDERS[c.scene]({ scene, camera: cam, bloom, sfx, veil: (v) => { sceneVeil = Math.max(sceneVeil, v); }, label: (txt) => { if (scaleEl.textContent !== txt) scaleEl.textContent = txt; } }); }
     catch (e) { console.error('Origins scene failed', c.scene, e); upd = null; }
     try { ren.compile(scene, cam); } catch { /* compile is only a warm-up */ }
     // chrome

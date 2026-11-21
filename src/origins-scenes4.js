@@ -95,7 +95,7 @@ SCENES.cosmiccycle = (c) => {
     if (!s1 && p > 0.05) { s1 = true; c.sfx('shimmer'); }
     if (!s2 && p > 0.9) { s2 = true; c.sfx('boom'); }
     core.scale.setScalar(3 + R * 0.7 + Math.sin(t * 2) * 0.2);
-    wheel.children.forEach((m) => { if (m.userData.sp) m.rotation.z += m.userData.sp * 0.01; }); wheel.rotation.y = t * 0.05;
+    wheel.children.forEach((m) => { if (m.userData.sp) { if (m.userData.z0 === undefined) m.userData.z0 = m.rotation.z; m.rotation.z = m.userData.z0 + t * m.userData.sp * 0.6; } }); wheel.rotation.y = t * 0.05;
     const ph = [sstep(0, 0.35, p) * (1 - sstep(0.4, 0.6, p)), sstep(0.35, 0.55, p) * (1 - sstep(0.62, 0.8, p)), sstep(0.62, 0.8, p) * (1 - sstep(0.9, 1, p))];
     gods.forEach((g, k) => { const a = t * 0.3 + k * 2.09, rr = 7 + k * 2; g.g.position.set(Math.cos(a) * rr, Math.sin(a * 0.7) * 1.2, Math.sin(a) * rr); g.g.material.opacity = 0.2 + ph[k] * 0.8; g.g.scale.setScalar(1.6 + ph[k] * 2.4); });
     camera.position.set(Math.sin(p * 0.8) * 4, 8 - p * 2, 20); camera.lookAt(0, 0, 0);
