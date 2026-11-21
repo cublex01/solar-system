@@ -43,6 +43,13 @@ Then open <http://localhost:8766/>.
 - **Anunnaki, honestly:** the Nibirans borrow names and art from ancient Mesopotamia (a made-up **Council of Anu**), but
   they are fiction. A **Legend vs. history** card explains what the real tablets say about the Anunnaki and "Nibiru"
   and why the modern ancient-aliens story is not supported by evidence.
+- **Origins, how it all began:** open Earth and press **Origins** (or Tools, then "Origins"). Pick one of three
+  narrated, cinematic journeys of about 30 seconds per chapter, all drawn in code: **Science** (Big Bang, first stars,
+  the solar system, a molten Earth and the Moon-forming impact, oceans and first life, the Cambrian explosion, the
+  dinosaurs and the asteroid, humans), **Genesis** (the seven days, Adam and Eve in Eden) and **the Quran** (the heavens
+  and the earth, the seven heavens, Adam from clay, the angels, the Garden, forgiveness). Each is told on its own terms.
+  God is shown only as light, Genesis figures are faceless silhouettes, and in the Quran's account Adam and the angels
+  are light only. Space pauses, ←/→ skip chapters, Esc closes.
 - **Tools:** guided tour, compare worlds, weight calculator, quiz, constellations, ambient music, read-aloud,
   screenshots, and shareable links that remember the world, date, speed and scale.
 

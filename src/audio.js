@@ -6,9 +6,17 @@ const CHORDS = [
   [73.42, 110, 146.83, 220, 277.18], // D major 6
 ];
 
-export function createAmbient() {
+// chord sets for the Origins journeys
+export const MOODS = {
+  science: [[55, 82.41, 123.47, 164.81, 246.94], [58.27, 87.31, 130.81, 174.61, 261.63], [49, 73.42, 110, 146.83, 220], [55, 82.41, 110, 164.81, 329.63]],
+  genesis: [[130.81, 196, 261.63, 329.63, 392], [110, 164.81, 220, 277.18, 329.63], [98, 146.83, 196, 246.94, 392], [130.81, 196, 246.94, 329.63, 392]],
+  quran: [[73.42, 110, 146.83, 174.61, 220], [73.42, 110, 138.59, 174.61, 220], [65.41, 98, 146.83, 196, 233.08], [73.42, 110, 146.83, 185, 220]],
+};
+
+export function createAmbient(opts = {}) {
+  const CH = opts.chords || CHORDS;
   let ctx = null, master, oscs = [], timer = null, chordIdx = 0, on = false, ducked = false;
-  const level = () => (ducked ? 0.16 : 0.55);
+  const level = () => (ducked ? 0.16 : (opts.level || 0.55));
 
   function init() {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -45,7 +53,7 @@ export function createAmbient() {
       for (const detune of [-6, 7]) {
         const o = ctx.createOscillator();
         o.type = i % 2 ? 'sine' : 'triangle';
-        o.frequency.value = CHORDS[0][i];
+        o.frequency.value = CH[0][i];
         o.detune.value = detune;
         const g = ctx.createGain();
         g.gain.value = 0.07 / (1 + i * 0.25);
@@ -80,13 +88,14 @@ export function createAmbient() {
   }
 
   function nextChord() {
-    chordIdx = (chordIdx + 1) % CHORDS.length;
-    const c = CHORDS[chordIdx];
+    chordIdx = (chordIdx + 1) % CH.length;
+    const c = CH[chordIdx];
     for (const { o, i } of oscs) o.frequency.setTargetAtTime(c[i], ctx.currentTime, 3.5);
   }
 
   return {
     get on() { return on; },
+    next: () => ctx && nextChord(),
     async start() {
       if (!ctx) init();
       await ctx.resume();
@@ -191,6 +200,29 @@ export function jumpSound() {
     o.stop(now + 1.5);
     setTimeout(() => ctx.close().catch(() => {}), 2500);
   } catch { /* no audio available */ }
+}
+
+// Short cinematic sound effects for the Origins scenes: a deep boom, a rising shimmer, a low rumble.
+let _sfx = null;
+export function originsSfx(kind) {
+  try {
+    _sfx = _sfx || new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = _sfx, now = ctx.currentTime;
+    ctx.resume();
+    const out = ctx.createGain(); out.connect(ctx.destination);
+    const noise = (dur) => { const b = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = ctx.createBufferSource(); s.buffer = b; return s; };
+    if (kind === 'boom') {
+      out.gain.setValueAtTime(0.0001, now); out.gain.exponentialRampToValueAtTime(0.7, now + 0.05); out.gain.exponentialRampToValueAtTime(0.0001, now + 3.2);
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(90, now); o.frequency.exponentialRampToValueAtTime(26, now + 2.6); o.connect(out); o.start(now); o.stop(now + 3.3);
+      const n = noise(1.5), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(2400, now); lp.frequency.exponentialRampToValueAtTime(120, now + 1.4); n.connect(lp).connect(out); n.start(now);
+    } else if (kind === 'shimmer') {
+      out.gain.setValueAtTime(0.0001, now); out.gain.exponentialRampToValueAtTime(0.16, now + 0.8); out.gain.exponentialRampToValueAtTime(0.0001, now + 4.5);
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f; const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, now + i * 0.18); g.gain.exponentialRampToValueAtTime(0.5 / (1 + i * 0.4), now + i * 0.18 + 0.5); g.gain.exponentialRampToValueAtTime(0.0001, now + 4.2); o.connect(g).connect(out); o.start(now + i * 0.18); o.stop(now + 4.5); });
+    } else {
+      out.gain.setValueAtTime(0.0001, now); out.gain.exponentialRampToValueAtTime(0.4, now + 1); out.gain.exponentialRampToValueAtTime(0.0001, now + 4);
+      const n = noise(4), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160; n.connect(lp).connect(out); n.start(now);
+    }
+  } catch { /* no audio */ }
 }
 
 // ---------- narration ----------
@@ -317,6 +349,9 @@ export const narrator = {
     };
     setTimeout(next, 80);
   },
+
+  pause() { if (_audio) _audio.pause(); else if (typeof speechSynthesis !== 'undefined') speechSynthesis.pause(); },
+  resume() { if (_audio) _audio.play().catch(() => {}); else if (typeof speechSynthesis !== 'undefined') speechSynthesis.resume(); },
 
   stop() {
     _token++;

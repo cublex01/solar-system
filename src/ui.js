@@ -3,6 +3,7 @@ import { FACTS } from './facts.js';
 import { EVENTS } from './data.js';
 import { findEclipses, moonPhase } from './astro.js';
 import { createAmbient, narrator } from './audio.js';
+import { initOrigins } from './origins.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -102,6 +103,7 @@ export function initTools(api) {
     land: () => api.enterSurface && api.enterSurface(),
     wormhole: () => api.travel && api.travel(),
     gates: () => openGates(),
+    origins: () => api.openOrigins && api.openOrigins(),
   };
   menu.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
@@ -123,6 +125,8 @@ export function initTools(api) {
   // the narrator plays a recorded female voice clip for each world (and lowers the music while it speaks)
   narrator.onSpeaking = (v) => ambient.duck(v);
   api.narrator = narrator;
+  api.ambient = ambient;
+  initOrigins(api);
 
   function speakBody(b, onend) {
     narrator.speakBody(b.def, onend);

@@ -1439,6 +1439,7 @@ function updateUI() {
     </div>
     <h2>${d.name}</h2>
     <p class="tag">${d.tagline}</p>
+    ${focus.id === 'earth' ? '<button class="enter-btn origins-btn" data-act="origins">Origins: how it all began →</button>' : ''}
     ${d.kind === 'gate' ? '<button class="enter-btn" data-act="gates">Open the gate network map</button>' : ''}
     ${d.kind === 'portal' ? `<button class="enter-btn" data-act="enter">${d.destination === 'nibiru' ? 'Enter the wormhole to Nibiru' : 'Go back through the gate'} →</button>` : ''}
     <div class="stats">${d.stats.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
@@ -1463,6 +1464,7 @@ panel.addEventListener('click', (e) => {
   if (btn.dataset.act === 'land') return enterSurface(focus);
   if (btn.dataset.act === 'enter') return enterPortal(focus);
   if (btn.dataset.act === 'gates') return api.openGates && api.openGates();
+  if (btn.dataset.act === 'origins') return api.openOrigins && api.openOrigins();
   if (btn.dataset.nav !== undefined) {
     const n = Number(btn.dataset.nav);
     if (n === 0) return closePanel(); // × only closes the panel; use Overview to zoom back out
@@ -1951,7 +1953,7 @@ function frame(now) {
   const nibS = byId['nibiru-star'].r / 9;
   nibGlow.forEach((g) => g.s.scale.setScalar(g.size * pulse * nibS));
   if (++frameN % 6 === 0) updateDate();
-  composer.render();
+  if (!api.hold) composer.render();
 
   // adaptive resolution: trade pixels for a steady frame rate on slower GPUs
   perfAcc += raw; perfN++;
