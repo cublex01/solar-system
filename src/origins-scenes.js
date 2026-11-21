@@ -919,4 +919,5 @@ SCENES.descent = (c) => {
 };
 
 export const SCENE_BUILDERS = SCENES;
+export { sunSprite, landscape, tick };
 export const _helpers = { tick, lookAt, driftMist };

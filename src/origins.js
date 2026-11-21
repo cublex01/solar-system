@@ -7,6 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { JOURNEYS } from './origins-data.js';
 import { SCENE_BUILDERS } from './origins-scenes.js';
+import './origins-scenes2.js';
 import { disposeScene, sstep } from './origins-kit.js';
 import { createAmbient, MOODS, originsSfx, narrator } from './audio.js';
 
@@ -74,7 +75,7 @@ export function initOrigins(api) {
     if (scene) disposeScene(scene);
     scene = new THREE.Scene();
     rpass.scene = scene;
-    cam.fov = 50; cam.near = 0.1; cam.far = 2400; cam.up.set(0, 1, 0); cam.position.set(0, 2, 10); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
+    cam.fov = cam.aspect < 1 ? 68 : 50; cam.near = 0.1; cam.far = 2400; cam.up.set(0, 1, 0); cam.position.set(0, 2, 10); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
     bloom.strength = 0.7; bloom.threshold = 0.9;
     const c = ch();
     try { upd = SCENE_BUILDERS[c.scene]({ scene, camera: cam, sfx, veil: (v) => { sceneVeil = Math.max(sceneVeil, v); } }); }
@@ -242,5 +243,6 @@ export function initOrigins(api) {
     if (jid && JOURNEYS[jid]) start(jid, chapter); else showMenu();
   };
   api.originsSeek = (sec) => { t = sec; }; // used for testing
+  api.originsDebug = () => ({ scene, cam: cam.position.toArray(), n: scene.children.length, upd: !!upd, t });
   api.originsOpen = () => open;
 }

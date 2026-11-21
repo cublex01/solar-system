@@ -28,7 +28,7 @@ export const JOURNEYS = {
 
   genesis: {
     id: 'genesis', name: 'Genesis', title: 'The book of Genesis', color: '#ffc46b',
-    blurb: 'The creation account in the book of Genesis: the seven days, Adam and Eve, and the Garden of Eden. Eight chapters.',
+    blurb: 'The creation account in the book of Genesis: the seven days, Adam and Eve, and the Garden of Eden. Eleven chapters.',
     chapters: [
       { id: 'o-gen-1', scene: 'deepwaters', name: 'In the beginning', tagline: 'The book of Genesis, chapter one', ref: 'Genesis 1:1-2',
         about: 'In the beginning, the book of Genesis says, God created the heavens and the earth. The earth was without form and empty, darkness was over the deep, and the Spirit of God was moving over the face of the waters.', fact: '' },
@@ -42,8 +42,14 @@ export const JOURNEYS = {
         about: 'On the fourth day, God set lights in the sky: the greater light to rule the day, the lesser light to rule the night, and the stars. They were to mark the seasons, the days, and the years. God saw that it was good.', fact: '' },
       { id: 'o-gen-6', scene: 'horizon', name: 'The fifth day', tagline: 'Genesis, chapter one', ref: 'Genesis 1:20-23',
         about: 'On the fifth day, God filled the waters with living creatures, and the sky with birds, and blessed them: be fruitful, and fill the seas and the earth. There was evening, and there was morning, the fifth day.', fact: '' },
-      { id: 'o-gen-7', scene: 'garden', name: 'The sixth day', tagline: 'Genesis, chapters one and two', ref: 'Genesis 1:24-31, 2:7-25',
-        about: 'On the sixth day, God made the animals of the land. Then God formed man from the dust of the ground and breathed into him the breath of life. He planted a garden in Eden, and made a companion, Eve. They were given the garden to tend, and God saw that it was very good.', fact: '' },
+      { id: 'o-gen-7', scene: 'animalsday', name: 'The animals of the land', tagline: 'Genesis, chapter one', ref: 'Genesis 1:24-28',
+        about: 'On the sixth day, God said, let the earth bring forth living creatures: livestock, creeping things, and wild animals, each after its kind. The land filled with life, and God saw that it was good. Then God said, let us make humankind in our image, to care for all of it.', fact: '' },
+      { id: 'o-gen-9', scene: 'dustman', name: 'Man from the dust', tagline: 'Genesis, chapter two', ref: 'Genesis 2:7',
+        about: 'Then the Lord God formed man from the dust of the ground, and breathed into his nostrils the breath of life, and the man became a living being. Genesis calls him Adam, a word close to the Hebrew for earth. In this account, he is made of the ground, and given life by the breath of God.', fact: '' },
+      { id: 'o-gen-10', scene: 'garden', name: 'The Garden of Eden', tagline: 'Genesis, chapter two', ref: 'Genesis 2:8-17',
+        about: 'God planted a garden in Eden, in the east, and put the man there to work it and take care of it. Out of the ground grew every tree that was pleasing to the eye and good for food. A river flowed out of Eden to water the garden. In the middle stood the tree of life, and the tree of the knowledge of good and evil.', fact: '' },
+      { id: 'o-gen-11', scene: 'eve', name: 'A companion', tagline: 'Genesis, chapter two', ref: 'Genesis 2:18-25',
+        about: 'Then God said, it is not good for the man to be alone. The man gave names to the animals, but none was a suitable companion. So God caused a deep sleep to fall on him, took one of his ribs, and made a woman. The man said, this is bone of my bones. Genesis later names her Eve.', fact: '' },
       { id: 'o-gen-8', scene: 'rest', name: 'The seventh day', tagline: 'Genesis, chapter two', ref: 'Genesis 2:1-3',
         about: 'By the seventh day, the heavens and the earth were finished, and God rested from his work. He blessed the seventh day and made it holy. For many people, this story is the root of the weekly day of rest.', fact: '' },
     ],
