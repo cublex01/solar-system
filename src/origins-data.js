@@ -93,6 +93,46 @@ export const JOURNEYS = {
         about: 'The Sun will then shed its outer layers into space, forming a glowing shell called a planetary nebula. What is left is a white dwarf, a hot ember about the size of Earth, which will slowly cool for trillions of years. The material it scatters may one day become new stars, and new worlds.', fact: '' },
     ],
   },
+  hindu: {
+    id: 'hindu', group: 'more', name: 'Hindu tradition', title: 'Hindu tradition: the Rigveda and the Puranas', color: '#ffb347',
+    blurb: 'The cosmic waters, the golden egg, and a universe that is created and dissolved again and again. Three chapters.',
+    chapters: [
+      { id: 'o-hin-1', scene: 'cosmicwaters', name: 'The waters before time', tagline: 'The Rigveda, hymn of creation', ref: 'Rigveda 10.129',
+        about: 'In the Rigveda’s hymn of creation, there was neither existence nor non-existence, no sky, and no day or night. Only a dark, boundless sea, and one thing breathing without breath. The hymn ends with a question: perhaps the highest overseer knows how it all began, or perhaps even they do not.', fact: '' },
+      { id: 'o-hin-2', scene: 'goldenegg', name: 'The golden egg', tagline: 'The Puranas', ref: 'Hiranyagarbha',
+        about: 'Later texts, the Puranas, tell of a golden egg floating on the waters, called Hiranyagarbha, the golden womb. Brahma, the creator, is born from it, and the egg splits in two. One half becomes the heavens, and the other half the earth, with the sky between them.', fact: '' },
+      { id: 'o-hin-3', scene: 'cosmiccycle', name: 'Creation, again and again', tagline: 'Cycles of time', ref: 'Yugas and kalpas',
+        about: 'In many Hindu traditions, creation is not a single event. The universe is created, preserved, and dissolved, again and again, in vast cycles. Brahma creates, Vishnu preserves, and Shiva dissolves, and then the waters return, and a new world begins. Time itself is seen as a wheel.', fact: '' },
+    ],
+  },
+
+  maori: {
+    id: 'maori', group: 'more', name: 'Māori tradition', title: 'Māori tradition: Ranginui and Papatūānuku', color: '#6fd3c0',
+    blurb: 'From the void and the night, the sky father and earth mother, and the child who let in the light. Three chapters.',
+    chapters: [
+      { id: 'o-mao-1', scene: 'tekore', name: 'Te Kore and Te Pō', tagline: 'Māori tradition, Aotearoa', ref: 'The void and the night',
+        about: 'In Māori tradition, the world begins with Te Kore, the nothingness, and then Te Pō, the long night. From the darkness came Ranginui, the sky father, and Papatūānuku, the earth mother. They lay locked together in a tight embrace, and their children lived in the dark between them.', fact: '' },
+      { id: 'o-mao-2', scene: 'embrace', name: 'Sky and earth are parted', tagline: 'Māori tradition, Aotearoa', ref: 'Tāne separates his parents',
+        about: 'Their children grew restless in the dark, and argued about what to do. Tāne, the god of the forests, lay on his back and pushed with his feet, and slowly forced his parents apart. Light poured in for the first time, and the world of light, Te Ao Mārama, began.', fact: '' },
+      { id: 'o-mao-3', scene: 'rangipapa', name: 'The world of light', tagline: 'Māori tradition, Aotearoa', ref: 'Te Ao Mārama',
+        about: 'Ranginui was lifted high, and became the sky. Papatūānuku stayed below, and became the land. Some say the rain is Ranginui’s tears for his beloved, and the mist rising from the earth is her sighing for him. This is how the Māori tell of the origin of the world, and of the family of all living things.', fact: '' },
+    ],
+  },
+
+  norse: {
+    id: 'norse', group: 'more', name: 'Norse tradition', title: 'Norse tradition: the Prose Edda', color: '#9ac7ff',
+    blurb: 'A void between fire and ice, a giant, and a world made from his body. Four chapters.',
+    chapters: [
+      { id: 'o-nor-1', scene: 'ginnungagap', name: 'The great void', tagline: 'The Prose Edda', ref: 'Ginnungagap',
+        about: 'The Prose Edda describes a vast empty gap called Ginnungagap. To the north lay Niflheim, a land of mist and ice, and to the south lay Muspelheim, a land of fire. In the middle, the cold and the heat met, and the ice began to melt and drip.', fact: '' },
+      { id: 'o-nor-2', scene: 'fireice', name: 'Fire meets ice', tagline: 'The Prose Edda', ref: 'Ymir and Auðumbla',
+        about: 'From the melting ice came the giant Ymir, and the cow Auðumbla, who fed him with her milk. As she licked the salty ice, a new being appeared, Búri, the ancestor of the gods. His grandsons, Odin and his brothers, in time fought Ymir, and he fell.', fact: '' },
+      { id: 'o-nor-3', scene: 'ymirworld', name: 'A world from a giant', tagline: 'The Prose Edda', ref: 'The body of Ymir',
+        about: 'The brothers made the world from Ymir’s body: the earth from his flesh, the seas from his blood, the mountains from his bones, and the sky from his skull, held up by four dwarfs. Sparks from Muspelheim became the sun, the moon and the stars.', fact: '' },
+      { id: 'o-nor-4', scene: 'yggdrasil', name: 'The first people and the world tree', tagline: 'The Prose Edda', ref: 'Askr, Embla and Yggdrasil',
+        about: 'Walking along the shore, the gods found two trees, and from them made the first man and woman, Askr and Embla, giving them breath, thought and warmth. At the centre of everything stands Yggdrasil, the great ash tree, holding the nine worlds in its branches.', fact: '' },
+    ],
+  },
 };
 
 export const ORIGIN_CHAPTERS = Object.values(JOURNEYS).flatMap((j) => j.chapters);

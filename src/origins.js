@@ -9,6 +9,7 @@ import { JOURNEYS } from './origins-data.js';
 import { SCENE_BUILDERS } from './origins-scenes.js';
 import './origins-scenes2.js';
 import './origins-scenes3.js';
+import './origins-scenes4.js';
 import { disposeScene, sstep } from './origins-kit.js';
 import { createAmbient, MOODS, originsSfx, narrator } from './audio.js';
 
@@ -105,7 +106,7 @@ export function initOrigins(api) {
   }
   function finish() {
     ended = true; narrator.stop(); clearTimeout(speakTimer);
-    const others = Object.values(JOURNEYS).filter((j) => j.id !== J.id);
+    const others = Object.values(JOURNEYS).filter((j) => j.id !== J.id && !!j.group === !!J.group);
     endEl.innerHTML = `<div class="o-end-card"><small>${esc(J.title)}</small><h2>${J.id === 'science' ? 'And here we are.' : J.id === 'future' ? 'The long view.' : 'The story continues.'}</h2>
       <p>${esc(J.id === 'future' ? 'These are scientific projections. The further ahead they look, the less certain they are.' : NEUTRAL)}</p>
       <div class="o-end-btns"><button class="o-btn primary" data-do="earth">Back to Earth today</button><button class="o-btn" data-do="replay">Play again</button><button class="o-btn" data-do="menu">Another story</button></div>
@@ -192,9 +193,10 @@ export function initOrigins(api) {
     endEl.classList.add('hidden');
     paused = true;
     const card = (j) => `<article class="o-card" style="--c:${j.color}"><div class="o-card-art ${j.id}"></div><div class="o-card-body"><small>${esc(j.title)}</small><h3>${esc(j.name)}</h3><p>${esc(j.blurb)}</p><button class="o-btn primary" data-j="${j.id}">Begin</button></div></article>`;
+    const moreCard = `<article class="o-card" style="--c:#c9a8ff"><div class="o-card-art more"></div><div class="o-card-body"><small>Other traditions</small><h3>More creation stories</h3><p>How the world began in Hindu, Māori and Norse tradition. More to come.</p><button class="o-btn primary" data-more="1">Explore</button></div></article>`;
     menu.innerHTML = `<div class="o-menu-in"><button class="o-x" data-do="close" aria-label="Close">×</button><small class="o-kicker">Origins</small><h2>How did it all begin?</h2>
       <p class="o-lead">Travel back to the beginning of the Earth, as told by science and by two scriptures, or forward to where it is headed. Each chapter is about thirty seconds, with a spoken narration.</p>
-      <div class="o-cards">${Object.values(JOURNEYS).map(card).join('')}</div>
+      <div class="o-cards">${Object.values(JOURNEYS).filter((j) => !j.group).map(card).join('')}${moreCard}</div>
       <p class="o-note">${esc(NEUTRAL)} In the Quran’s account, Adam and the angels are shown only as light, following Islamic practice.</p></div>`;
     menu.classList.remove('hidden');
     paused = true;
@@ -209,6 +211,16 @@ export function initOrigins(api) {
     ended = false; leaving = null; capEl.textContent = ''; titleEl.classList.remove('show');
     if (!J) J = JOURNEYS.science;
   }
+  function showMore() {
+    if (!open) showMenu();
+    const card = (j) => `<article class="o-card" style="--c:${j.color}"><div class="o-card-art ${j.id}"></div><div class="o-card-body"><small>${esc(j.title)}</small><h3>${esc(j.name)}</h3><p>${esc(j.blurb)}</p><button class="o-btn primary" data-j="${j.id}">Begin</button></div></article>`;
+    menu.innerHTML = `<div class="o-menu-in"><button class="o-x" data-do="close" aria-label="Close">×</button><small class="o-kicker">More creation stories</small><h2>Other traditions</h2>
+      <p class="o-lead">Short retellings from other traditions. Each is told as that tradition tells it, drawn from its own texts and storytellers, with gods and ancestors shown only as light and symbols.</p>
+      <div class="o-cards three">${Object.values(JOURNEYS).filter((j) => j.group === 'more').map(card).join('')}</div>
+      <p class="o-note"><button class="o-btn" data-do="back">← All stories</button></p></div>`;
+    root.classList.remove('playing'); endEl.classList.add('hidden'); menu.classList.remove('hidden');
+    paused = true; menuMode = true;
+  }
   let menuMode = false;
 
   // ---------- controls ----------
@@ -221,13 +233,15 @@ export function initOrigins(api) {
   $('#oClose').onclick = close;
   segs.addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) go(Number(b.dataset.i)); });
   root.addEventListener('click', (e) => {
+    if (e.target.closest('[data-more]')) return showMore();
     const j = e.target.closest('[data-j]');
     if (j) { menuMode = false; return start(j.dataset.j); }
     const d = e.target.closest('[data-do]');
     if (!d) return;
     if (d.dataset.do === 'close' || d.dataset.do === 'earth') close();
     if (d.dataset.do === 'replay') { menuMode = false; start(J.id); }
-    if (d.dataset.do === 'menu') showMenu();
+    if (d.dataset.do === 'menu') (J && J.group ? showMore() : showMenu());
+    if (d.dataset.do === 'back') showMenu();
   });
   addEventListener('keydown', (e) => {
     if (!open) return;
