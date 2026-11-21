@@ -27,6 +27,7 @@
   <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
   <script type="module">
     import { ROOTS } from '../src/data.js';
+    import { WORMHOLE, NUB_ROOTS } from '../src/nibiru.js';
     import { narrationText, sentences } from '../src/audio.js';
 
     const $ = (s) => document.querySelector(s);
@@ -37,7 +38,7 @@
     // every body that has a story, including moons
     const defs = [];
     const walk = (d) => { if (d.about) defs.push(d); (d.moons || []).forEach(walk); };
-    ROOTS.forEach(walk);
+    [...ROOTS, WORMHOLE, ...NUB_ROOTS].forEach(walk);
 
     const worker = new Worker('tts-worker.js', { type: 'module' });
     const pending = new Map();

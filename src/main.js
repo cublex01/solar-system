@@ -5,12 +5,14 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ROOTS, DOCK_IDS, KIND_LABEL } from './data.js';
+import { WORMHOLE, NUB_ROOTS, NUB_DOCK } from './nibiru.js';
 import { FACTS } from './facts.js';
 import { buildTextures, makeRingTexture, makeGlowTexture } from './textures.js';
 import { noise3 } from './noise.js';
 import { sunGeo, moonGeo, moonNode, moonPhase, earthRotation } from './astro.js';
 import { buildConstellations, alignMilkyWay } from './sky.js';
 import { initTools, earthClock } from './ui.js';
+import { warpSound } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
 const DEG = Math.PI / 180;
@@ -56,6 +58,13 @@ renderer.setPixelRatio(pixelRatio);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
+// two separate places: our solar system, and the imaginary Nibiru galaxy reached through the wormhole
+const solRoot = new THREE.Group();
+const nibRoot = new THREE.Group();
+nibRoot.visible = false;
+scene.add(solRoot, nibRoot);
+let realm = 'sol';
+const rootFor = (def) => (def.realm === 'nibiru' ? nibRoot : solRoot);
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 150000);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
@@ -247,6 +256,7 @@ let prominences = [];
 
 function attachCommon(b, { hit = true, label = true, marker = true } = {}) {
   const def = b.def;
+  b.realm = def.realm || 'sol';
   if (hit) {
     b.hit = new THREE.Mesh(unitHitGeo, hitMat);
     b.hit.userData.b = b;
@@ -285,11 +295,12 @@ function lumpify(geo, amt) {
 }
 
 function build(def, parent) {
-  if (def.kind === 'craft' || def.kind === 'comet' || def.kind === 'region') return buildSpecial(def, parent);
+  if (def.kind === 'craft' || def.kind === 'comet' || def.kind === 'region' || def.kind === 'portal') return buildSpecial(def, parent);
   const b = { def, parent, children: [], id: def.id };
   def.M0 = def.M0 ?? ((def.L0 ?? Math.random() * 360) - (def.peri || 0));
-  b.rTrue = FACTS[def.id].r / 1e6;
-  b.aTrue = FACTS[def.id].a / 1e6;
+  const fact = FACTS[def.id]; // imaginary worlds have no real-world numbers, so they keep their drawn size
+  b.rTrue = fact ? fact.r / 1e6 : def.radius;
+  b.aTrue = fact ? fact.a / 1e6 : def.a;
   b.r = def.radius;
   b.a = def.a || 0;
   b.spin = Math.random() * 6.28;
@@ -298,7 +309,7 @@ function build(def, parent) {
   b.pivot = new THREE.Group();
   b.pivot.rotation.order = 'YXZ';
   if (!isMoonOfEarth) b.pivot.rotation.set((def.incl || 0) * DEG, (def.node || 0) * DEG, 0);
-  (parent ? parent.holder : scene).add(b.pivot);
+  (parent ? parent.holder : rootFor(def)).add(b.pivot);
   b.holder = new THREE.Group();
   b.pivot.add(b.holder);
   b.tilt = new THREE.Group();
@@ -348,7 +359,7 @@ function build(def, parent) {
       };
       Object.assign(uniforms, b.shadowU);
     }
-    if (tx.lights || shadows.length) patchMaterial(mat, { night: !!tx.lights, shadows, uniforms });
+    if (tx.lights || shadows.length) patchMaterial(mat, { night: !!tx.lights && !def.glow, shadows, uniforms }); // def.glow: lava shines by day too
   }
   b.mesh = new THREE.Mesh(geo, mat);
   b.tilt.add(b.mesh);
@@ -454,7 +465,7 @@ function buildSpecial(def, parent) {
   b.pivot = new THREE.Group();
   b.pivot.rotation.order = 'YXZ';
   if (def.incl) b.pivot.rotation.x = def.incl * DEG;
-  (parent ? (def.attach === 'tilt' ? parent.tilt : parent.holder) : scene).add(b.pivot);
+  (parent ? (def.attach === 'tilt' ? parent.tilt : parent.holder) : rootFor(def)).add(b.pivot);
   b.holder = new THREE.Group();
   b.pivot.add(b.holder);
   b.tilt = new THREE.Group();
@@ -512,14 +523,62 @@ function buildSpecial(def, parent) {
     b.rebuildLine();
   }
 
+  if (def.kind === 'portal') {
+    // a glowing wormhole mouth: a flat shader disc that always faces the camera
+    b.rTrue = def.radius * 30; // grows with the rest of the solar system in true-scale mode
+    b.portalU = { uTime: { value: 0 }, uC1: { value: new THREE.Color(...def.colors.c1) }, uC2: { value: new THREE.Color(...def.colors.c2) } };
+    b.portalMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), portalMaterial(b.portalU));
+    b.portalMesh.scale.setScalar(def.radius * 1.6);
+    b.portalMesh.frustumCulled = false;
+    b.tilt.add(b.portalMesh);
+    b.holder.position.set(...def.pos);
+  }
+
   if (def.kind === 'region') attachCommon(b, { hit: false, label: false, marker: false });
   else attachCommon(b);
   return b;
 }
 
+function portalMaterial(u) {
+  return new THREE.ShaderMaterial({
+    uniforms: u,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      varying vec2 vUv; uniform float uTime; uniform vec3 uC1; uniform vec3 uC2;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
+      void main(){
+        vec2 p = vUv * 2.0 - 1.0;
+        float rr = length(p) * 1.6;            // distance in mouth radii; the plane reaches 1.6
+        if (rr > 1.6) discard;
+        float a = atan(p.y, p.x);
+        vec3 col = vec3(0.0); float alpha = 0.0;
+        if (rr < 1.0) {                        // the throat: a swirling tunnel
+          float d = 0.28 / (rr + 0.04);
+          float sw = a * 0.9 + d * 1.6 - uTime * 0.7;
+          float bands = n(vec2(sw * 2.0, d * 2.2 - uTime * 1.4));
+          float arms = 0.5 + 0.5 * sin(sw * 3.0 + n(vec2(d * 3.0, a * 2.0)) * 4.0);
+          float core = smoothstep(0.7, 0.0, rr);
+          col = mix(uC1, uC2, bands) * (0.06 + 0.5 * arms * bands) + uC2 * core * core * 0.3;
+          vec2 sp = vec2(a * 5.0, d * 4.0 - uTime * 2.2);
+          col += vec3(step(0.982, h(floor(sp * 7.0)))) * (0.4 + core) * 0.9;   // stars streaming past
+          alpha = 1.0;
+        }
+        float rim = exp(-pow((rr - 1.04) / 0.1, 2.0)) * (0.7 + 0.5 * n(vec2(a * 5.0 + uTime * 1.2, uTime * 0.5)));
+        float halo = exp(-max(rr - 1.0, 0.0) * 3.2) * 0.16;
+        col += uC2 * (rim * 1.1 + halo) + uC1 * halo * 0.7;
+        alpha = max(alpha, clamp(rim + halo * 0.9, 0.0, 1.0));
+        gl_FragColor = vec4(col, alpha);
+      }`,
+    transparent: true,
+    depthWrite: false,
+  });
+}
+
 function buildSun(b) {
-  scene.add(new THREE.PointLight(0xfff0dc, 3.1, 0, 0));
-  scene.add(new THREE.AmbientLight(0x6b7fb5, 0.3));
+  solRoot.add(new THREE.PointLight(0xfff0dc, 3.1, 0, 0));
+  solRoot.add(new THREE.AmbientLight(0x6b7fb5, 0.3));
   const glow1 = makeGlowTexture([[0, 'rgba(255,236,170,1)'], [0.16, 'rgba(255,190,90,0.6)'], [0.45, 'rgba(255,120,30,0.14)'], [1, 'rgba(0,0,0,0)']]);
   const glow2 = makeGlowTexture([[0, 'rgba(255,200,120,0.5)'], [0.3, 'rgba(255,140,50,0.12)'], [1, 'rgba(0,0,0,0)']]);
   const mk = (tex, size, op) => {
@@ -571,7 +630,11 @@ function updateProminences(dt) {
   }
 }
 
-function makeStars(n, size, opacity) {
+let nibBackdrop, galaxy;
+const nibGlow = [];
+let travel = null; // the wormhole trip in progress, if any
+
+function makeStars(n, size, opacity, tint) {
   const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
   const c = new THREE.Color();
   for (let i = 0; i < n; i++) {
@@ -579,6 +642,7 @@ function makeStars(n, size, opacity) {
     pos.set([R * s * Math.cos(a), R * u, R * s * Math.sin(a)], i * 3);
     const t = Math.random();
     c.setRGB(0.7 + 0.3 * t, 0.8 + 0.1 * t, 1 - 0.35 * t).multiplyScalar(0.35 + 0.65 * Math.pow(Math.random(), 2));
+    if (tint) c.multiply(tint);
     col.set([c.r, c.g, c.b], i * 3);
   }
   const g = new THREE.BufferGeometry();
@@ -611,7 +675,7 @@ function buildBackdrop() {
 
 function buildBelts() {
   beltGroup = new THREE.Group();
-  scene.add(beltGroup);
+  solRoot.add(beltGroup);
   asteroidGroup = new THREE.Group();
   beltGroup.add(asteroidGroup);
 
@@ -707,11 +771,13 @@ function startFlight(toDir, toDist, dur) {
 
 function viewDist(b, k) {
   const d = b.def;
-  if (d.kind === 'region') return d.view * lerpLog(1, BELT_TRUE_RATIO[d.belt], k);
+  if (d.kind === 'region') return d.galaxy ? d.view : d.view * lerpLog(1, BELT_TRUE_RATIO[d.belt], k);
   return d.view * (lerpLog(d.radius, b.rTrue, k) / d.radius);
 }
 
 function focusOn(b, dur = 2.4, fromTour = false, opts = {}) {
+  if (travel) return; // the wormhole trip has the camera
+  if (b && b.realm !== realm) return;
   if (surface) exitSurface(true);
   if (!fromTour && api.stopTour) api.stopTour();
   focus = b;
@@ -730,7 +796,7 @@ function focusOn(b, dur = 2.4, fromTour = false, opts = {}) {
     history.replaceState(null, '', '#' + b.id);
   } else {
     dir = HOME_DIR.clone();
-    dist = lerpLog(330, 9500, kDir);
+    dist = realm === 'nibiru' ? 250 : lerpLog(330, 9500, kDir);
     history.replaceState(null, '', location.pathname + location.search);
   }
   startFlight(dir, dist, dur);
@@ -741,7 +807,7 @@ function focusOn(b, dur = 2.4, fromTour = false, opts = {}) {
 function updateCamera(dt) {
   const fp = focus ? focus.holder.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
   controls.minDistance = focus ? focus.r * 1.25 : lerpLog(20, 400, kScale);
-  controls.maxDistance = lerpLog(1500, 42000, kScale);
+  controls.maxDistance = realm === 'nibiru' ? 9500 : lerpLog(1500, 42000, kScale);
   if (flight) {
     flight.t += dt / flight.dur;
     const k = ease(flight.t);
@@ -940,7 +1006,7 @@ function buildDock() {
   home.dataset.id = 'home';
   home.title = 'Back to overview (Esc)';
   sep();
-  for (const id of DOCK_IDS) {
+  for (const id of realm === 'nibiru' ? NUB_DOCK : DOCK_IDS) {
     if (id === '|') { sep(); continue; }
     const b = byId[id];
     if (!b) continue;
@@ -1013,7 +1079,7 @@ function updateUI() {
   panel.style.setProperty('--accent', d.color);
   panel.innerHTML = `
     <div class="p-top">
-      <div class="kind">${KIND_LABEL[d.kind]}${sat ? ' · ' + focus.parent.def.name : ''}</div>
+      <div class="kind">${d.fictional ? 'Imaginary · ' : ''}${KIND_LABEL[d.kind]}${sat ? ' · ' + focus.parent.def.name : ''}</div>
       <div class="p-nav">
         ${canLand(focus) ? `<button data-act="land" aria-label="Stand on the surface" title="Stand on the surface">${ICON.land}</button>` : ''}
         ${eclipseBtn}
@@ -1025,6 +1091,7 @@ function updateUI() {
     </div>
     <h2>${d.name}</h2>
     <p class="tag">${d.tagline}</p>
+    ${d.kind === 'portal' ? `<button class="enter-btn" data-act="enter">${d.destination === 'nibiru' ? 'Enter the wormhole to Nibiru' : 'Go back through the gate'} →</button>` : ''}
     <div class="stats">${d.stats.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
     <div id="live" class="live"></div>
     <h3>About</h3>
@@ -1044,6 +1111,7 @@ panel.addEventListener('click', (e) => {
   if (btn.dataset.act === 'compare') return api.openCompare && api.openCompare(focus.id);
   if (btn.dataset.act === 'eclipses') return api.openEclipses && api.openEclipses();
   if (btn.dataset.act === 'land') return enterSurface(focus);
+  if (btn.dataset.act === 'enter') return enterPortal(focus);
   if (btn.dataset.nav !== undefined) {
     const n = Number(btn.dataset.nav);
     if (n === 0) return focusOn(null);
@@ -1053,7 +1121,7 @@ panel.addEventListener('click', (e) => {
 $('#hudExit').onclick = () => exitSurface();
 
 function stepFocus(n) {
-  const ids = DOCK_IDS.filter((x) => x !== '|' && byId[x]);
+  const ids = (realm === 'nibiru' ? NUB_DOCK : DOCK_IDS).filter((x) => x !== '|' && byId[x]);
   const cur = focus ? (focus.def.kind === 'moon' ? focus.parent.id : focus.id) : null;
   const i = cur ? ids.indexOf(cur) : -1;
   focusOn(byId[ids[(i + n + ids.length) % ids.length]]);
@@ -1144,7 +1212,8 @@ function parseHash() {
 
 addEventListener('keydown', (e) => {
   if (e.target.closest && e.target.closest('input,textarea,select')) return;
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || travel) return;
+  if (e.key === 'Enter' && focus && focus.def.kind === 'portal') { enterPortal(focus); return; }
   if (e.code === 'Space') { e.preventDefault(); paused = !paused; updateTimeUI(); }
   else if (e.key === ']' || e.key === '+' || e.key === '=') setSpeed(1);
   else if (e.key === '[' || e.key === '-') setSpeed(-1);
@@ -1173,7 +1242,7 @@ function pick(e) {
   const list = ray.intersectObjects(hits, false);
   for (const h of list) {
     const b = h.object.userData.b;
-    if (!b.holder.visible) continue;
+    if (b.realm !== realm || !b.holder.visible) continue;
     if (!b.parent || moonShown(b)) return b;
   }
   return null;
@@ -1191,6 +1260,7 @@ addEventListener('wheel', (e) => {
 }, { capture: true, passive: false });
 
 canvas.addEventListener('pointerdown', (e) => {
+  if (travel) return;
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinchD = Math.hypot(a.x - b.x, a.y - b.y); down = null; }
   else down = { x: e.clientX, y: e.clientY, t: performance.now() };
@@ -1239,6 +1309,11 @@ const tanHalf = () => Math.tan((camera.fov * DEG) / 2);
 function updateLabels() {
   const w = innerWidth, h = innerHeight, th = tanHalf();
   for (const b of all) {
+    if (b.realm !== realm) {
+      if (b.label) b.label.classList.remove('on');
+      if (b.marker) b.marker.visible = false;
+      continue;
+    }
     if (b.def.kind === 'region') continue;
     const shown = !b.parent || moonShown(b);
     if (!b.holder.visible || surface) {
@@ -1337,12 +1412,17 @@ function updateSpecial(b, dt) {
     b.coma.material.opacity = clamp(act * 0.6, 0.12, 0.7);
     b.tilt.rotation.y += 0.4 * dt;
     if (b.line) b.line.visible = showOrbits && !surface;
+  } else if (d.kind === 'portal') {
+    b.holder.position.set(...d.pos).multiplyScalar(lerpLog(1, 30, kScale));
+    b.portalMesh.quaternion.copy(camera.quaternion); // always face the viewer
+    b.portalU.uTime.value = t0;
   }
 }
 
 function updateBodies(dt) {
   for (const b of all) {
     const d = b.def;
+    if (b.realm !== realm) continue; // only the place we are in is animated
     if (b.special) { if (d.kind !== 'region') updateSpecial(b, dt); continue; }
     if (d.id === 'earth') {
       // real position of Earth from the Sun's apparent motion
@@ -1454,7 +1534,8 @@ function frame(now) {
   } else T += rate * dt;
 
   updateBodies(dt);
-  if (surface) updateSurface(dt);
+  if (travel) updateTravel(dt);
+  else if (surface) updateSurface(dt);
   else {
     updateCamera(dt);
     updateViewShift(dt);
@@ -1468,23 +1549,29 @@ function frame(now) {
     if (Math.abs(nd - camera.near) / camera.near > 0.05) { camera.near = nd; camera.updateProjectionMatrix(); }
   }
   backdrop.position.copy(camera.position);
-  cons.group.visible = showCons;
+  nibBackdrop.position.copy(camera.position);
+  backdrop.visible = realm === 'sol';
+  nibBackdrop.visible = realm === 'nibiru';
+  cons.group.visible = showCons && realm === 'sol';
   updateShadows();
   updateLabels();
   updateProminences(dt);
   const sunS = byId.sun.r / 8;
   const pulse = 1 + 0.025 * Math.sin(t0 * 1.3);
   glowSprites.forEach((g) => g.s.scale.setScalar(g.size * pulse * sunS));
+  const nibS = byId['nibiru-star'].r / 9;
+  nibGlow.forEach((g) => g.s.scale.setScalar(g.size * pulse * nibS));
   if (++frameN % 6 === 0) updateDate();
   composer.render();
 
   // adaptive resolution: trade pixels for a steady frame rate on slower GPUs
   perfAcc += raw; perfN++;
-  if (perfN >= 90) {
+  const slow = perfAcc / perfN > 0.09; // very slow: react after a handful of frames instead of waiting for 90
+  if (perfN >= (slow ? 6 : 90)) {
     const avg = perfAcc / perfN;
     perfAcc = 0; perfN = 0;
-    if (perfCool > 0) perfCool--;
-    else if (avg > 0.028 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); resize(); perfCool = 2; }
+    if (perfCool > 0 && !slow) perfCool--;
+    else if (avg > 0.028 && pixelRatio > 0.4) { pixelRatio = Math.max(0.4, pixelRatio * (slow ? 0.7 : 0.85)); resize(); perfCool = slow ? 0 : 2; }
     else if (avg < 0.0145 && pixelRatio < maxPixelRatio) { pixelRatio = Math.min(maxPixelRatio, pixelRatio + 0.25); resize(); perfCool = 4; }
   }
 
@@ -1501,6 +1588,247 @@ function frame(now) {
   }
 }
 
+// ---------- the imaginary Nibiru galaxy ----------
+function buildNibiruRealm() {
+  nibRoot.add(new THREE.PointLight(0xffb08a, 3.3, 0, 0));
+  nibRoot.add(new THREE.AmbientLight(0x7a6ad0, 0.34));
+
+  // the amber star's glow
+  const star = byId['nibiru-star'];
+  const g1 = makeGlowTexture([[0, 'rgba(255,224,190,1)'], [0.16, 'rgba(255,150,100,0.6)'], [0.45, 'rgba(255,90,60,0.14)'], [1, 'rgba(0,0,0,0)']]);
+  const g2 = makeGlowTexture([[0, 'rgba(255,170,130,0.5)'], [0.3, 'rgba(255,100,70,0.12)'], [1, 'rgba(0,0,0,0)']]);
+  for (const [tex, size, op] of [[g1, 38, 1], [g2, 120, 0.4]]) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: op }));
+    s.scale.setScalar(size);
+    star.holder.add(s);
+    nibGlow.push({ s, size });
+  }
+
+  // the spiral galaxy: ninety thousand stars in three arms around a golden core
+  galaxy = new THREE.Group();
+  nibRoot.add(galaxy);
+  const R = 2400, TWIST = 4.2, N = 90000;
+  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+  const pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+  const c = new THREE.Color();
+  const armPoint = (arm, t, spread, out) => {
+    const ang = arm * ((Math.PI * 2) / 3) + t * TWIST + gauss() * spread * (1 - 0.35 * t);
+    const r = R * t;
+    return out.set(Math.cos(ang) * r, gauss() * R * 0.014 * (1.2 - 0.6 * t), Math.sin(ang) * r);
+  };
+  const p = new THREE.Vector3();
+  for (let i = 0; i < N; i++) {
+    if (Math.random() < 0.2) {
+      // the bright, round bulge
+      const r = Math.pow(Math.random(), 1.6) * R * 0.17;
+      const th = Math.random() * 6.283, ph = Math.acos(2 * Math.random() - 1);
+      p.set(r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph) * 0.55, r * Math.sin(ph) * Math.sin(th));
+      c.setRGB(1, 0.78 + 0.15 * Math.random(), 0.5 + 0.2 * Math.random()).multiplyScalar(0.3 + 0.35 * Math.random());
+    } else {
+      const t = 0.06 + 0.94 * Math.pow(Math.random(), 0.75);
+      armPoint(Math.floor(Math.random() * 3), t, 0.3, p);
+      const k = clamp(t * 1.25, 0, 1);
+      c.setRGB(0.3 + 0.45 * k, 0.88 - 0.46 * k, 1).multiplyScalar(0.35 + 0.65 * Math.pow(Math.random(), 1.6));
+      if (Math.random() < 0.06) c.setRGB(1, 0.45, 0.8).multiplyScalar(0.9); // pink star-forming regions
+    }
+    pos.set([p.x, p.y, p.z], i * 3);
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  const gg = new THREE.BufferGeometry();
+  gg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  gg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const stars = new THREE.Points(gg, new THREE.PointsMaterial({ size: 1.4, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
+  stars.frustumCulled = false;
+  galaxy.add(stars);
+  // soft glowing gas clouds along the arms, and the core's golden haze
+  const soft = makeGlowTexture([[0, 'rgba(255,255,255,1)'], [0.4, 'rgba(255,255,255,0.35)'], [1, 'rgba(255,255,255,0)']]);
+  const addGlow = (position, size, color, opacity) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity }));
+    s.position.copy(position);
+    s.scale.setScalar(size);
+    galaxy.add(s);
+  };
+  addGlow(new THREE.Vector3(), 820, new THREE.Color(1, 0.74, 0.42), 0.42);
+  const q = new THREE.Vector3();
+  for (let i = 0; i < 70; i++) {
+    armPoint(i % 3, 0.15 + 0.8 * Math.random(), 0.12, q);
+    addGlow(q, 200 + Math.random() * 360, i % 2 ? new THREE.Color(0.25, 0.8, 0.95) : new THREE.Color(0.7, 0.4, 0.95), 0.05 + Math.random() * 0.06);
+  }
+  galaxy.rotation.set(0.95, 0, 0.25);
+  // put the Nibiru system (the origin of this place) on an outer arm
+  const local = new THREE.Vector3(Math.cos(0.55 * TWIST) * R * 0.55, 0, Math.sin(0.55 * TWIST) * R * 0.55);
+  galaxy.position.copy(local.applyEuler(galaxy.rotation)).negate();
+
+  // the galaxy's own sky seen from inside: violet and teal stars and a nebula band
+  nibBackdrop = new THREE.Group();
+  nibBackdrop.add(makeStars(6000, 1.3, 0.9, new THREE.Color(0.85, 0.9, 1.15)), makeStars(500, 2.4, 1, new THREE.Color(1, 0.85, 1.1)));
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(4200, 48, 32),
+    new THREE.MeshBasicMaterial({ map: TEX.nubSky.map, side: THREE.BackSide, depthWrite: false, transparent: true, color: new THREE.Color(0.8, 0.85, 1) })
+  );
+  sky.rotation.set(0.7, 1.1, 0.2);
+  sky.frustumCulled = false;
+  starMats.push({ m: sky.material, base: 1 });
+  nibBackdrop.add(sky);
+  nibBackdrop.traverse((o) => { o.renderOrder = -9; });
+  sky.renderOrder = -10;
+  nibBackdrop.visible = false;
+  scene.add(nibBackdrop);
+
+  // the galaxy as a place you can fly out to look at
+  byId['nibiru-galaxy'].holder.position.copy(galaxy.position);
+}
+
+// ---------- wormhole travel ----------
+const warpCanvas = $('#warp'), warpCtx = warpCanvas.getContext('2d');
+const flashEl = $('#flash'), bannerEl = $('#banner');
+let warpStars = [];
+const WARP_COLORS = { nibiru: [[120, 255, 230], [190, 130, 255]], sol: [[150, 190, 255], [255, 235, 170]] };
+
+function setRealm(r) {
+  realm = r;
+  solRoot.visible = r === 'sol';
+  nibRoot.visible = r === 'nibiru';
+  if (kDir !== 0) { kRaw = kDir = 0; kScale = 0; syncScaleToggle(false); applyScale(); } // the sky of an imaginary place is drawn at one scale
+  focus = null;
+  flight = null;
+  viewShift = 0;
+  camera.clearViewOffset();
+  buildDock();
+  panel.classList.add('hidden');
+  all.forEach((b) => b.label && b.label.classList.remove('on'));
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
+function enterPortal(b) {
+  if (travel || !b || b.def.kind !== 'portal' || b.realm !== realm) return;
+  if (surface) exitSurface(true);
+  api.stopTour && api.stopTour();
+  api.narrator && api.narrator.stop();
+  const portalPos = b.holder.getWorldPosition(new THREE.Vector3());
+  travel = { b, dest: b.def.destination, phase: 'approach', t: 0, startPos: camera.position.clone(), portalPos, startFov: camera.fov, dir: camera.position.clone().sub(portalPos).normalize() };
+  if (travel.dir.lengthSq() < 0.5) travel.dir.set(0, 0.2, 1).normalize();
+  controls.enabled = false;
+  flight = null;
+  focus = b;
+  panel.classList.add('hidden');
+  document.body.classList.add('warping');
+  warpCanvas.width = innerWidth;
+  warpCanvas.height = innerHeight;
+  warpStars = Array.from({ length: 280 }, () => ({ a: Math.random() * 6.283, z: 0.08 + Math.random() * 0.92, hue: Math.random() }));
+  warpSound(travel.dest);
+}
+
+function drawWarp(t01, dest) {
+  const w = warpCanvas.width, h = warpCanvas.height, cx = w / 2, cy = h / 2, diag = Math.hypot(cx, cy);
+  const [c1, c2] = WARP_COLORS[dest];
+  warpCtx.globalCompositeOperation = 'source-over';
+  warpCtx.fillStyle = 'rgba(3,4,16,0.3)';
+  warpCtx.fillRect(0, 0, w, h);
+  warpCtx.globalCompositeOperation = 'lighter';
+  warpCtx.lineCap = 'round';
+  const speed = 0.3 + 3.4 * t01 * t01;
+  for (const s of warpStars) {
+    const v = 0.6 + s.hue;
+    const zPrev = s.z;
+    s.z -= speed * 0.011 * v;
+    if (s.z <= 0.03) { s.z = 1; s.a = Math.random() * 6.283; continue; }
+    const r0 = (0.05 / s.z) * diag * 0.34, r1 = (0.05 / (zPrev + speed * 0.012 * v)) * diag * 0.34;
+    const ca = Math.cos(s.a), sa = Math.sin(s.a);
+    const mixc = (i) => Math.round(c1[i] + (c2[i] - c1[i]) * s.hue);
+    warpCtx.strokeStyle = `rgba(${mixc(0)},${mixc(1)},${mixc(2)},${Math.min(1, (1 - s.z) * 1.5)})`;
+    warpCtx.lineWidth = 0.6 + (1 - s.z) * 2.6;
+    warpCtx.beginPath();
+    warpCtx.moveTo(cx + ca * r1, cy + sa * r1);
+    warpCtx.lineTo(cx + ca * r0, cy + sa * r0);
+    warpCtx.stroke();
+  }
+  const g = warpCtx.createRadialGradient(cx, cy, 0, cx, cy, diag * 0.55);
+  g.addColorStop(0, `rgba(${c2[0]},${c2[1]},${c2[2]},${0.3 + 0.55 * t01})`);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  warpCtx.fillStyle = g;
+  warpCtx.fillRect(0, 0, w, h);
+}
+
+const T_APPROACH = 2.6, T_TUNNEL = 2.2, T_FLASH = 0.4, T_EMERGE = 1.6;
+function updateTravel(dt) {
+  const tr = travel;
+  tr.t += dt;
+  const portalR = tr.b.r;
+  if (tr.phase === 'approach') {
+    const k = Math.pow(clamp(tr.t / T_APPROACH, 0, 1), 2.2);
+    const end = tr.portalPos.clone().addScaledVector(tr.dir, portalR * 0.35);
+    camera.position.lerpVectors(tr.startPos, end, k);
+    controls.target.copy(tr.portalPos);
+    camera.lookAt(tr.portalPos);
+    camera.fov = tr.startFov + (95 - tr.startFov) * k;
+    warpCanvas.style.opacity = clamp((tr.t / T_APPROACH - 0.7) / 0.3, 0, 1) * 0.9;
+    if (tr.t >= T_APPROACH) { tr.phase = 'tunnel'; tr.t = 0; }
+  } else if (tr.phase === 'tunnel') {
+    const k = clamp(tr.t / T_TUNNEL, 0, 1);
+    camera.position.lerp(tr.portalPos, 0.03);
+    camera.lookAt(tr.portalPos);
+    camera.fov = 95 + 20 * k;
+    warpCanvas.style.opacity = 1;
+    drawWarp(k, tr.dest);
+    if (tr.t >= T_TUNNEL) { tr.phase = 'flash'; tr.t = 0; }
+  } else if (tr.phase === 'flash') {
+    const k = clamp(tr.t / T_FLASH, 0, 1);
+    flashEl.style.opacity = k;
+    drawWarp(1, tr.dest);
+    if (tr.t >= T_FLASH) {
+      // everything is white: swap places now
+      setRealm(tr.dest);
+      warpCanvas.style.opacity = 0;
+      if (tr.dest === 'nibiru') {
+        // arrive far out so the whole spiral galaxy is in view
+        const c = galaxy.position.clone();
+        controls.target.copy(c);
+        camera.position.copy(c).addScaledVector(new THREE.Vector3(0.25, 0.55, 0.8).normalize(), 5400);
+      } else {
+        const w = byId.wormhole.holder.getWorldPosition(new THREE.Vector3());
+        controls.target.copy(w);
+        camera.position.copy(w).add(new THREE.Vector3(w.x, 0, w.z).normalize().multiplyScalar(45)).add(new THREE.Vector3(0, 14, 0));
+      }
+      camera.lookAt(controls.target);
+      camera.fov = 90;
+      showBanner(tr.dest);
+      tr.phase = 'emerge';
+      tr.t = 0;
+    }
+  } else if (tr.phase === 'emerge') {
+    const k = clamp(tr.t / T_EMERGE, 0, 1);
+    flashEl.style.opacity = 1 - smooth(k);
+    camera.fov = 90 + (50 - 90) * smooth(k);
+    camera.near = clamp(camera.position.distanceTo(controls.target) * 0.008, 1e-3, 0.5);
+    if (tr.t >= T_EMERGE) {
+      const dest = tr.dest;
+      travel = null;
+      flashEl.style.opacity = 0;
+      document.body.classList.remove('warping');
+      controls.enabled = true;
+      camera.fov = 50;
+      fovTarget = 50;
+      lastFp.copy(controls.target);
+      // after a breath, glide in: to the planet Nibiru, or back to the solar system overview
+      setTimeout(() => { if (dest === 'nibiru') focusOn(byId.nibiru, 7.5, true); else focusOn(null, 4.5, true); }, 1500);
+    }
+  }
+  camera.updateProjectionMatrix();
+  if (tr.phase !== 'emerge') camera.near = clamp(camera.position.distanceTo(tr.portalPos) * 0.008, 1e-3, 0.5);
+}
+
+function showBanner(dest) {
+  bannerEl.innerHTML = dest === 'nibiru'
+    ? '<b>Welcome to the Nibiru galaxy</b><span>An imaginary galaxy, a wormhole away from home</span>'
+    : '<b>Back in the solar system</b><span>The wormhole closes behind you</span>';
+  bannerEl.classList.add('show');
+  setTimeout(() => bannerEl.classList.remove('show'), 5200);
+}
+api.travel = () => enterPortal(realm === 'sol' ? byId.wormhole : byId.returngate);
+api.travelState = () => ({ phase: travel ? travel.phase : null, realm });
+api.setQuality = (pr) => { pixelRatio = pr; resize(); };
+
 // ---------- boot ----------
 async function boot() {
   const bar = $('#barFill'), txt = $('#loaderText');
@@ -1512,9 +1840,10 @@ async function boot() {
   dotTex = makeGlowTexture([[0, 'rgba(255,255,255,1)'], [0.3, 'rgba(255,255,255,0.75)'], [1, 'rgba(255,255,255,0)']]);
   Object.assign(window.__solar, { camera, controls, scene, renderer });
   buildBackdrop();
-  ROOTS.forEach((d) => build(d, null));
+  [...ROOTS, WORMHOLE, ...NUB_ROOTS].forEach((d) => build(d, null));
   buildSun(byId.sun);
   buildBelts();
+  buildNibiruRealm();
   buildDock();
   applyScale();
   updateTimeUI();
@@ -1546,7 +1875,9 @@ async function boot() {
     if (o.isTexture) renderer.initTexture(o);
     else Object.values(o).forEach((t) => t && t.isTexture && renderer.initTexture(t));
   });
+  nibRoot.visible = nibBackdrop.visible = true; // compile the Nibiru materials now too, so the trip never hitches
   renderer.compile(scene, camera);
+  nibRoot.visible = nibBackdrop.visible = false;
 
   camera.position.copy(HOME_DIR).multiplyScalar(lerpLog(1300, 22000, kDir));
   controls.target.set(0, 0, 0);

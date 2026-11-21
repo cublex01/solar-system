@@ -110,6 +110,53 @@ export function createAmbient() {
   };
 }
 
+// A short whoosh for the wormhole trip: rushing noise that rises into a sweep, then a deep boom as you emerge.
+export function warpSound() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const now = ctx.currentTime;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, now);
+    out.gain.linearRampToValueAtTime(0.45, now + 2.4);
+    out.gain.linearRampToValueAtTime(0.0001, now + 5.6);
+    out.connect(ctx.destination);
+    const len = ctx.sampleRate * 6;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 0.9;
+    bp.frequency.setValueAtTime(160, now);
+    bp.frequency.exponentialRampToValueAtTime(3400, now + 4.6);
+    noise.connect(bp).connect(out);
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(38, now);
+    o.frequency.exponentialRampToValueAtTime(280, now + 4.6);
+    const og = ctx.createGain();
+    og.gain.value = 0.1;
+    o.connect(og).connect(out);
+    const b = ctx.createOscillator();
+    b.type = 'sine';
+    b.frequency.setValueAtTime(95, now + 4.7);
+    b.frequency.exponentialRampToValueAtTime(30, now + 5.8);
+    const bg = ctx.createGain();
+    bg.gain.setValueAtTime(0.0001, now + 4.6);
+    bg.gain.exponentialRampToValueAtTime(0.6, now + 4.75);
+    bg.gain.exponentialRampToValueAtTime(0.0001, now + 5.8);
+    b.connect(bg).connect(ctx.destination);
+    noise.start(now);
+    o.start(now);
+    o.stop(now + 5.7);
+    b.start(now + 4.6);
+    b.stop(now + 5.9);
+    setTimeout(() => ctx.close().catch(() => {}), 7000);
+  } catch { /* no audio available */ }
+}
+
 // ---------- narration ----------
 // Each world's story is a pre-recorded clip (audio/<id>.mp3) spoken by a natural neural female voice, so it starts
 // instantly, plays smoothly and works offline. If a clip is missing, the best female English voice installed in the

@@ -49,6 +49,7 @@
     <button data-act="timeline"><b>Time machine</b><small>Scrub 1957 to 2070, jump to milestones</small></button>
     <button data-act="eclipses"><b>Eclipses &amp; moon phases</b><small>Find and watch the next ones</small></button>
     <button data-act="land"><b>Stand on the surface</b><small>Land on the world you are viewing</small></button>
+    <button data-act="wormhole"><b>Take the wormhole</b><small>Fly to the imaginary planet Nibiru (and back)</small></button>
     <div class="menu-sep"></div>
     <button class="m-toggle" data-toggle="scale"><b>True scale</b><small>Real sizes and distances (S)</small><i></i></button>
     <button class="m-toggle" data-toggle="cons"><b>Constellations</b><small>Star patterns and names (C)</small><i></i></button>
@@ -77,6 +78,9 @@
     <div id="tlEvents" class="tl-events"></div>
   </div>
   <div id="toast" class="toast" role="status"></div>
+  <canvas id="warp" aria-hidden="true"></canvas>
+  <div id="flash" aria-hidden="true"></div>
+  <div id="banner" class="banner" role="status"></div>
 
   <div id="hint" class="hint">Drag to orbit · Scroll to zoom · Click a world</div>
 

@@ -407,7 +407,7 @@ export const ROOTS = [SUN, ...PLANETS, ...DWARFS, ...COMETS, ...VOYAGERS, ...REG
 export const DOCK_IDS = [
   'sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', '|',
   'ceres', 'pluto', 'haumea', 'makemake', 'eris', '|',
-  'halley', 'encke', 'halebopp', '|', 'iss', 'jwst', 'voyager1', 'voyager2', 'newhorizons', '|', 'asteroid-belt', 'kuiper-belt',
+  'halley', 'encke', 'halebopp', '|', 'iss', 'jwst', 'voyager1', 'voyager2', 'newhorizons', '|', 'asteroid-belt', 'kuiper-belt', '|', 'wormhole',
 ];
 
 // Milestones for the time machine: date, title, what to focus, optional note
@@ -428,4 +428,4 @@ export const EVENTS = [
   { t: dayOf(2021, 12, 25), title: 'James Webb launch', focus: 'jwst' },
   { t: dayOf(2061, 7, 28), title: 'Halley’s next return', focus: 'halley' },
 ];
-export const KIND_LABEL = { star: 'Star', planet: 'Planet', dwarf: 'Dwarf planet', moon: 'Moon', craft: 'Spacecraft', comet: 'Comet', region: 'Region' };
+export const KIND_LABEL = { star: 'Star', planet: 'Planet', dwarf: 'Dwarf planet', moon: 'Moon', craft: 'Spacecraft', comet: 'Comet', region: 'Region', portal: 'Wormhole' };

@@ -25,6 +25,10 @@ Then open <http://localhost:8766/>.
 - **Surface view:** stand on any world and watch the sky, with real angular sizes and a coloured sky on Earth, Mars,
   Venus and Titan.
 - **Time machine:** scrub 1957 to 2070 or jump to milestones (Apollo 11, Voyager launches, Halley 1986...).
+- **Wormhole to Nibiru:** a glowing wormhole opens beyond Neptune. Press "Enter the wormhole" (or Tools, then
+  "Take the wormhole") for a warp-tunnel trip to the imaginary **Nibiru galaxy**: a 90,000-star spiral with a
+  five-world system, including the planet **Nibiru** (violet seas, glowing reefs, two moons). A return gate brings you
+  home. Everything there is fiction, and the panels say so.
 - **Tools:** guided tour, compare worlds, weight calculator, quiz, constellations, ambient music, read-aloud,
   screenshots, and shareable links that remember the world, date, speed and scale.
 

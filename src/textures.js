@@ -64,9 +64,10 @@ async function makeTex(w, h, fn, opt = {}) {
         bump.d[i + 3] = 255;
       }
       if (lights) {
-        lights.d[i] = o[4] * 255;
-        lights.d[i + 1] = o[4] * 205;
-        lights.d[i + 2] = o[4] * 130;
+        const lt = opt.lightTint || [1, 0.8, 0.51];
+        lights.d[i] = o[4] * 255 * lt[0];
+        lights.d[i + 1] = o[4] * 255 * lt[1];
+        lights.d[i + 2] = o[4] * 255 * lt[2];
         lights.d[i + 3] = 255;
       }
     }
@@ -263,9 +264,81 @@ const GEN = {
     o[0] *= k; o[1] *= k; o[2] *= k;
     o[3] = clamp(0.5 + c * 0.4);
   },
+
+  // ----- the imaginary Nibiru system -----
+  nubStar(x, y, z, lat, lon, o) {
+    const wx = fbm(x * 2 + 3, y * 2, z * 2, 3);
+    const wy = fbm(x * 2, y * 2 + 7, z * 2, 3);
+    const wz = fbm(x * 2, y * 2, z * 2 + 11, 3);
+    const n = fbm(x * 5 + wx * 2, y * 5 + wy * 2, z * 5 + wz * 2, 5);
+    const g = fbm(x * 22, y * 22, z * 22, 2);
+    const t = clamp(n * 1.25 + (g - 0.5) * 0.4 - 0.12);
+    grad(o, [[0, [0.5, 0.05, 0.03]], [0.45, [0.92, 0.28, 0.1]], [0.72, [1, 0.56, 0.28]], [1, [1, 0.8, 0.6]]], t);
+    const sp = sstep(0.72, 0.78, fbm(x * 4 + 30, y * 4, z * 4, 3)) * (Math.abs(lat) < 0.6 ? 1 : 0);
+    const k = 1 - 0.5 * sp;
+    o[0] *= k; o[1] *= k; o[2] *= k;
+  },
+
+  nubLava(x, y, z, lat, lon, o) {
+    const n = fbm(x * 2.2 + 1, y * 2.2, z * 2.2, 5);
+    const crack = 1 - sstep(0, 0.05, Math.abs(fbm(x * 3.4 + 7, y * 3.4, z * 3.4, 4) - 0.5));
+    const crack2 = 1 - sstep(0, 0.04, Math.abs(fbm(x * 7 + 2, y * 7, z * 7, 3) - 0.5));
+    const c = clamp(Math.max(crack, crack2 * 0.7));
+    mix(o, [0.05, 0.035, 0.04], [0.2, 0.14, 0.13], n);
+    mix(o, o.slice(0, 3), [1, 0.42 + 0.2 * n, 0.08], c);
+    o[3] = clamp(0.5 + (n - 0.5) * 0.6 - c * 0.2);
+    o[4] = c; // glows by itself
+  },
+
+  nubOcean(x, y, z, lat, lon, o) {
+    const el = fbm(x * 1.8 + 13, y * 1.8, z * 1.8, 6);
+    const al = Math.abs(lat) / (Math.PI / 2);
+    const sea = 0.56;
+    let h;
+    if (el < sea) {
+      const d = clamp((sea - el) / 0.2);
+      grad(o, [[0, [0.1, 0.58, 0.72]], [0.25, [0.1, 0.26, 0.68]], [1, [0.04, 0.02, 0.28]]], d);
+      h = 0.3 * (1 - d);
+      // glowing coral reefs along the shallow coasts
+      const reef = sstep(0.55, 0.62, fbm(x * 26, y * 26, z * 26, 2)) * sstep(0.45, 0.8, 1 - d);
+      o[4] = reef;
+    } else {
+      const e = clamp((el - sea) / 0.22);
+      mix(o, [0.62, 0.44, 0.78], [0.92, 0.8, 0.96], e);
+      h = 0.45 + e * 0.5;
+    }
+    const ice = sstep(0.8, 0.88, al + (fbm(x * 7, y * 7, z * 7, 3) - 0.5) * 0.12);
+    if (ice > 0) { mix(o, o.slice(0, 3), [0.9, 0.95, 1], ice); o[4] *= 1 - ice; h = 0.6; }
+    o[3] = h;
+  },
+
+  nubDesert(x, y, z, lat, lon, o) {
+    const n = fbm(x * 2.2 + 5, y * 3, z * 2.2, 6);
+    const dunes = 0.5 + 0.5 * Math.sin(x * 9 + z * 6 + n * 7);
+    const t = clamp(n * 0.9 + dunes * 0.22);
+    grad(o, [[0, [0.5, 0.28, 0.14]], [0.5, [0.82, 0.58, 0.34]], [1, [0.96, 0.82, 0.58]]], t);
+    const cap = sstep(0.82, 0.9, Math.abs(lat) / (Math.PI / 2) + (fbm(x * 8, y * 8, z * 8, 3) - 0.5) * 0.1);
+    mix(o, o.slice(0, 3), [0.82, 0.92, 1], cap);
+    o[3] = t;
+  },
+
+  nubGas(x, y, z, lat, lon, o) {
+    const warp = fbm(x * 3, y * 3 + 1, z * 3, 4) - 0.5;
+    const turb = fbm(x * 6, y * 20, z * 6, 4);
+    const t = clamp(0.5 + 0.28 * Math.sin((lat + warp * 0.2) * 15) + (turb - 0.5) * 0.7);
+    grad(o, [[0, [0.04, 0.22, 0.3]], [0.3, [0.1, 0.52, 0.54]], [0.6, [0.38, 0.86, 0.78]], [1, [0.85, 0.98, 0.9]]], t);
+    // the "Green Eye" storm
+    const dl = wrapPi(lon - 2.6);
+    const ex = (dl * Math.cos(lat)) / 0.3, ey = (lat + 0.32) / 0.13;
+    const r2 = ex * ex + ey * ey;
+    if (r2 < 1.5) mix(o, o.slice(0, 3), [0.5 + 0.3 * Math.sin(r2 * 6), 1, 0.55], sstep(1.5, 0.4, r2) * 0.85);
+  },
 };
 
 const RK = {
+  nubDark: rocky({ c1: [0.1, 0.08, 0.14], c2: [0.42, 0.36, 0.5], seed: 61, cs: 6, cp: 0.5 }),
+  nubMoon: rocky({ c1: [0.5, 0.58, 0.78], c2: [0.92, 0.95, 1], seed: 51, cs: 5, cp: 0.3, contrast: 0.9 }),
+  nubMoon2: rocky({ c1: [0.28, 0.14, 0.11], c2: [0.74, 0.46, 0.36], seed: 57, cs: 6, cp: 0.45 }),
   mercury: rocky({ c1: [0.3, 0.28, 0.27], c2: [0.7, 0.65, 0.6], seed: 3, cs: 6, cp: 0.45, contrast: 1.2 }),
   moon: rocky({ c1: [0.34, 0.34, 0.34], c2: [0.8, 0.79, 0.77], seed: 8, cs: 6, cp: 0.4, contrast: 1.2 }),
   ceres: rocky({ c1: [0.26, 0.25, 0.24], c2: [0.58, 0.56, 0.52], seed: 5, cs: 7, cp: 0.5 }),
@@ -307,7 +380,27 @@ const JOBS = [
   ['charon', 256, 128, RK.charon, { bump: true }, 'Cooling Charon'],
   ['rockmoon', 256, 128, RK.rockmoon, { bump: true }, 'Chipping small moons'],
   ['sky', 1024, 512, skyGen, {}, 'Scattering the Milky Way'],
+  ['nubStar', 1024, 512, GEN.nubStar, {}, 'Kindling Nibiru Prime'],
+  ['nubLava', 512, 256, GEN.nubLava, { lights: true, lightTint: [1, 0.55, 0.18] }, 'Melting Embera'],
+  ['nubOcean', 1024, 512, GEN.nubOcean, { lights: true, lightTint: [0.4, 0.95, 1] }, 'Flooding Nibiru with violet seas'],
+  ['nubDesert', 512, 256, GEN.nubDesert, {}, 'Dusting Ossa'],
+  ['nubGas', 1024, 512, GEN.nubGas, {}, 'Swirling Titanos'],
+  ['nubDark', 256, 128, RK.nubDark, { bump: true }, 'Freezing Cinder'],
+  ['nubMoon', 256, 128, RK.nubMoon, { bump: true }, 'Shaping Lumen and Gala'],
+  ['nubMoon2', 256, 128, RK.nubMoon2, { bump: true }, 'Rusting Vesper and Murk'],
+  ['nubSky', 1024, 512, nubSkyGen, {}, 'Painting the Nibiru sky'],
 ];
+
+// the Nibiru sky: a teal and violet nebula band, a different part of the galaxy
+function nubSkyGen(x, y, z, lat, lon, o) {
+  const band = Math.exp(-Math.pow((lat - 0.1 * Math.sin(lon * 2)) / 0.26, 2));
+  const n = fbm(x * 3 + 8, y * 3, z * 3 + 4, 5);
+  const dust = fbm(x * 8, y * 12 + 9, z * 8, 4);
+  const haze = fbm(x * 2 + 40, y * 2, z * 2, 4);
+  const v = band * (0.35 + 1.0 * n) * (1 - 0.7 * sstep(0.52, 0.7, dust) * band) + 0.1 * sstep(0.45, 0.75, haze);
+  mix(o, [0.15, 0.7, 0.8], [0.7, 0.35, 0.9], clamp(n * 1.2 + haze * 0.4));
+  o[0] *= v * 0.6; o[1] *= v * 0.6; o[2] *= v * 0.6;
+}
 
 function skyGen(x, y, z, lat, lon, o) {
   const band = Math.exp(-Math.pow(lat / 0.2, 2));
@@ -439,7 +532,7 @@ export function makeRingTexture(kind) {
     const t = i / (w - 1);
     let a = 0, br = 1;
     const ripple = 0.72 + 0.28 * noise3(t * 150, 1.3, 0) + 0.12 * Math.sin(t * 700);
-    if (kind === 'saturn') {
+    if (kind === 'saturn' || kind === 'titanos') {
       const r = 1.24 + t * (2.32 - 1.24);
       const band = (a0, a1, v, feather = 0.015) => v * sstep(a0 - feather, a0 + feather, r) * (1 - sstep(a1 - feather, a1 + feather, r));
       a += band(1.24, 1.53, 0.2, 0.03);
@@ -463,9 +556,10 @@ export function makeRingTexture(kind) {
     }
     for (let j = 0; j < 4; j++) {
       const k = (j * w + i) * 4;
-      img.data[k] = 215 * br;
-      img.data[k + 1] = 195 * br;
-      img.data[k + 2] = 160 * br;
+      const tint = kind === 'titanos' ? [165, 232, 224] : [215, 195, 160];
+      img.data[k] = tint[0] * br;
+      img.data[k + 1] = tint[1] * br;
+      img.data[k + 2] = tint[2] * br;
       img.data[k + 3] = clamp(a) * 255;
     }
   }
