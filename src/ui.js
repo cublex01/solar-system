@@ -5,6 +5,7 @@ import { findEclipses, moonPhase } from './astro.js';
 import { createAmbient, narrator } from './audio.js';
 import { initOrigins } from './origins.js';
 import { initSearch } from './search.js';
+import { initSettings, registerOffline } from './settings.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -106,6 +107,7 @@ export function initTools(api) {
     gates: () => openGates(),
     origins: () => api.openOrigins && api.openOrigins(),
     search: () => api.openSearch && api.openSearch(),
+    settings: () => api.openSettings && api.openSettings(),
   };
   menu.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
@@ -129,6 +131,8 @@ export function initTools(api) {
   api.narrator = narrator;
   api.ambient = ambient;
   initOrigins(api);
+  initSettings(api);
+  registerOffline();
   initSearch(api, { timeline: () => toggleTimeline(), tour: () => startTour() });
 
   function speakBody(b, onend) {
@@ -146,6 +150,7 @@ export function initTools(api) {
   function closeModal() { modal.classList.add('hidden'); mbody.innerHTML = ''; }
   modal.addEventListener('click', (e) => { if (e.target === modal || e.target.closest('.m-close')) closeModal(); });
   api.closeModal = closeModal;
+  api.openModal = openModal;
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) { e.stopImmediatePropagation(); closeModal(); } }, true);
 
   // ---------- guided tour ----------

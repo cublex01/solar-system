@@ -106,3 +106,15 @@ body:has(#surfaceHud:not(.hidden)) .bottom { opacity: 0; pointer-events: none; }
 .s-foot { padding: 9px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11.5px; }
 body.in-origins .search { display: none; }
 @media (max-width: 760px) { .s-foot { display: none; } .s-row input { font-size: 16px; } .search { padding-top: 70px; } }
+
+/* ===== settings ===== */
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.set-row b { display: block; font: 600 15px var(--display); }
+.set-row small { display: block; margin-top: 3px; max-width: 320px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.set-seg { display: inline-flex; flex: none; padding: 3px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.05); }
+.set-seg button { padding: 7px 11px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 12.5px; cursor: pointer; }
+.set-seg button.on { background: rgba(255, 255, 255, 0.16); color: var(--text); }
+.set-note { color: var(--muted); font-size: 12.5px; }
+.set-foot { padding-top: 14px; text-align: right; }
+body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation-duration: 0.001s !important; transition-duration: 0.001s !important; }
+@media (max-width: 560px) { .set-row { flex-direction: column; align-items: flex-start; } }

@@ -1,0 +1,14 @@
+{
+  "name": "Solar System 3D",
+  "short_name": "Solar System",
+  "description": "An interactive 3D solar system with narrated stories of how everything began.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#05070f",
+  "theme_color": "#05070f",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

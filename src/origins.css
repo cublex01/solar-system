@@ -15,7 +15,7 @@
 .o-x:hover { background: rgba(255, 255, 255, 0.18); }
 .o-scale { align-self: center; padding: 3px 12px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 999px; background: rgba(0, 0, 0, 0.45); color: #ffe9bd; font: 500 12px var(--font); letter-spacing: 0.04em; }
 .o-scale:empty { display: none; }
-.o-cap { margin: 0 auto; min-height: 2.9em; max-width: 780px; text-align: center; font: 500 clamp(14px, 2.1vw, 18px)/1.5 var(--font); color: #f6f3ea; text-shadow: 0 2px 10px #000; opacity: 0; }
+.o-cap { margin: 0 auto; min-height: 2.9em; max-width: 780px; text-align: center; font: 500 calc(clamp(14px, 2.1vw, 18px) * var(--cap-scale, 1))/1.5 var(--font); color: #f6f3ea; text-shadow: 0 2px 10px #000; opacity: 0; }
 .o-cap.in { animation: ocap 0.6s ease forwards; }
 @keyframes ocap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .o-ctl { display: flex; align-items: center; justify-content: center; gap: 10px; max-width: 780px; width: 100%; margin: 0 auto; }
@@ -107,3 +107,7 @@ body.in-origins .topbar, body.in-origins .bottom, body.in-origins .panel, body.i
   .o-title { top: 34%; }
 }
 @media (prefers-reduced-motion: reduce) { .o-title, .o-bar, .o-cap.in { transition: none; animation: none; opacity: 1; } }
+
+/* reduced motion */
+body.reduce-motion .o-title, body.reduce-motion .o-bar, body.reduce-motion .o-cap.in { transition: none !important; animation: none !important; opacity: 1; }
+body.reduce-motion .o-title:not(.show) { opacity: 0; }

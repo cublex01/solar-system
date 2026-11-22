@@ -30,7 +30,7 @@ export function initOrigins(api) {
   let J = null, idx = 0, t = 0, paused = false, open = false, raf = 0, last = 0, leaving = null, narrDone = true, voice = true;
   let sceneVeil = 0, music = null, mainWasOn = false, titleTimer = 0, speakTimer = 0, ended = false, capParts = [];
   let prevSpeaking = null;
-  let pr = 0, prMax = 1.6, dtS = 0.016, warm = 0, perfAcc = 0, perfN = 0;
+  let pr = 0, prMax = 1.6, prCap = 1.6, dtS = 0.016, warm = 0, perfAcc = 0, perfN = 0;
 
   root.innerHTML = `
     <canvas id="oCanvas"></canvas>
@@ -70,7 +70,7 @@ export function initOrigins(api) {
   function resize() {
     if (!ren) return;
     const w = innerWidth, h = innerHeight;
-    prMax = Math.min(devicePixelRatio || 1, 1.6); pr = Math.min(pr || prMax, prMax);
+    prMax = Math.min(devicePixelRatio || 1, prCap); pr = Math.min(pr || prMax, prMax);
     ren.setPixelRatio(pr); ren.setSize(w, h, false); comp.setPixelRatio(pr); comp.setSize(w, h);
     cam.aspect = w / h; cam.updateProjectionMatrix();
   }
@@ -290,4 +290,5 @@ export function initOrigins(api) {
   };
   api.originsSeek = (sec) => { t = sec; }; // used for testing
   api.originsOpen = () => open;
+  api.setOriginsCap = (cap) => { prCap = cap; pr = 0; resize(); };
 }

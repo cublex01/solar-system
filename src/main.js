@@ -53,7 +53,8 @@ window.__solar = { api }; // handy for debugging in the browser console
 const canvas = $('#scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 let pixelRatio = Math.min(devicePixelRatio, 2);
-const maxPixelRatio = pixelRatio;
+let maxPixelRatio = pixelRatio;
+const deviceMaxPR = pixelRatio;
 renderer.setPixelRatio(pixelRatio);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -2483,6 +2484,8 @@ api.travel = () => enterPortal(realm === 'sol' ? byId.wormhole : byId.returngate
 api.travelState = () => ({ phase: travel ? travel.phase : null, realm });
 api.realm = () => realm;
 api.setQuality = (pr) => { pixelRatio = pr; resize(); };
+// the Settings panel caps how many pixels the main scene may render
+api.setMaxQuality = (cap) => { maxPixelRatio = Math.min(deviceMaxPR, cap); pixelRatio = Math.min(pixelRatio, maxPixelRatio); resize(); };
 
 // ---------- boot ----------
 async function boot() {
