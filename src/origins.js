@@ -15,6 +15,7 @@ import './origins-scenes6.js';
 import './origins-scenes7.js';
 import './origins-scenes8.js';
 import './origins-scenes9.js';
+import './origins-scenes10.js';
 import { disposeScene, sstep } from './origins-kit.js';
 import { createAmbient, MOODS, originsSfx, narrator } from './audio.js';
 

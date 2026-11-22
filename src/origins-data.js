@@ -305,6 +305,25 @@ export const JOURNEYS = {
         about: 'What remains depends on the mass. The collapsed core of a massive star can become a neutron star, as dense as an atomic nucleus. A still heavier core collapses into a black hole, where gravity is so strong that not even light escapes, and the light of stars behind it is bent.', fact: '' },
     ],
   },
+
+  exo: {
+    id: 'exo', name: 'Exoplanets', title: 'Worlds around other stars', color: '#7ee0c8',
+    blurb: 'How we find planets around other stars, and what we know about Proxima b, TRAPPIST-1, Kepler-452b and stranger worlds. Six chapters. Pictures are artist’s impressions.',
+    chapters: [
+      { id: 'o-exo-1', short: 'Find', scene: 'transit', name: 'Shadows of other worlds', tagline: 'The transit method', ref: 'Detecting exoplanets',
+        about: 'Since 1995, astronomers have found thousands of planets around other stars, called exoplanets. Many are found by watching a star dim slightly as a planet crosses in front of it, a method called the transit. From the size and timing of the dip, scientists work out the planet’s size and its orbit.', fact: '' },
+      { id: 'o-exo-2', short: 'Near', scene: 'proxima', name: 'Proxima b', tagline: 'The nearest known exoplanet', ref: 'Proxima Centauri b',
+        about: 'The nearest star to the Sun, Proxima Centauri, is a small red dwarf just over four light-years away. In 2016, astronomers announced a planet, Proxima b, orbiting it every eleven days, in the zone where liquid water could exist. Its star flares often, so whether it could support life is an open question.', fact: '' },
+      { id: 'o-exo-3', short: 'Seven', scene: 'trappist', name: 'TRAPPIST-1', tagline: 'Seven Earth-sized worlds', ref: 'TRAPPIST-1 system',
+        about: 'About forty light-years away, a dim red star called TRAPPIST-1 has seven Earth-sized planets, packed closer together than Mercury is to our Sun. Several lie in the habitable zone. Seen from one of them, its neighbours could appear larger than our Moon does.', fact: '' },
+      { id: 'o-exo-4', short: 'Cousin', scene: 'kepler452', name: 'A cousin of Earth?', tagline: 'Kepler-452b', ref: 'Kepler-452b',
+        about: 'Kepler-452b, about fourteen hundred light-years away, orbits a Sun-like star every three hundred and eighty-five days, close to our own year. It is about sixty percent wider than Earth, so it may be rocky, or it may be a small gas world. We only know its size and its orbit.', fact: '' },
+      { id: 'o-exo-5', short: 'Strange', scene: 'hotjupiter', name: 'Strange worlds', tagline: 'Hot Jupiters and more', ref: 'Exoplanet diversity',
+        about: 'Exoplanets are more varied than anything in our own solar system. Hot Jupiters are giant planets that orbit their stars in just days, with temperatures of thousands of degrees. Others are covered in lava, or may have deep oceans. Some even orbit two suns.', fact: '' },
+      { id: 'o-exo-6', short: 'Life?', scene: 'exospectrum', name: 'Looking for life', tagline: 'Reading a planet’s atmosphere', ref: 'Transmission spectroscopy',
+        about: 'Telescopes like the James Webb Space Telescope can split a planet’s light into a spectrum, as it passes in front of its star, to find gases in its atmosphere. Finding oxygen, methane and water together would be intriguing, but astronomers would have to rule out explanations without life. So far, we have not found life beyond Earth.', fact: '' },
+    ],
+  },
 };
 
 export const ORIGIN_CHAPTERS = Object.values(JOURNEYS).flatMap((j) => j.chapters);
