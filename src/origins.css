@@ -69,6 +69,7 @@
 .o-card-art.voyager { background: radial-gradient(circle at 80% 30%, #9ad0ff 0, #2a3a7a 20%, #03040e 70%); }
 .o-card-art.cassini { background: radial-gradient(ellipse at 50% 50%, #e8c88a 0, #b89a64 18%, #2a1e10 45%, #03040e 80%); }
 .o-card-art.scale { background: radial-gradient(circle at 50% 50%, #fff 0, #9ad0ff 4%, transparent 5%), radial-gradient(circle at 50% 50%, transparent 12%, #4a6ab8 13% 14%, transparent 15% 28%, #4a6ab8 29% 30%, transparent 31% 46%, #6a4ab8 47% 48%, transparent 49%), #04061a; }
+.o-card-art.star { background: radial-gradient(circle at 50% 50%, #fff 0, #ffd27a 8%, #ff7a2a 22%, #5a1a3a 50%, #05040e 85%); }
 .o-card-art.quran { background: radial-gradient(circle at 50% 120%, #b8ffe6 0, #3fb59a 22%, #12405a 55%, #060c1c 100%); }
 .o-card-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .o-card small { color: var(--c); font: 600 10.5px var(--display); letter-spacing: 0.14em; text-transform: uppercase; }

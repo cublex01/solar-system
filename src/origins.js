@@ -14,6 +14,7 @@ import './origins-scenes5.js';
 import './origins-scenes6.js';
 import './origins-scenes7.js';
 import './origins-scenes8.js';
+import './origins-scenes9.js';
 import { disposeScene, sstep } from './origins-kit.js';
 import { createAmbient, MOODS, originsSfx, narrator } from './audio.js';
 
@@ -287,6 +288,5 @@ export function initOrigins(api) {
     if (jid && JOURNEYS[jid]) start(jid, chapter); else showMenu();
   };
   api.originsSeek = (sec) => { t = sec; }; // used for testing
-  api.originsDebug = () => ({ scene, cam: cam.position.toArray(), n: scene.children.length, upd: !!upd, t });
   api.originsOpen = () => open;
 }

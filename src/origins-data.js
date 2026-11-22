@@ -286,6 +286,25 @@ export const JOURNEYS = {
         about: 'Now dive the other way. A single atom is about a tenth of a billionth of a metre across, and mostly empty space. At its heart sits a nucleus, a hundred thousand times smaller than the atom, made of protons and neutrons, with a cloud of electrons around it.', fact: '' },
     ],
   },
+
+  star: {
+    id: 'star', name: 'Life of a star', title: 'The life of a star', color: '#ffd27a',
+    blurb: 'From a cloud of gas to a new star, a long quiet life, and a dramatic end as a supernova, a neutron star or a black hole. Six chapters. Real physics, schematic pictures.',
+    chapters: [
+      { id: 'o-str-1', short: 'Birth', scene: 'nebulacollapse', name: 'A cloud of gas', tagline: 'A nebula collapses', ref: 'Star formation',
+        about: 'Every star begins in a nebula, a vast cloud of hydrogen and dust, light-years wide. Where the cloud is slightly denser, gravity pulls it inward. As it collapses, it spins faster and heats up, flattening into a disc with a hot, dense core at its centre.', fact: '' },
+      { id: 'o-str-2', short: 'Ignition', scene: 'starignites', name: 'A star is born', tagline: 'Fusion begins', ref: 'Nuclear fusion',
+        about: 'When the core reaches about ten million degrees, hydrogen atoms begin to fuse into helium, releasing enormous energy. The outward push of fusion balances the inward pull of gravity, and a star switches on. The leftover gas blows away, and young planets may remain in the disc.', fact: '' },
+      { id: 'o-str-3', short: 'Life', scene: 'mainsequence', name: 'The long middle', tagline: 'The main sequence', ref: 'Stellar lifetimes',
+        about: 'Most of a star’s life is spent steadily fusing hydrogen. Our Sun has done this for about four and a half billion years, and has about five billion left. Small stars burn slowly and can last for trillions of years, while massive stars burn fast and live only a few million.', fact: '' },
+      { id: 'o-str-4', short: 'Giant', scene: 'giantstar', name: 'Running out of fuel', tagline: 'Giants and supergiants', ref: 'Post-main-sequence',
+        about: 'When the hydrogen in the core runs out, the core shrinks and heats, and the outer layers swell. A star like the Sun becomes a red giant. A far more massive star becomes a supergiant, with onion-like layers fusing heavier and heavier elements, up to iron.', fact: '' },
+      { id: 'o-str-5', short: 'Death', scene: 'supernova', name: 'A star explodes', tagline: 'A supernova', ref: 'Core-collapse supernova',
+        about: 'Iron cannot release energy by fusion. When a massive star’s iron core can no longer hold itself up, it collapses in a fraction of a second, and the outer layers rebound in a supernova, briefly rivalling a whole galaxy in brightness. These explosions forge and scatter many of the elements we are made of.', fact: '' },
+      { id: 'o-str-6', short: 'Remnant', scene: 'blackhole', name: 'What is left', tagline: 'Neutron stars and black holes', ref: 'Compact remnants',
+        about: 'What remains depends on the mass. The collapsed core of a massive star can become a neutron star, as dense as an atomic nucleus. A still heavier core collapses into a black hole, where gravity is so strong that not even light escapes, and the light of stars behind it is bent.', fact: '' },
+    ],
+  },
 };
 
 export const ORIGIN_CHAPTERS = Object.values(JOURNEYS).flatMap((j) => j.chapters);
