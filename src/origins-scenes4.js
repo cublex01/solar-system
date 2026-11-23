@@ -184,7 +184,7 @@ SCENES.ginnungagap = (c) => {
   scene.add(ice, fire);
   const ib = Float32Array.from(ice.geometry.attributes.position.array), fb = Float32Array.from(fire.geometry.attributes.position.array);
   const iceG = glow(0x8ad0ff, 40, 0.5, 1.1), fireG = glow(0xff6a20, 40, 0.5, 1.2); iceG.position.set(-22, 0, -10); fireG.position.set(22, 0, -10); scene.add(iceG, fireG);
-  const steam = []; for (let i = 0; i < 24; i++) { const s = puff(0xe8f0ff, 14, 0.2); s.userData = { a: r() * 6.28, h: r() }; steam.push(s); scene.add(s); }
+  const steam = []; for (let i = 0; i < 40; i++) { const s = puff(i % 2 ? 0xcfe2ff : 0xffd8c0, 7 + r() * 9, 0.1); s.userData = { a: r() * 6.28, h: r(), sx: 3 + r() * 9 }; steam.push(s); scene.add(s); }
   const drips = cloud(160, () => {}, { size: 0.2, color: 0xaee4ff, op: 0.8 }); scene.add(drips);
   const dd = Array.from({ length: 160 }, () => ({ o: r(), x: (r() - 0.5) * 8, z: (r() - 0.5) * 6 - 8, s: 0.5 + r() * 0.5 }));
   let sh = false;
@@ -195,7 +195,7 @@ SCENES.ginnungagap = (c) => {
       fp.setXYZ(i, fb[i * 3] - k * 12 + Math.cos(t * 0.3 + i) * 0.6, fb[i * 3 + 1] + ((t * 0.8 + i * 0.01) % 6) * 0.3, fb[i * 3 + 2]);
     }
     ip.needsUpdate = fp.needsUpdate = true;
-    steam.forEach((s) => { const u = s.userData; s.position.set(Math.sin(t * 0.2 + u.a) * 5, -4 + ((t * 0.5 + u.h * 8) % 8), -8 + Math.cos(u.a) * 3); s.material.opacity = 0.2 * sstep(0.2, 0.7, p); });
+    steam.forEach((s) => { const u = s.userData, k = (t * 0.05 + u.h) % 1; s.position.set(Math.sin(t * 0.15 + u.a) * u.sx, -5 + k * 10, -8 + Math.cos(u.a) * 4); s.material.opacity = 0.11 * sstep(0.2, 0.7, p) * Math.sin(k * Math.PI); });
     const dp = drips.geometry.attributes.position;
     for (let i = 0; i < 160; i++) { const d = dd[i], q = (d.o + t * 0.3 * d.s) % 1; dp.setXYZ(i, d.x, 6 - q * 12, d.z); }
     dp.needsUpdate = true; drips.material.opacity = sstep(0.4, 0.8, p);

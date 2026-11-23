@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import {
   clamp, sstep, lerp, ease, rng, col, glow, raySprite, puff, cloud, unitDir, skyDome, sea, terrain, forest, animal,
-  glowMat, figure, column, planet, fbm2,
+  glowMat, figure, column, planet, fbm2, softBeam,
 } from './origins-kit.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -664,7 +664,7 @@ SCENES.garden = (c) => {
   // animals
   const an = [[0xb98a56, 1.1, 0.5], [0xd0c8b0, 1.0, 0.9], [0x8a6a44, 1.3, 0.4], [0xc8a070, 0.9, 0.55], [0xe0d8c0, 0.7, 0.3], [0x9a7048, 1.0, 0.5]].map(([cc, s, l], i) => { const a = animal(cc, s * 1.2, l); scene.add(a.root); return { a, ph: i * 1.1, rr: 6 + i * 1.8, sp: 0.04 + i * 0.006 }; });
   // the light of the Creator: a soft beam from above, never a figure
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 3, 40, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  const beam = softBeam(0.4, 3, 40);
   beam.position.set(3, y0 + 20, 2); scene.add(beam);
   const mat = glowMat(0xffd89a, 1.1), mat2 = glowMat(0xffe2c8, 1.1);
   const adam = figure(mat, 1.85), eve = figure(mat2, 1.7);
@@ -814,7 +814,7 @@ SCENES.clay = (c) => {
   const mat = new THREE.MeshStandardMaterial({ color: 0x7a4a2a, roughness: 0.75, emissive: 0xffa030, emissiveIntensity: 0, transparent: true });
   const lump = new THREE.Mesh(geo, mat); scene.add(lump);
   const key = new THREE.DirectionalLight(0xffe2b0, 2.4); key.position.set(-6, 12, 5); scene.add(key, new THREE.HemisphereLight(0x6a5040, 0x1a0e08, 0.6));
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 4, 40, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe8c0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  const beam = softBeam(0.5, 4, 40, 0xffe8c0);
   beam.position.y = 20; scene.add(beam);
   const col1 = column(0xfff0c0, 4.4, 0.55, 1.1); scene.add(col1.root); col1.setOp(0);
   const r = rng(141), motes = cloud(260, (i, o) => { o.x = (r() - 0.5) * 14; o.y = r() * 10; o.z = (r() - 0.5) * 14; }, { size: 0.08, color: 0xffd8a0, op: 0.6 }); scene.add(motes);

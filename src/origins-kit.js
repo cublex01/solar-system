@@ -419,6 +419,19 @@ void main(){
   return { root, mesh, atm, u, sun: u.uSun.value };
 }
 
+
+// a soft beam of light: it fades toward the ground, toward its sides and at the top, so it never shows a hard edge
+export function softBeam(r0, r1, h, color = 0xfff0c8) {
+  const u = { uColor: { value: col(color) }, uOp: { value: 0 } };
+  const m = new THREE.ShaderMaterial({
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: u,
+    vertexShader: 'varying vec3 vN,vV; varying float vH; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); vH=position.y/' + h.toFixed(3) + '+.5; gl_Position=projectionMatrix*mv; }',
+    fragmentShader: 'uniform vec3 uColor; uniform float uOp; varying vec3 vN,vV; varying float vH; void main(){ float f=pow(abs(dot(normalize(vN),normalize(vV))),1.8); float v=smoothstep(0.,.4,vH)*(0.3+0.7*smoothstep(1.,.4,vH)); gl_FragColor=vec4(uColor*(.6+.6*f),f*v*uOp*1.7); }',
+  });
+  Object.defineProperty(m, 'opacity', { get() { return u.uOp.value; }, set(v) { u.uOp.value = v; }, configurable: true });
+  return new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 32, 1, true), m);
+}
+
 export function disposeScene(scene) {
   scene.traverse((o) => {
     if (o.geometry) o.geometry.dispose();

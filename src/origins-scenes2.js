@@ -1,11 +1,11 @@
 // Genesis, day six, in four clear scenes: the animals, man formed from the dust, the Garden of Eden, and Eve.
 // Figures are faceless silhouettes and God is only ever light.
 import * as THREE from 'three';
-import { clamp, sstep, lerp, ease, rng, glow, cloud, unitDir, animal, glowMat, figure } from './origins-kit.js';
+import { clamp, sstep, lerp, ease, rng, glow, cloud, unitDir, animal, glowMat, figure, softBeam } from './origins-kit.js';
 import { SCENE_BUILDERS as SCENES, sunSprite, landscape, tick } from './origins-scenes.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const beamMesh = (r0, r1, h) => new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+const beamMesh = (r0, r1, h) => softBeam(r0, r1, h);
 const ringSet = (scene, x, y, z) => Array.from({ length: 3 }, () => { const m = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 48), new THREE.MeshBasicMaterial({ color: 0xffe0a0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.1, z); scene.add(m); return m; });
 const pulse = (rings, k0, p) => rings.forEach((m, i) => { const k = clamp((sstep(k0, 1, p) * 3 - i * 0.6) / 1.6, 0, 1); m.scale.setScalar(0.4 + k * 9); m.material.opacity = (1 - k) * 0.5 * (p > k0 ? 1 : 0); });
 

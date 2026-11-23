@@ -89,7 +89,7 @@ SCENES.atumgods = (c) => {
     if (!sh && p > 0.15) { sh = true; c.sfx('shimmer'); }
     const a = lerp(Math.PI * 0.95, Math.PI * 0.05, sstep(0.5, 1, p));
     sun.position.set(Math.cos(a) * 14, nut.position.y + Math.sin(a) * 14 + 0.2, 0); sun.material.opacity = sstep(0.45, 0.7, p);
-    camera.position.set(Math.sin(p * 0.4) * 8, 9, 34); camera.lookAt(0, 7 + lift * 4, 0);
+    const zz = camera.aspect < 1 ? 1.5 : 1; camera.position.set(Math.sin(p * 0.4) * 8 * zz, 12 * zz, 46 * zz); camera.lookAt(0, 12 + lift * 3, 0);
   };
 };
 
