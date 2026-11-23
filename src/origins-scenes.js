@@ -811,7 +811,10 @@ SCENES.clay = (c) => {
   const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshStandardMaterial({ color: 0x4a3020, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; scene.add(ground);
   const geo = new THREE.SphereGeometry(1, 72, 48), base = Float32Array.from(geo.attributes.position.array);
-  const mat = new THREE.MeshStandardMaterial({ color: 0x7a4a2a, roughness: 0.75, emissive: 0xffa030, emissiveIntensity: 0, transparent: true });
+  const cc = new Float32Array(geo.attributes.position.count * 3), c1 = new THREE.Color(0x4e2c18), c2 = new THREE.Color(0x9a6238), ct = new THREE.Color();
+  for (let i = 0; i < geo.attributes.position.count; i++) { const n = fbm2(base[i * 3] * 3.1 + 2, base[i * 3 + 1] * 3.1 + base[i * 3 + 2] * 2.3, 7); ct.copy(c1).lerp(c2, n * n * 1.6); cc.set([ct.r, ct.g, ct.b], i * 3); }
+  geo.setAttribute('color', new THREE.BufferAttribute(cc, 3));
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.82, emissive: 0xffa030, emissiveIntensity: 0, transparent: true });
   const lump = new THREE.Mesh(geo, mat); scene.add(lump);
   const key = new THREE.DirectionalLight(0xffe2b0, 2.4); key.position.set(-6, 12, 5); scene.add(key, new THREE.HemisphereLight(0x6a5040, 0x1a0e08, 0.6));
   const beam = softBeam(0.5, 4, 40, 0xffe8c0);
@@ -823,7 +826,7 @@ SCENES.clay = (c) => {
   return (p, t) => {
     sky.mesh.position.copy(camera.position); sky.u.uTime.value = t; col1.mat.uniforms.uTime.value = t;
     const stretch = ease(sstep(0.1, 0.62, p)), smooth = 1 - ease(sstep(0.1, 0.55, p)) * 0.85;
-    for (let i = 0; i < pos.count; i++) { const x = base[i * 3], y = base[i * 3 + 1], z = base[i * 3 + 2]; const n = (fbm2(x * 1.7 + 4, y * 1.7 + z * 1.2, 3) - 0.5) * 0.7 * smooth; const k = 1 + n; pos.setXYZ(i, x * k * (1.25 - stretch * 0.45), (y * k * (0.8 + stretch * 1.0)) + (0.8 + stretch * 0.9) , z * k * (1.1 - stretch * 0.35)); }
+    for (let i = 0; i < pos.count; i++) { const x = base[i * 3], y = base[i * 3 + 1], z = base[i * 3 + 2]; const n = (fbm2(x * 1.7 + 4, y * 1.7 + z * 1.2, 3) - 0.5) * 0.7 * smooth + (fbm2(x * 5 + 1, y * 5 + z * 4, 9) - 0.5) * 0.16 * smooth; const k = 1 + n; pos.setXYZ(i, x * k * (1.25 - stretch * 0.45), (y * k * (0.8 + stretch * 1.0)) + (0.8 + stretch * 0.9) , z * k * (1.1 - stretch * 0.35)); }
     pos.needsUpdate = true; geo.computeVertexNormals();
     const pk = sstep(0.5, 0.78, p);
     mat.emissiveIntensity = pk * 1.6; mat.opacity = 1 - sstep(0.74, 0.92, p);

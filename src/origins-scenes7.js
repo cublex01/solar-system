@@ -146,20 +146,20 @@ function plutoMap() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d'), r = rng(12);
   x.fillStyle = '#a08468'; x.fillRect(0, 0, 512, 256);
   for (let i = 0; i < 400; i++) { x.fillStyle = `rgba(${90 + r() * 80},${70 + r() * 60},${50 + r() * 40},0.35)`; x.beginPath(); x.ellipse(r() * 512, r() * 256, 4 + r() * 24, 2 + r() * 10, 0, 0, 6.3); x.fill(); }
-  x.fillStyle = '#f0e6d8'; x.beginPath(); // the heart-shaped plain
+  x.fillStyle = '#f6efe2'; x.beginPath(); // the heart-shaped plain
   x.moveTo(300, 150); x.bezierCurveTo(250, 100, 270, 60, 320, 85); x.bezierCurveTo(350, 60, 395, 100, 345, 150); x.bezierCurveTo(335, 175, 315, 185, 300, 150); x.fill();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 SCENES.nhPluto = (c) => {
   const { scene, camera } = c;
   scene.background = C(0x010208); starfield(scene, 1500, 400); sunLight(scene, 3, [-10, 6, 30]);
-  const pl = new THREE.Mesh(new THREE.SphereGeometry(5, 64, 48), new THREE.MeshStandardMaterial({ map: plutoMap(), roughness: 1 })); pl.rotation.y = 2.2; scene.add(pl);
+  const pl = new THREE.Mesh(new THREE.SphereGeometry(5, 64, 48), new THREE.MeshStandardMaterial({ map: plutoMap(), roughness: 1 })); pl.rotation.y = -2.356; scene.add(pl);
   const haze = new THREE.Mesh(new THREE.SphereGeometry(5.25, 48, 32), new THREE.ShaderMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, uniforms: { uC: { value: col(0x6aa0ff, 1.2) } }, vertexShader: 'varying vec3 vN,vV; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }', fragmentShader: 'uniform vec3 uC; varying vec3 vN,vV; void main(){ float f=pow(1.-max(dot(normalize(vN),normalize(vV)),0.),2.6); gl_FragColor=vec4(uC*f,f*.7); }' })); scene.add(haze);
   const ch = planet(2.4, { mode: 1, seed: 9, base: 0x8a8480 }); ch.atm.visible = false; ch.sun.set(-10, 6, 30); ch.root.position.set(-14, 3, -8); scene.add(ch.root);
   const ship = probe(0.7); scene.add(ship);
   let sh = false;
   return (p, t) => {
-    pl.rotation.y = 2.2 + t * 0.03; ch.mesh.rotation.y = t * 0.03;
+    pl.rotation.y = -2.356 + Math.sin(t * 0.12) * 0.28; ch.mesh.rotation.y = t * 0.03; c.label('The bright heart-shaped plain is mostly nitrogen ice');
     const x = lerp(-26, 24, ease(p)); ship.position.set(x, lerp(5, 3, p), 9); ship.rotation.set(0.1, 0.6, 0.1);
     if (!sh && p > 0.4) { sh = true; c.sfx('shimmer'); }
     camera.position.set(Math.sin(p * 0.5) * 2, 1, 22); camera.lookAt(x * 0.15, 0, 0);
@@ -190,7 +190,12 @@ function webb() {
   const boom = []; for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 0.3; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 3.6, 4), dark); b.position.set(Math.cos(a) * 0.9, 1.6 + Math.sin(a) * 0.9, 1.6); b.rotation.x = Math.PI / 2.4; b.rotation.y = Math.cos(a) * 0.2; g.add(b); }
   const sec = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8), gold); sec.position.set(0, 1.6, 3.5); g.add(sec);
   const bus = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 1.4), dark); bus.position.set(0, -0.6, -0.6); g.add(bus);
-  const layers = []; for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(14, 6.2), silver); s.rotation.x = Math.PI / 2; s.position.set(0, -1.4 - i * 0.28, -0.8); s.userData.i = i; g.add(s); layers.push(s); }
+  // five kite-shaped membranes with bright edges and a gap between each, like the real sunshield
+  const kite = new THREE.Shape(); kite.moveTo(-7.2, 0.2); kite.lineTo(-1.2, -3.2); kite.lineTo(1.2, -3.2); kite.lineTo(7.2, 0.2); kite.lineTo(1.4, 3.5); kite.lineTo(-1.4, 3.5); kite.closePath();
+  const kiteGeo = new THREE.ShapeGeometry(kite), edgePts = kite.getPoints().map((p) => new THREE.Vector3(p.x, p.y, 0.01));
+  const shieldMat = (k) => new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(0.1, 0.25, 0.62 - k * 0.05), roughness: 0.35, metalness: 0.85, side: THREE.DoubleSide, emissive: 0x1a1812, transparent: true, opacity: 0.92 });
+  const layers = []; for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(kiteGeo, shieldMat(i)); s.rotation.x = Math.PI / 2; s.position.set(0, -1.4 - i * 0.28, -0.8); s.userData.i = i; s.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(edgePts), new THREE.LineBasicMaterial({ color: 0xffe8b0 }))); g.add(s); layers.push(s); }
+  for (const sx of [-1, 1]) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 8, 6), dark); bar.rotation.z = Math.PI / 2; bar.position.set(sx * 3.6, -1.4, -0.8); bar.rotation.y = 0; bar.scale.set(1, 1, 1); g.add(bar); }
   g.userData = { layers, hexes };
   return g;
 }
