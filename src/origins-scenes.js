@@ -732,7 +732,14 @@ SCENES.splitcosmos = (c) => {
   scene.add(orb, orb2);
   const E = planet(0.9, { seed: 9 }); E.sun.set(-1, 0.3, 0.6); E.u.uCloud.value = 0.5; E.root.visible = false; scene.add(E.root);
   const flash = glow(0xffffff, 60, 0, 2); scene.add(flash);
-  const rings = Array.from({ length: 6 }, (_, i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(3.4 + i * 1.3, 0.018, 8, 160), new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(0.08 + i * 0.1, 0.7, 0.65).multiplyScalar(1.8), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); m.rotation.set(1.2 + i * 0.15, i * 0.5, i * 0.7); scene.add(m); return m; });
+  // six concentric rings, one for each of the six periods, appearing one by one while the narration speaks of them
+  const ORD = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'];
+  const rings = Array.from({ length: 6 }, (_, i) => {
+    const R = 2.6 + i * 1.5, col0 = new THREE.Color().setHSL(0.1 - i * 0.012 + (i > 2 ? i * 0.07 : 0), 0.65, 0.66).multiplyScalar(1.7);
+    const g = new THREE.Group(), m = new THREE.Mesh(new THREE.TorusGeometry(R, 0.055, 10, 200), new THREE.MeshBasicMaterial({ color: col0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const bead = glow(col0.getHex(), 1.3, 0, 2.2); g.add(m, bead); g.rotation.x = 0.92; g.rotation.y = 0.05 * i - 0.12; scene.add(g);
+    return { g, m, bead, R, at: 0.07 + i * 0.043 };
+  });
   const SPLIT = 0.36; let boomed = false;
   return (p, t) => {
     const pre = p < SPLIT, k = clamp((p - SPLIT) / (1 - SPLIT));
@@ -744,8 +751,15 @@ SCENES.splitcosmos = (c) => {
     for (let i = 0; i < N; i++) { const d = dirs[i]; pos.setXYZ(i, d.x * rad, d.y * rad, d.z * rad); }
     pos.needsUpdate = true;
     E.root.visible = !pre; E.root.position.set(lerp(0, -4, ease(sstep(0, 0.5, k))), 0, 0); E.root.scale.setScalar(0.3 + ease(sstep(0, 0.4, k))); E.mesh.rotation.y = t * 0.2; E.u.uTime.value = t;
-    rings.forEach((m, i) => { const q = ease(sstep(0.45 + i * 0.075, 0.55 + i * 0.075, p)); m.material.opacity = q * 0.6; m.scale.setScalar(0.4 + q * 0.6); m.rotation.z = i * 0.7 + t * 0.09 * (i + 1); m.visible = q > 0.01; });
-    camera.position.set(Math.sin(p * 1.1) * 4, 2 + p * 2, 18 + p * 6); camera.lookAt(0, 0, 0);
+    const dim = 1 - sstep(0.5, 0.8, p) * 0.7;
+    rings.forEach((o, i) => {
+      const q = ease(sstep(o.at, o.at + 0.04, p)), pulse = Math.sin(clamp((p - o.at) / 0.05) * Math.PI);
+      o.m.material.opacity = Math.min(1, q * (0.85 + pulse * 0.5)) * dim; o.g.scale.setScalar(0.7 + q * 0.3); o.g.visible = q > 0.01;
+      const a = t * (0.7 - i * 0.08) + i * 1.3; o.bead.position.set(Math.cos(a) * o.R, Math.sin(a) * o.R, 0); o.bead.material.opacity = q * 0.9 * dim;
+    });
+    const idx = Math.floor((p - 0.07) / 0.043);
+    c.label(p < 0.07 || p >= SPLIT + 0.02 ? '' : idx >= 6 ? 'Six periods' : `${ORD[Math.max(0, idx)]} period`);
+    const zk = camera.aspect < 1 ? 1.5 : 1; camera.position.set(Math.sin(p * 1.1) * 3 * zk, (7 + p * 2) * zk, (19 + p * 5) * zk); camera.lookAt(0, 0, 0);
   };
 };
 
