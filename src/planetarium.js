@@ -45,6 +45,42 @@ for (const [cname, stars, lines] of CONS) {
 }
 BRIGHT.forEach(([n, ra, dec]) => STARS.push({ name: n, ra: ra * 15, dec, mag: MAG[n] ?? 1.5 }));
 
+
+// ---------- the Milky Way: soft glowing blobs along the real galactic plane ----------
+const NGP_RA = 192.85948, NGP_DEC = 27.12825, L_NCP = 122.93192;
+function galToEq(l, b) {
+  const L = (L_NCP - l) * D2R, B = b * D2R, d0 = NGP_DEC * D2R;
+  const sd = Math.sin(B) * Math.sin(d0) + Math.cos(B) * Math.cos(d0) * Math.cos(L);
+  const y = Math.cos(B) * Math.sin(L), x = Math.sin(B) * Math.cos(d0) - Math.cos(B) * Math.sin(d0) * Math.cos(L);
+  return { ra: norm360(NGP_RA + Math.atan2(y, x) / D2R), dec: Math.asin(clamp(sd, -1, 1)) / D2R };
+}
+const gauss = (l, c, w) => { let d = Math.abs(((l - c + 540) % 360) - 180); return Math.exp(-(d / w) * (d / w)); };
+const MW = (() => {
+  let seed = 7; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const gaussR = () => (rnd() + rnd() + rnd() + rnd() - 2) * 1.2;
+  const pts = [];
+  // brightness along the plane: brightest toward the centre in Sagittarius, with the Scutum, Cygnus and Carina star clouds
+  const w = (l) => 0.22 + 1.5 * gauss(l, 0, 42) + 0.55 * gauss(l, 28, 14) + 0.5 * gauss(l, 80, 20) + 0.42 * gauss(l, 285, 22) + 0.18 * gauss(l, 180, 40);
+  while (pts.length < 7000) {
+    const l = rnd() * 360, wl = w(l);
+    if (rnd() * 1.9 > wl) continue;
+    const thick = 3.4 + 6 * gauss(l, 0, 38);
+    const b = gaussR() * thick * (rnd() < 0.18 ? 2.2 : 1);
+    // the Great Rift: dark dust splits the band between Cygnus and the centre
+    if (l > 340 || l < 80) { const rift = Math.abs(b - 0.6 - 0.04 * ((l + 20) % 100)); if (rift < 2.6 && rnd() < 0.82) continue; }
+    const eq = galToEq(l, b);
+    const warm = clamp(gauss(l, 0, 45) * 0.9 + (1 - Math.abs(b) / 14) * 0.15);
+    const big = rnd() < 0.22; pts.push({ ra: eq.ra, dec: eq.dec, a: clamp((0.35 * wl + 0.08 + rnd() * 0.12) * (big ? 0.4 : 0.55), 0.03, 0.4), warm, r: big ? 2.6 + rnd() * 1.6 : 0.9 + rnd() * 1.1 });
+  }
+  return pts;
+})();
+function glowSprite(rgb) {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, `rgba(${rgb},1)`); g.addColorStop(0.4, `rgba(${rgb},0.4)`); g.addColorStop(1, `rgba(${rgb},0)`);
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64); return c;
+}
+const MW_WARM = glowSprite('255,226,170'), MW_COOL = glowSprite('176,198,255');
+
 // ---------- astronomy ----------
 const solveKepler = (M, e) => { let E = M + e * Math.sin(M); for (let i = 0; i < 8; i++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E)); return E; };
 function helio(def, au, T) {
@@ -84,7 +120,7 @@ export function initPlanetarium(api) {
   root.id = 'planetarium'; root.className = 'planetarium hidden'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Planetarium');
   root.innerHTML = `<canvas id="pCanvas"></canvas>
     <div class="p-top"><div class="p-title"><b>Planetarium</b><span id="pPlace"></span></div><span id="pTime" class="p-time"></span>
-      <div class="p-top-r"><button id="pLoc" class="p-btn" title="Choose where you are">Location</button><button id="pLines" class="p-btn on" title="Constellation lines and names">Constellations</button><button id="pClose" class="p-x" aria-label="Close planetarium">×</button></div></div>
+      <div class="p-top-r"><button id="pLoc" class="p-btn" title="Choose where you are">Location</button><button id="pMW" class="p-btn on" title="The Milky Way">Milky Way</button><button id="pLines" class="p-btn on" title="Constellation lines and names">Constellations</button><button id="pClose" class="p-x" aria-label="Close planetarium">×</button></div></div>
     <div id="pPick" class="p-pick hidden"></div>
     <div class="p-bottom"><button id="pNow" class="p-btn" title="Back to the present">Now</button><button id="pM" class="p-btn sq" aria-label="Back one hour">−1h</button><input id="pSlider" type="range" min="-720" max="720" step="5" value="0" aria-label="Time offset in minutes" /><button id="pP" class="p-btn sq" aria-label="Forward one hour">+1h</button><button id="pUp" class="p-btn" aria-label="What is up">What’s up</button></div>
     <aside id="pList" class="p-list hidden"></aside>
@@ -97,7 +133,7 @@ export function initPlanetarium(api) {
   let view = { az: 180, alt: 35, fov: 95 };
   let loc = { lat: 51.51, lon: -0.13, name: 'London', tz: 'Europe/London', set: false };
   try { const s = JSON.parse(localStorage.getItem(LOC_KEY) || 'null'); if (s && isFinite(s.lat) && isFinite(s.lon)) loc = { ...loc, ...s, set: true }; } catch { /* ignore */ }
-  let offsetMin = 0, showLines = true, sel = null, listDirty = true, lastListAt = 0, drawn = [];
+  let offsetMin = 0, showMW = true, showLines = true, sel = null, listDirty = true, lastListAt = 0, drawn = [];
   const saveLoc = () => { try { localStorage.setItem(LOC_KEY, JSON.stringify({ lat: loc.lat, lon: loc.lon, name: loc.name, tz: loc.tz })); } catch { /* ignore */ } };
 
   const nowMs = () => Date.now() + offsetMin * 60000;
@@ -147,6 +183,21 @@ export function initPlanetarium(api) {
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     drawn = [];
     const starA = clamp((-sunH.alt - 3) / 10);
+    // the Milky Way, behind the ground and the stars
+    if (showMW && starA > 0.02) {
+      ctx.globalCompositeOperation = 'lighter';
+      const mwA = starA * 0.3; const pt = { x: 0, y: 0, z: 0 };
+      for (let i = 0; i < MW.length; i++) {
+        const m = MW[i], h = horiz(m.ra, m.dec, lst, loc.lat);
+        if (h.alt < -2) continue;
+        const q = project(h.az, h.alt, pt); if (!q) continue;
+        const k = 2 / (1 + q.z), rad = clamp(0.024 * S * k * m.r, 6, 90);
+        if (q.x < -rad || q.x > W + rad || q.y < -rad || q.y > H + rad) continue;
+        ctx.globalAlpha = m.a * mwA * clamp((h.alt + 2) / 10);
+        ctx.drawImage(m.warm > 0.35 ? MW_WARM : MW_COOL, q.x - rad, q.y - rad, rad * 2, rad * 2);
+      }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
     // the ground
     const gcol = mixc([6, 8, 12], [38, 42, 54], clamp(sunH.alt / 25 + 0.2));
     ctx.fillStyle = rgb(gcol);
@@ -285,6 +336,7 @@ export function initPlanetarium(api) {
   $('#pNow').onclick = () => { offsetMin = 0; $('#pSlider').value = 0; listDirty = true; };
   $('#pM').onclick = () => bump(-60); $('#pP').onclick = () => bump(60);
   $('#pUp').onclick = () => { $('#pList').classList.toggle('hidden'); listDirty = true; };
+  $('#pMW').onclick = (e) => { showMW = !showMW; e.currentTarget.classList.toggle('on', showMW); };
   $('#pLines').onclick = (e) => { showLines = !showLines; e.currentTarget.classList.toggle('on', showLines); };
   $('#pClose').onclick = () => close();
   $('#pList').addEventListener('click', (e) => {
