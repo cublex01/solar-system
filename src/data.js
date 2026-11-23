@@ -183,7 +183,7 @@ export const PLANETS = [
     ],
   },
   {
-    id: 'uranus', name: 'Uranus', color: '#9fe3e6', radius: 2.2, a: 104, e: 0.047, incl: 0.8, node: 74, peri: 170.9,
+    id: 'uranus', name: 'Uranus', kind: 'planet', color: '#9fe3e6', radius: 2.2, a: 104, e: 0.047, incl: 0.8, node: 74, peri: 170.9,
     L0: 313.23, period: 30687, rotDays: 0.7183, tilt: 97.77, tex: 'uranus', view: 20, rings: { type: 'uranus', inner: 1.6, outer: 2.1 },
     atmos: { color: [0.55, 0.9, 0.95], power: 3, strength: 0.55, scale: 1.045 },
     tagline: 'The sideways ice giant',
@@ -229,7 +229,7 @@ export const PLANETS = [
     ],
   },
   {
-    id: 'neptune', name: 'Neptune', color: '#4a6dff', radius: 2.1, a: 126, e: 0.009, incl: 1.8, node: 131.8, peri: 45,
+    id: 'neptune', name: 'Neptune', kind: 'planet', color: '#4a6dff', radius: 2.1, a: 126, e: 0.009, incl: 1.8, node: 131.8, peri: 45,
     L0: 304.88, period: 60190, rotDays: 0.6713, tilt: 28.3, tex: 'neptune', view: 13,
     atmos: { color: [0.3, 0.5, 1], power: 3, strength: 0.7, scale: 1.045 },
     tagline: 'The windswept deep blue',

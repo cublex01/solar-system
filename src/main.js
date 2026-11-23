@@ -86,8 +86,11 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
+let sizeW = 0, sizeH = 0;
+const sizeTmp = new THREE.Vector2();
 function resize() {
   const w = innerWidth, h = innerHeight;
+  sizeW = w; sizeH = h;
   renderer.setPixelRatio(pixelRatio);
   composer.setPixelRatio(pixelRatio);
   renderer.setSize(w, h, false);
@@ -1914,6 +1917,9 @@ let frameN = 0;
 let perfAcc = 0, perfN = 0, perfCool = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  // a window or pane resize can be missed (or arrive late); never let the 3D view stay at the wrong size
+  renderer.getSize(sizeTmp);
+  if (innerWidth !== sizeW || innerHeight !== sizeH || sizeTmp.x !== innerWidth || sizeTmp.y !== innerHeight) resize();
   if (api.hold) { last = now; return; } // Origins is playing: leave the whole GPU to it
   const raw = Math.min((now - last) / 1000, 0.1);
   last = now;

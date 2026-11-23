@@ -129,6 +129,7 @@ export function initOrigins(api) {
   // ---------- loop ----------
   function frame(now) {
     raf = requestAnimationFrame(frame);
+    if (ren && (innerWidth !== canvas.clientWidth || innerHeight !== canvas.clientHeight)) resize();
     const raw = Math.min((now - last) / 1000, 0.1); last = now;
     dtS += (raw - dtS) * 0.2; // low-pass the frame time so a single slow frame never shows as a jump
     let dt = Math.min(dtS, 0.05);

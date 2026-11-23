@@ -137,6 +137,7 @@ export function initPlanetarium(api) {
   function frame(now) {
     raf = requestAnimationFrame(frame);
     if (!open) return;
+    if (innerWidth !== W || innerHeight !== H) resize();
     const ms = nowMs(), T = toT(ms), lst = lstDeg(T, loc.lon);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     S = (H / 2) / (2 * Math.tan((view.fov * D2R) / 4)); B = basis();
