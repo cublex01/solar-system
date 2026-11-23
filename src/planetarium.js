@@ -81,7 +81,7 @@ const compass = (az) => DIRS[Math.round(az / 22.5) % 16];
 
 export function initPlanetarium(api) {
   const root = document.createElement('div');
-  root.id = 'planet'; root.className = 'planet hidden'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Planetarium');
+  root.id = 'planetarium'; root.className = 'planetarium hidden'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Planetarium');
   root.innerHTML = `<canvas id="pCanvas"></canvas>
     <div class="p-top"><div class="p-title"><b>Planetarium</b><span id="pPlace"></span></div><span id="pTime" class="p-time"></span>
       <div class="p-top-r"><button id="pLoc" class="p-btn" title="Choose where you are">Location</button><button id="pLines" class="p-btn on" title="Constellation lines and names">Constellations</button><button id="pClose" class="p-x" aria-label="Close planetarium">×</button></div></div>

@@ -1,6 +1,6 @@
 /* ===== Planetarium ===== */
-.planet { position: fixed; inset: 0; z-index: 76; background: #02030a; color: #eef1ff; overflow: hidden; touch-action: none; user-select: none; }
-.planet.hidden { display: none; }
+.planetarium { position: fixed; inset: 0; z-index: 76; background: #02030a; color: #eef1ff; overflow: hidden; touch-action: none; user-select: none; }
+.planetarium.hidden { display: none; }
 #pCanvas { position: absolute; inset: 0; display: block; cursor: grab; }
 #pCanvas:active { cursor: grabbing; }
 .p-top { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 12px; padding: 12px clamp(12px, 2.4vw, 26px); background: linear-gradient(rgba(2, 3, 10, 0.78), rgba(2, 3, 10, 0)); pointer-events: none; }
