@@ -775,7 +775,7 @@ function makeTail(color, n, spread, size) {
   for (let i = 0; i < n; i++) {
     const s = Math.pow(Math.random(), 1.5);
     const sp = spread * (0.05 + s * 0.95);
-    const fade = 0.5 * Math.pow(1 - s, 1.25);
+    const fade = 0.4 * Math.pow(1 - s, 1.25);
     pos.set([(Math.random() + Math.random() - 1) * sp, (Math.random() + Math.random() - 1) * sp, s], i * 3);
     cols.set([c.r * fade, c.g * fade, c.b * fade], i * 3);
   }
@@ -1792,10 +1792,15 @@ function updateSpecial(b, dt) {
     const len = Math.min(act, 1.3) * 11 * (mapR(1) / 27);
     b.tail.scale.setScalar(Math.max(len, 1e-6));
     b.tail.visible = act > 0.06;
-    b.dust.material.opacity = clamp(act, 0, 0.85);
-    b.ion.material.opacity = clamp(act * 1.1, 0, 0.9);
-    b.coma.material.opacity = clamp(act * 0.6, 0.12, 0.7);
-    b.coma.scale.setScalar(0.05 + 0.07 * Math.min(act, 1.3));
+    // many additive particles piled into a few pixels blow out to white, so fade the tail by how big it looks on screen
+    b.holder.getWorldPosition(wp);
+    const cdist = Math.max(camera.position.distanceTo(wp), 1e-9);
+    const lenPx = (len / (cdist * tanHalf())) * (innerHeight / 2);
+    const fit = clamp(lenPx / 220, 0.08, 1);
+    b.dust.material.opacity = clamp(act, 0, 0.85) * fit;
+    b.ion.material.opacity = clamp(act * 1.1, 0, 0.9) * fit;
+    b.coma.material.opacity = clamp(act * 0.4, 0.1, 0.5) * (0.35 + 0.65 * fit);
+    b.coma.scale.setScalar(0.028 + 0.03 * Math.min(act, 1.3));
     b.tilt.rotation.y += 0.4 * dt;
     if (b.line) b.line.visible = showOrbits && !surface;
   } else if (d.kind === 'region' && d.follow) {
