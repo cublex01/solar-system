@@ -17,6 +17,7 @@ export function initSearch(api, tools = {}) {
 
   const ACTIONS = [
     { id: 'act-origins', name: 'Origins: how it all began', sub: 'Science, Genesis, the Quran and more, narrated', words: 'origins creation big bang genesis adam quran future missions apollo voyager cassini', run: () => api.openOrigins && api.openOrigins() },
+    { id: 'act-planet', name: 'Planetarium', sub: 'The real sky from where you are, tonight', words: 'planetarium sky night stars constellations tonight visible telescope', run: () => api.openPlanetarium && api.openPlanetarium() },
     { id: 'act-time', name: 'Time machine', sub: 'Scrub 1957 to 2070', words: 'time machine history date year', run: () => tools.timeline && tools.timeline() },
     { id: 'act-eclipses', name: 'Eclipses and moon phases', sub: 'Find and watch the next ones', words: 'eclipse moon phase solar lunar', run: () => api.openEclipses && api.openEclipses() },
     { id: 'act-wormhole', name: 'Take the wormhole', sub: 'Fly to the imaginary planet Nibiru', words: 'wormhole nibiru galaxy travel anunnaki', run: () => api.travel && api.travel() },
@@ -68,7 +69,7 @@ export function initSearch(api, tools = {}) {
     api.focusOn(it.b);
   }
   function open() {
-    if (isOpen || (api.originsOpen && api.originsOpen())) return;
+    if (isOpen || (api.originsOpen && api.originsOpen()) || (api.planetariumOpen && api.planetariumOpen())) return;
     isOpen = true; box.classList.remove('hidden'); document.body.classList.add('searching');
     input.value = ''; sel = 0; render(); setTimeout(() => input.focus(), 30);
   }

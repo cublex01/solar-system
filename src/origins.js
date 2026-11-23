@@ -169,7 +169,7 @@ export function initOrigins(api) {
 
   // ---------- open / close ----------
   function begin() {
-    if (open) return;
+    if (open || (api.planetariumOpen && api.planetariumOpen())) return;
     ensureRenderer();
     open = true;
     api.hold = true;

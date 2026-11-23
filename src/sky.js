@@ -28,7 +28,7 @@ export function alignMilkyWay(sky, coreLon = 1) {
 }
 
 // name, [[starName, RA hours, Dec deg], ...], [[i, j], ...]
-const CONS = [
+export const CONS = [
   ['Orion', [['Betelgeuse', 5.919, 7.407], ['Bellatrix', 5.419, 6.35], ['Mintaka', 5.533, -0.299], ['Alnilam', 5.603, -1.202], ['Alnitak', 5.679, -1.943], ['Saiph', 5.796, -9.67], ['Rigel', 5.242, -8.202], ['Meissa', 5.585, 9.934]],
     [[7, 0], [7, 1], [0, 4], [1, 2], [2, 3], [3, 4], [4, 5], [2, 6]]],
   ['Ursa Major', [['Dubhe', 11.062, 61.751], ['Merak', 11.031, 56.382], ['Phecda', 11.897, 53.695], ['Megrez', 12.257, 57.033], ['Alioth', 12.9, 55.96], ['Mizar', 13.399, 54.925], ['Alkaid', 13.792, 49.313]],
@@ -54,12 +54,18 @@ const CONS = [
     [[0, 1], [0, 3], [3, 4], [1, 5], [5, 6], [6, 2]]],
   ['Canis Major', [['Sirius', 6.752, -16.716], ['Mirzam', 6.378, -17.956], ['Adhara', 6.977, -28.972], ['Wezen', 7.14, -26.393], ['Aludra', 7.402, -29.303], ['Furud', 6.339, -30.063]],
     [[1, 0], [0, 3], [3, 4], [3, 2], [2, 5]]],
+  ['Pegasus', [['Markab', 23.079, 15.205], ['Scheat', 23.063, 28.083], ['Alpheratz', 0.14, 29.09], ['Algenib', 0.22, 15.184]],
+    [[0, 1], [1, 2], [2, 3], [3, 0]]],
+  ['Andromeda', [['Alpheratz', 0.14, 29.09], ['Mirach', 1.162, 35.62], ['Almach', 2.065, 42.33]], [[0, 1], [1, 2]]],
+  ['Sagittarius', [['Kaus Australis', 18.403, -34.385], ['Kaus Media', 18.35, -29.83], ['Kaus Borealis', 18.466, -25.42], ['Alnasl', 18.097, -30.424], ['Ascella', 19.043, -29.88], ['Nunki', 18.921, -26.297], ['Phi Sagittarii', 18.761, -26.99], ['Tau Sagittarii', 19.116, -27.67]],
+    [[3, 1], [1, 2], [2, 6], [6, 5], [5, 7], [7, 4], [4, 0], [0, 3], [1, 0], [6, 1]]],
+  ['Aries', [['Hamal', 2.12, 23.462], ['Sheratan', 1.911, 20.808], ['Mesarthim', 1.892, 19.294]], [[0, 1], [1, 2]]],
   ['Centaurus', [['Rigil Kentaurus', 14.66, -60.834], ['Hadar', 14.064, -60.373]], [[0, 1]]],
 ];
 
-const BRIGHT = [
+export const BRIGHT = [
   ['Arcturus', 14.261, 19.182], ['Capella', 5.278, 45.998], ['Procyon', 7.655, 5.225], ['Spica', 13.42, -11.161],
-  ['Fomalhaut', 22.961, -29.622], ['Canopus', 6.399, -52.696], ['Achernar', 1.629, -57.237],
+  ['Fomalhaut', 22.961, -29.622], ['Canopus', 6.399, -52.696], ['Achernar', 1.629, -57.237], ['Alphard', 9.46, -8.659], ['Pleiades', 3.79, 24.105], ['Mira', 2.322, -2.977],
 ];
 
 // Returns { group, items: [{ name, pos, el, kind }] }; labels are plain buttons added to `labelRoot`.

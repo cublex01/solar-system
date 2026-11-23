@@ -5,6 +5,7 @@ import { findEclipses, moonPhase } from './astro.js';
 import { createAmbient, narrator } from './audio.js';
 import { initOrigins } from './origins.js';
 import { initSearch } from './search.js';
+import { initPlanetarium } from './planetarium.js';
 import { initSettings, registerOffline } from './settings.js';
 
 const $ = (s) => document.querySelector(s);
@@ -108,6 +109,7 @@ export function initTools(api) {
     origins: () => api.openOrigins && api.openOrigins(),
     search: () => api.openSearch && api.openSearch(),
     settings: () => api.openSettings && api.openSettings(),
+    planetarium: () => api.openPlanetarium && api.openPlanetarium(),
   };
   menu.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
@@ -131,6 +133,7 @@ export function initTools(api) {
   api.narrator = narrator;
   api.ambient = ambient;
   initOrigins(api);
+  initPlanetarium(api);
   initSettings(api);
   registerOffline();
   initSearch(api, { timeline: () => toggleTimeline(), tour: () => startTour() });
