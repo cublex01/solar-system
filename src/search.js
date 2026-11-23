@@ -15,6 +15,7 @@ export function initSearch(api, tools = {}) {
   const input = box.querySelector('#sInput'), list = box.querySelector('#sList');
   let items = [], sel = 0, isOpen = false;
 
+
   const ACTIONS = [
     { id: 'act-origins', name: 'Origins: how it all began', sub: 'Science, Genesis, the Quran and more, narrated', words: 'origins creation big bang genesis adam quran future missions apollo voyager cassini', run: () => api.openOrigins && api.openOrigins() },
     { id: 'act-planet', name: 'Planetarium', sub: 'The real sky from where you are, tonight', words: 'planetarium sky night stars constellations tonight visible telescope', run: () => api.openPlanetarium && api.openPlanetarium() },
@@ -24,6 +25,7 @@ export function initSearch(api, tools = {}) {
     { id: 'act-compare', name: 'Compare worlds', sub: 'Size and stats side by side', words: 'compare size stats', run: () => api.openCompare && api.openCompare() },
     { id: 'act-tour', name: 'Guided tour', sub: 'Fly through the planets', words: 'tour guide', run: () => tools.tour && tools.tour() },
   ];
+  
 
   const bodies = () => (api.all || []).filter((b) => b.realm === api.realm() && b.def && b.def.name);
   function score(b, q) {
