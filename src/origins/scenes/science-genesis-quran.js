@@ -732,19 +732,57 @@ SCENES.splitcosmos = (c) => {
   scene.add(orb, orb2);
   const E = planet(0.9, { seed: 9 }); E.sun.set(-1, 0.3, 0.6); E.u.uCloud.value = 0.5; E.root.visible = false; scene.add(E.root);
   const flash = glow(0xffffff, 60, 0, 2); scene.add(flash);
-  // six concentric rings, one for each of the six periods, appearing one by one while the narration speaks of them
+  // six rings of one flat disc, one for each of the six periods, appearing one by one while the narration speaks of them
   const ORD = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'];
-  const rings = Array.from({ length: 6 }, (_, i) => {
-    const R = 2.6 + i * 1.5, col0 = new THREE.Color().setHSL(0.1 - i * 0.012 + (i > 2 ? i * 0.07 : 0), 0.65, 0.66).multiplyScalar(1.7);
-    const g = new THREE.Group(), m = new THREE.Mesh(new THREE.TorusGeometry(R, 0.055, 10, 200), new THREE.MeshBasicMaterial({ color: col0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-    const bead = glow(col0.getHex(), 1.3, 0, 2.2); g.add(m, bead); g.rotation.x = 0.92; g.rotation.y = 0.05 * i - 0.12; scene.add(g);
-    return { g, m, bead, R, at: 0.07 + i * 0.043 };
+  const disc = new THREE.Group(); disc.rotation.set(0.92, -0.03, 0); scene.add(disc);
+  // inner and outer colour of each ring: warm near the young star, dusty further out, icy at the edge
+  const TINT = [[0xfff0cf, 0xf2c882], [0xf4c47a, 0xd68f4c], [0xe8d2a8, 0xb4946f], [0xdc9a60, 0x9c5a36], [0xc07a55, 0x7a4436], [0xb9bccb, 0x66779a]];
+  const rings = TINT.map(([inner, outer], i) => {
+    const R = 2.6 + i * 1.5, w = [0.92, 1.08, 1.16, 1.08, 1.02, 0.94][i], rIn = R - w / 2, rOut = R + w / 2, spin = 2.4 / Math.pow(R, 1.5);
+    const g = new THREE.Group(); disc.add(g);
+    // the band itself: many fine ringlets with soft edges and grain that drifts round with the orbit
+    const m = new THREE.Mesh(new THREE.RingGeometry(rIn, rOut, 220, 1), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      uniforms: { uIn: { value: rIn }, uOut: { value: rOut }, uA: { value: col(inner) }, uB: { value: col(outer) }, uOp: { value: 0 }, uSweep: { value: 0 }, uTurn: { value: 0 }, uSeed: { value: i * 17.3 } },
+      vertexShader: 'varying vec2 vP; void main(){ vP=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: `uniform float uIn,uOut,uOp,uSweep,uTurn,uSeed; uniform vec3 uA,uB; varying vec2 vP;
+float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+1.),f.x),f.y); }
+void main(){
+  float r=length(vP), u=(r-uIn)/(uOut-uIn);
+  float edge=smoothstep(0.,.14,u)*smoothstep(1.,.8,u);
+  float lanes=.28+.55*n(vec2(r*11.+uSeed,.5))+.5*n(vec2(r*34.+uSeed,2.5));
+  lanes*=.45+.55*smoothstep(.28,.5,n(vec2(r*6.+uSeed*2.,7.5)));
+  float c=cos(uTurn), s=sin(uTurn); vec2 q=mat2(c,s,-s,c)*vP;
+  float grain=.62+.5*n(q*13.+uSeed)+.3*n(q*2.1+uSeed);
+  float a=fract(atan(vP.y,vP.x)/6.28318+uSeed*.13);
+  float shown=smoothstep(uSweep,uSweep-.07,a);
+  float head=smoothstep(.07,0.,abs(a-uSweep+.04))*step(uSweep,1.04);
+  vec3 col=mix(uA,uB,smoothstep(0.,1.,u))*(1.12-.3*u);
+  float alpha=edge*lanes*grain*uOp;
+  gl_FragColor=vec4(col*(1.+head*1.6),alpha*(shown+head*.5)*.82);
+}`,
+    }));
+    // dust and small rocks riding in the band
+    const rr = rng(200 + i), tone = col(inner);
+    const dust = cloud(420 + i * 130, (k, o) => { const a = rr() * Math.PI * 2, d = rIn + (rOut - rIn) * (0.5 + (rr() - 0.5) * (rr() + 0.35)); o.x = Math.cos(a) * d; o.y = Math.sin(a) * d; o.z = (rr() - 0.5) * 0.14; const b = 0.35 + rr() * 0.75; o.r = tone.r * b; o.g = tone.g * b; o.b = tone.b * b; }, { size: 0.085, vc: true, op: 0 });
+    // the young planet that sweeps the gap beside its ring, lit from the middle
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(0.13 + [0, 0.03, 0.02, 0.12, 0.09, 0.05][i], 24, 16), new THREE.ShaderMaterial({
+      transparent: true, uniforms: { uC: { value: col(outer, 1.25) }, uOp: { value: 0 } },
+      vertexShader: 'varying vec3 vN,vW; void main(){ vW=(modelMatrix*vec4(position,1.)).xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }',
+      fragmentShader: 'uniform vec3 uC; uniform float uOp; varying vec3 vN,vW; void main(){ float d=max(dot(normalize(vN),normalize(-vW)),0.); vec3 V=normalize(cameraPosition-vW); float rim=pow(1.-max(dot(normalize(vN),V),0.),3.); gl_FragColor=vec4(uC*(.12+1.15*d)+uC*rim*.45,uOp); }',
+    }));
+    const halo = glow(outer, 0.9, 0, 1.1); moon.add(halo); g.add(m, dust, moon);
+    return { g, m, dust, moon, halo, R, orbit: rOut + 0.2, spin, at: 0.07 + i * 0.043 };
   });
   const SPLIT = 0.36; let boomed = false;
   return (p, t) => {
     const pre = p < SPLIT, k = clamp((p - SPLIT) / (1 - SPLIT));
-    orb.material.opacity = pre ? 1 : 1 - sstep(0, 0.25, k); orb.scale.setScalar(5 * (1 + Math.sin(t * 3) * 0.05) * (pre ? 0.6 + p * 1.2 : 1 + k * 3)); orb2.material.opacity = orb.material.opacity;
-    orb2.scale.setScalar(2.4 + Math.sin(t * 5) * 0.2);
+    // while the disc forms, the star draws in so the rings can be seen; it swells again just before the burst
+    const calm = sstep(0.03, 0.1, p) * (1 - sstep(0.29, SPLIT, p));
+    if (c.bloom) { c.bloom.strength = pre ? lerp(0.7, 0.34, calm) : lerp(0.34, 0.7, sstep(0, 0.1, k)); c.bloom.threshold = 0.98; }
+    orb.material.opacity = pre ? 1 : 1 - sstep(0, 0.25, k); orb.scale.setScalar(5 * (1 + Math.sin(t * 3) * 0.05) * (pre ? (0.6 + p * 1.2) * (1 - calm * 0.55) : 1 + k * 3)); orb2.material.opacity = orb.material.opacity;
+    orb2.scale.setScalar((2.4 + Math.sin(t * 5) * 0.2) * (1 - calm * 0.35));
     if (!boomed && p >= SPLIT) { boomed = true; c.sfx('boom'); }
     flash.material.opacity = (p >= SPLIT ? 1 - sstep(0, 0.18, k) : 0) * 0.5;
     const pos = shell.geometry.attributes.position, rad = pre ? 0.9 + Math.sin(t * 4) * 0.05 : 0.9 + ease(sstep(0, 0.6, k)) * 15;
@@ -753,9 +791,11 @@ SCENES.splitcosmos = (c) => {
     E.root.visible = !pre; E.root.position.set(lerp(0, -4, ease(sstep(0, 0.5, k))), 0, 0); E.root.scale.setScalar(0.3 + ease(sstep(0, 0.4, k))); E.mesh.rotation.y = t * 0.2; E.u.uTime.value = t;
     const dim = 1 - sstep(0.5, 0.8, p) * 0.7;
     rings.forEach((o, i) => {
-      const q = ease(sstep(o.at, o.at + 0.04, p)), pulse = Math.sin(clamp((p - o.at) / 0.05) * Math.PI);
-      o.m.material.opacity = Math.min(1, q * (0.85 + pulse * 0.5)) * dim; o.g.scale.setScalar(0.7 + q * 0.3); o.g.visible = q > 0.01;
-      const a = t * (0.7 - i * 0.08) + i * 1.3; o.bead.position.set(Math.cos(a) * o.R, Math.sin(a) * o.R, 0); o.bead.material.opacity = q * 0.9 * dim;
+      const q = ease(sstep(o.at, o.at + 0.04, p)), pulse = Math.sin(clamp((p - o.at) / 0.05) * Math.PI), u = o.m.material.uniforms;
+      u.uOp.value = Math.min(1, q * 3) * (1 + pulse * 0.35) * dim; u.uSweep.value = sstep(o.at, o.at + 0.045, p) * 1.12; u.uTurn.value = t * o.spin;
+      o.g.scale.setScalar(0.94 + q * 0.06); o.g.visible = p > o.at;
+      o.dust.rotation.z = t * o.spin; o.dust.material.opacity = q * 0.8 * dim;
+      const a = t * o.spin * 1.6 + i * 2.1; o.moon.position.set(Math.cos(a) * o.orbit, Math.sin(a) * o.orbit, 0); o.moon.material.uniforms.uOp.value = q * Math.max(dim, 0.55); o.halo.material.opacity = q * 0.28 * dim;
     });
     const idx = Math.floor((p - 0.07) / 0.043);
     c.label(p < 0.07 || p >= SPLIT + 0.02 ? '' : idx >= 6 ? 'Six periods' : `${ORD[Math.max(0, idx)]} period`);
