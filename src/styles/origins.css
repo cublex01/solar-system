@@ -23,13 +23,11 @@
 .o-ctl button:hover { background: rgba(255, 255, 255, 0.2); }
 #oPlay::before { content: ''; display: block; width: 10px; height: 14px; margin: 0 auto; border-left: 3px solid #fff; border-right: 3px solid #fff; }
 #oPlay.paused::before { width: 0; height: 0; border: 0; border-left: 12px solid #fff; border-top: 8px solid transparent; border-bottom: 8px solid transparent; margin-left: 15px; }
-.o-ctl .o-voice { width: auto; padding: 0 14px; border-radius: 999px; font: 600 12px var(--font); opacity: 0.55; }
 .o-ctl .o-mute svg { display: block; width: 19px; height: 19px; margin: 0 auto; }
 .o-mute .x { display: none; }
 .o-mute.muted .x { display: inline; }
 .o-mute.muted .w { display: none; }
 .o-ctl .o-mute.muted { background: rgba(255, 110, 110, 0.28); border-color: rgba(255, 140, 140, 0.6); }
-.o-ctl .o-voice.on { opacity: 1; background: rgba(255, 255, 255, 0.16); }
 .o-segs { flex: 1; display: flex; gap: 5px; min-width: 0; }
 .o-ctl .o-seg { flex: 1; height: 22px; padding: 0; border: 0; border-radius: 0; background: transparent; position: relative; display: block; }
 .o-seg::before { content: ''; position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.22); }

@@ -17,7 +17,7 @@ import './scenes/powers-of-ten.js';
 import './scenes/life-of-a-star.js';
 import './scenes/exoplanets.js';
 import { disposeScene, sstep } from './kit.js';
-import { createAmbient, MOODS, originsSfx, muteSfx, narrator } from '../ui/audio.js';
+import { createAmbient, MOODS, originsSfx, narrator } from '../ui/audio.js';
 
 const DUR = 28; // seconds per chapter (a chapter also waits for its narration to finish)
 const RESTART_AFTER = 4; // Back restarts a chapter that has played longer than this; sooner, it goes to the one before
@@ -28,7 +28,7 @@ export function initOrigins(api) {
   const root = document.getElementById('origins');
   if (!root) return;
   let ren = null, comp = null, rpass = null, bloom = null, cam = null, scene = null, upd = null;
-  let J = null, idx = 0, t = 0, paused = false, open = false, raf = 0, last = 0, leaving = null, narrDone = true, voice = true;
+  let J = null, idx = 0, t = 0, paused = false, open = false, raf = 0, last = 0, leaving = null, narrDone = true;
   let sceneVeil = 0, music = null, mainWasOn = false, titleTimer = 0, speakTimer = 0, ended = false, capParts = [];
   let prevSpeaking = null;
   let pr = 0, prMax = 1.6, prCap = 1.6, dtS = 0.016, warm = 0, perfAcc = 0, perfN = 0;
@@ -47,8 +47,7 @@ export function initOrigins(api) {
         <button id="oPlay" aria-label="Pause" title="Pause / play (Space)"></button>
         <button id="oNext" aria-label="Next chapter" title="Next (→)">›</button>
         <div id="oSegs" class="o-segs"></div>
-        <button id="oVoice" class="o-voice on" aria-label="Narration" title="Narration on / off">Voice</button>
-        <button id="oMute" class="o-mute" aria-label="Mute all sound" aria-pressed="false" title="Mute all sound (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+        <button id="oMute" class="o-mute" aria-label="Mute the narrator" aria-pressed="false" title="Mute the narrator (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
       </div>
     </div>
     <div id="oMenu" class="o-menu hidden"></div>
@@ -81,11 +80,11 @@ export function initOrigins(api) {
 
   // ---------- chapters ----------
   const ch = () => J.chapters[idx];
-  function sfx(kind) { if (open && !paused && !muted) originsSfx(kind); }
+  function sfx(kind) { if (open && !paused) originsSfx(kind); }
   function speak() { speakTimer = 0; needVoice = false; narrDone = false; narrator.speakBody(ch(), () => { narrDone = true; }); }
   function cancelSpeak() { clearTimeout(speakTimer); speakTimer = 0; needVoice = false; }
   function loadChapter(i) {
-    idx = i; t = 0; ended = false; leaving = null; narrDone = !voice;
+    idx = i; t = 0; ended = false; leaving = null; narrDone = false;
     clearTimeout(titleTimer); cancelSpeak();
     narrator.stop();
     if (scene) disposeScene(scene);
@@ -110,8 +109,8 @@ export function initOrigins(api) {
     capEl.textContent = '';
     renderSegs();
     if (music && i > 0) music.next();
-    if (paused) { t = 2; needVoice = voice; } // jumped while paused: show the opening frame and caption, speak on play
-    else if (voice) speakTimer = setTimeout(speak, 1900);
+    if (paused) { t = 2; needVoice = true; } // jumped while paused: show the opening frame and caption, speak on play
+    else speakTimer = setTimeout(speak, 1900);
   }
   function renderSegs(at = idx) {
     segs.innerHTML = J.chapters.map((c, i) => `<button class="o-seg${i < at ? ' done' : ''}${i === at ? ' cur' : ''}" data-i="${i}" title="${i + 1}. ${esc(c.name)}"><i></i>${c.short ? `<em>${esc(c.short)}</em>` : ''}</button>`).join('');
@@ -205,7 +204,6 @@ export function initOrigins(api) {
     root.classList.add('playing');
     if (music) music.stop();
     music = createAmbient({ chords: MOODS[jid], level: 0.5 });
-    music.setMuted(muted);
     music.start().catch(() => {});
     paused = false; updatePlayBtn();
     loadChapter(i);
@@ -278,15 +276,14 @@ export function initOrigins(api) {
   }
   function toggleMute() {
     muted = !muted;
-    narrator.setMuted(muted); muteSfx(muted); if (music) music.setMuted(muted);
+    narrator.setMuted(muted); // only the narrator: it carries on silently, so unmuting is still in step
     const b = $('#oMute'); b.classList.toggle('muted', muted); b.setAttribute('aria-pressed', String(muted));
-    b.title = muted ? 'Sound is muted: press to unmute (M)' : 'Mute all sound (M)';
+    b.title = muted ? 'Narrator is muted: press to unmute (M)' : 'Mute the narrator (M)';
   }
   $('#oMute').onclick = toggleMute;
   $('#oPlay').onclick = togglePause;
   $('#oPrev').onclick = stepBack;
   $('#oNext').onclick = stepNext;
-  $('#oVoice').onclick = (e) => { voice = !voice; e.currentTarget.classList.toggle('on', voice); if (!voice) { cancelSpeak(); narrator.stop(); narrDone = true; } else if (J && !ended && !menuMode) { cancelSpeak(); narrDone = false; if (paused) needVoice = true; else speak(); } };
   // × and Esc step back: from a journey to the menu you came from, and from the menu out of Origins
   function back() {
     if (root.classList.contains('playing') && !menuMode) { (J && J.group) ? showMore(J.group) : showMenu(); }

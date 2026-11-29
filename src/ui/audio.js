@@ -32,8 +32,8 @@ export const MOODS = {
 
 export function createAmbient(opts = {}) {
   const CH = opts.chords || CHORDS;
-  let ctx = null, master, oscs = [], timer = null, chordIdx = 0, on = false, ducked = false, muted = false;
-  const level = () => (muted ? 0 : ducked ? 0.16 : (opts.level || 0.55));
+  let ctx = null, master, oscs = [], timer = null, chordIdx = 0, on = false, ducked = false;
+  const level = () => (ducked ? 0.16 : (opts.level || 0.55));
 
   function init() {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -113,10 +113,6 @@ export function createAmbient(opts = {}) {
   return {
     get on() { return on; },
     next: () => ctx && nextChord(),
-    setMuted(v) {
-      muted = v;
-      if (ctx && on) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.12);
-    },
     async start() {
       if (!ctx) init();
       await ctx.resume();
@@ -225,8 +221,6 @@ export function jumpSound() {
 
 // Short cinematic sound effects for the Origins scenes: a deep boom, a rising shimmer, a low rumble.
 let _sfx = null;
-// silence (or restore) sound effects that are already playing
-export function muteSfx(v) { if (_sfx) (v ? _sfx.suspend() : _sfx.resume()); }
 export function originsSfx(kind) {
   try {
     _sfx = _sfx || new (window.AudioContext || window.webkitAudioContext)();
