@@ -1,0 +1,5 @@
+# only the website goes into the image: not the local test server, the narration recorder or notes
+serve.py
+tools/
+README.md
+**/__pycache__/
