@@ -219,7 +219,7 @@ export function jumpSound() {
   } catch { /* no audio available */ }
 }
 
-// Short cinematic sound effects for the Origins scenes: a deep boom, a rising shimmer, a low rumble.
+// Short cinematic sound effects for the Origins scenes: a deep boom, a rising shimmer, a low rumble, a wordless choir.
 let _sfx = null;
 export function originsSfx(kind) {
   try {
@@ -235,6 +235,12 @@ export function originsSfx(kind) {
     } else if (kind === 'shimmer') {
       out.gain.setValueAtTime(0.0001, now); out.gain.exponentialRampToValueAtTime(0.16, now + 0.8); out.gain.exponentialRampToValueAtTime(0.0001, now + 4.5);
       [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f; const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, now + i * 0.18); g.gain.exponentialRampToValueAtTime(0.5 / (1 + i * 0.4), now + i * 0.18 + 0.5); g.gain.exponentialRampToValueAtTime(0.0001, now + 4.2); o.connect(g).connect(out); o.start(now + i * 0.18); o.stop(now + 4.5); });
+    } else if (kind === 'choir') {
+      // soft voices singing one long "ah": slightly detuned saw waves through two vowel filters, kept under the narration
+      out.gain.setValueAtTime(0.0001, now); out.gain.exponentialRampToValueAtTime(0.2, now + 2.2); out.gain.setValueAtTime(0.2, now + 5); out.gain.exponentialRampToValueAtTime(0.0001, now + 9.5);
+      const vowels = [[760, 5, 1], [1180, 7, 0.6], [2700, 9, 0.12]].map(([f, q, v]) => { const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; const g = ctx.createGain(); g.gain.value = v; bp.connect(g).connect(out); return bp; });
+      const lfo = ctx.createOscillator(), depth = ctx.createGain(); lfo.frequency.value = 5.1; depth.gain.value = 5; lfo.connect(depth); lfo.start(now); lfo.stop(now + 9.6);
+      [130.81, 261.63, 329.63, 392, 523.25, 587.33].forEach((f, i) => [-7, 0, 8].forEach((cents) => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = cents + i; depth.connect(o.detune); const g = ctx.createGain(); g.gain.value = 0.2 / (1 + i * 0.25); o.connect(g); vowels.forEach((v) => g.connect(v)); o.start(now + i * 0.12); o.stop(now + 9.6); }));
     } else {
       out.gain.setValueAtTime(0.0001, now); out.gain.exponentialRampToValueAtTime(0.4, now + 1); out.gain.exponentialRampToValueAtTime(0.0001, now + 4);
       const n = noise(4), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160; n.connect(lp).connect(out); n.start(now);

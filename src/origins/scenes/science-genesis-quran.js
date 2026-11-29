@@ -5,6 +5,8 @@ import {
   clamp, sstep, lerp, ease, rng, col, glow, raySprite, puff, cloud, unitDir, skyDome, sea, terrain, forest, animal,
   glowMat, figure, column, planet, fbm2, softBeam,
 } from '../kit.js';
+import { genesisSky, genesisSea, leafyForest, meadow, greatTree, river, bird, swimmer, splash, aura, blend, arc } from './genesis-look.js';
+import { spaceSky, heavensVolume, geometricFloor, peak, springs, datePalm, crackedGround, mudPool, nearPath } from './quran-look.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mix3 = (a, b, k) => a.clone().lerp(b, k);
@@ -28,10 +30,11 @@ function lights(scene, { sun = 0xfff0d8, ambient = 0x405070, k = 1 } = {}) {
 function world(c, o = {}) {
   const { scene } = c;
   if (c.bloom) { c.bloom.threshold = 1.15; c.bloom.strength = 0.45; } // bright daylight skies should not bloom into haze
-  const sky = skyDome();
-  const water = sea();
+  const sky = o.look ? genesisSky() : skyDome();
+  const water = o.look ? genesisSea() : sea();
   scene.add(sky.mesh, water.mesh);
   const L = lights(scene);
+  if (o.look) { L.f = new THREE.DirectionalLight(0xffe8d0, 0); L.f.position.set(12, 22, 40); scene.add(L.f); }
   const terr = o.land === false ? null : terrain({ mount: 1, ...(o.terrain || {}) });
   if (terr) scene.add(terr.mesh);
   scene.fog = new THREE.FogExp2(0x9ac0e8, 0.0075);
@@ -54,6 +57,11 @@ function world(c, o = {}) {
     water.u.uDeep.value.copy(mix3(col(0x010510), col(0x07304f), dayK));
     water.u.uSunCol.value.copy(sky.u.uSunCol.value);
     scene.fog.color.copy(mid);
+    if (L.f) L.f.intensity = 1.05 * dayK;
+    if (sky.u.uCloudLit) {
+      sky.u.uCloudLit.value.copy(blend(0x161d33, 0xffffff, dayK * 1.25).lerp(col(0xffb98a), dusk * 0.8));
+      sky.u.uCloudDark.value.copy(blend(0x060914, 0x8ba4c8, dayK * 1.25).lerp(col(0x7a4a6a), dusk * 0.75));
+    }
     L.d.position.copy(sunDir).multiplyScalar(60);
     L.d.intensity = 2.4 * clamp(dayK * 1.6 + (dir.y > -0.05 ? 0.05 : 0));
     L.d.color.copy(col(0xfff0d8)).lerp(col(0xffa860), dusk);
@@ -61,7 +69,7 @@ function world(c, o = {}) {
   };
   return { sky, water, terr, lights: L, apply, setSun, sunDir };
 }
-const tick = (w, t, cam) => { w.sky.u.uTime.value = t; w.water.u.uTime.value = t; w.apply(cam); };
+const tick = (w, t, cam) => { w.sky.u.uTime.value = t; w.water.u.uTime.value = t; w.anim?.(t); w.apply(cam); };
 function lookAt(cam, pos, target) { cam.position.copy(pos); cam.lookAt(target); }
 
 // ---------- ground-level pieces ----------
@@ -508,141 +516,228 @@ SCENES.humans = (c) => {
 // ================= GENESIS =================
 SCENES.deepwaters = (c) => {
   const { scene, camera } = c;
-  const w = world(c, { land: false });
-  w.water.u.uAmp.value = 0.55;
+  const w = world(c, { land: false, look: true });
+  w.water.u.uAmp.value = 1.9;
   w.setSun(V(0, -0.4, -1), 0, 0.0);
+  w.sky.u.uTop.value.set(0x010206); w.sky.u.uMid.value.set(0x0a1226); w.water.u.uHaze.value.set(0x070d1c); w.water.u.uSky.value.set(0x0b1630); w.water.u.uDeep.value.set(0x01040c);
+  w.sky.u.uCloudLit.value.set(0x1c2948); w.sky.u.uCloudDark.value.set(0x02040a); w.sky.u.uCloud.value = 0.62;
   scene.fog = new THREE.FogExp2(0x03060e, 0.006);
-  const spirit = glow(0xffe6a8, 10, 0, 1.8), halo = glow(0xfff2cc, 40, 0, 1.2);
-  scene.add(spirit, halo);
-  const rip = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 64), new THREE.MeshBasicMaterial({ color: 0xffe6b0, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
-  rip.rotation.x = -Math.PI / 2; scene.add(rip);
-  const mist = mistLayer(scene, 36, 1, 7, 90, 0x6a7a96, 40, 0.1, 3);
+  // the Spirit over the waters: a living light that trails soft ribbons, never a figure
+  const spirit = glow(0xffe6a8, 7, 0, 2.2), halo = aura(0xfff2cc, 30, 0, 0.9), heart = glow(0xffffff, 2.2, 0, 2.6);
+  scene.add(spirit, halo, heart);
+  const N = 900, r = rng(33), seeds = Array.from({ length: N }, (_, i) => ({ strand: i % 5, lag: r(), j: r() - 0.5, k: r() - 0.5 }));
+  const trail = cloud(N, () => {}, { size: 0.34, color: 0xffd998, op: 0 }); scene.add(trail);
+  const at = (tt, p) => V(lerp(-17, 11, ease(clamp(p))) + Math.sin(tt * 0.34) * 3, 6.6 + Math.sin(tt * 0.62) * 1.3, -32 + Math.cos(tt * 0.27) * 4);
   let sh = false;
   return (p, t) => {
     tick(w, t, camera);
     if (!sh && p > 0.35) { sh = true; c.sfx('shimmer'); }
-    const k = sstep(0.12, 0.7, p);
-    const x = lerp(-16, 12, ease(p)), y = 9 + Math.sin(t * 0.5) * 1;
-    spirit.position.set(x, y, -34); halo.position.set(x, y, -34);
-    spirit.material.opacity = k * 0.95; halo.material.opacity = k * 0.5 * (0.85 + 0.15 * Math.sin(t * 1.3));
-    rip.position.set(x, 0.05, -34); rip.scale.setScalar(2 + (t * 3 % 14) + k * 5); rip.material.opacity = k * 0.25 * (1 - ((t * 3 % 14) / 14));
-    w.water.u.uSunDir.value.set(x * 0.02, 0.12, -1); w.water.u.uSunCol.value.set(1, 0.8, 0.5).multiplyScalar(k * 0.6);
-    camera.position.set(Math.sin(p * 0.8) * 2, 3.2, 8 - p * 6); camera.lookAt(x * 0.6, 4 + k * 2, -34);
+    const k = sstep(0.12, 0.62, p), here = at(t, p);
+    spirit.position.copy(here); halo.position.copy(here); heart.position.copy(here);
+    spirit.material.opacity = k * 0.9; heart.material.opacity = k; halo.material.opacity = k * 0.34 * (0.85 + 0.15 * Math.sin(t * 1.3));
+    const pos = trail.geometry.attributes.position;
+    seeds.forEach((d, i) => {
+      const lag = d.lag * 5, q = at(t - lag, p - lag / 90), a = (t - lag) * 1.7 + d.strand * 1.2566, wide = 0.25 + d.lag * 2.3;
+      pos.setXYZ(i, q.x + Math.cos(a) * wide + d.j * 0.4 - d.lag * 17, q.y + Math.sin(a * 1.3) * wide * 0.6 + d.k * 0.4, q.z + Math.sin(a) * wide);
+    });
+    pos.needsUpdate = true; trail.material.opacity = k * 0.5;
+    w.water.u.uLamp.value.copy(here); w.water.u.uLampCol.value.set(1, 0.78, 0.45).multiplyScalar(k * 1.5);
+    w.sky.u.uSunDir.value.copy(here).sub(camera.position).normalize(); w.sky.u.uSunCol.value.set(1, 0.8, 0.5).multiplyScalar(k * 0.22); w.sky.u.uSunSize.value = 0;
+    w.sky.u.uSunPow.value = 24;
+    camera.position.set(Math.sin(p * 0.8) * 2, 3.4 + Math.sin(t * 0.8) * 0.22, 9 - p * 7); camera.lookAt(here.x * 0.5, 4.2 + k * 1.6, -32);
+    camera.rotateZ(Math.sin(t * 0.55) * 0.012);
   };
 };
 
 SCENES.lightday = (c) => {
   const { scene, camera } = c;
-  const w = world(c, { land: false });
-  w.water.u.uAmp.value = 0.6;
-  const sunS = sunSprite(w, scene);
-  const flash = glow(0xffffff, 400, 0, 2); scene.add(flash);
-  let boomed = false;
+  const w = world(c, { land: false, look: true });
+  w.water.u.uAmp.value = 0.9;
+  if (c.bloom) c.bloom.strength = 0.6;
+  const seed = glow(0xffffff, 1, 0, 3), burst = raySprite(0xfff0cc, 10, 0), burst2 = raySprite(0xffd890, 10, 0), soft = glow(0xffe8b8, 10, 0, 1.4);
+  for (const s of [soft, burst, burst2, seed]) { s.material.depthTest = false; scene.add(s); }
+  const wave = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 128), new THREE.MeshBasicMaterial({ color: col(0xffe2a8, 1.6), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+  wave.rotation.x = -Math.PI / 2; wave.position.set(0, 0.12, -46); scene.add(wave);
+  const motes = cloud(700, () => {}, { size: 0.36, color: 0xfff0c8, op: 0 }); scene.add(motes);
+  const r = rng(51), md = Array.from({ length: 700 }, () => { const v = {}; unitDir(r, v); return { ...v, s: 0.3 + r() }; });
+  const from = V(0, 7, -46);
+  let boomed = false, said = false;
   return (p, t) => {
     tick(w, t, camera);
-    const a = ease(sstep(0.12, 0.85, p));
-    const dir = V(-0.25, lerp(-0.12, 0.34, a), -1);
-    w.setSun(dir, sstep(0.14, 0.7, p), 0);
-    sunS.place(dir, sstep(0.12, 0.4, p));
-    if (!boomed && p > 0.13) { boomed = true; c.sfx('shimmer'); }
-    flash.position.copy(camera.position).add(V(0, 0, -20)); flash.material.opacity = Math.sin(clamp((p - 0.1) / 0.22) * Math.PI) * 0.5;
-    camera.position.set(0, 2.6, 6); camera.lookAt(-8 + p * 8, 4 + p * 3, -40);
+    // darkness, then a single point that bursts into light
+    const spark = sstep(0.05, 0.14, p), open = ease(sstep(0.13, 0.46, p)), split = ease(sstep(0.56, 0.78, p));
+    const dir = V(lerp(0, 0.34, split), lerp(0.14, 0.2, split), -1);
+    w.setSun(dir, open * 0.92, 0);
+    w.sky.u.uCloud.value = 0.28 * open;
+    if (open < 0.999) { w.sky.u.uSunCol.value.multiplyScalar(open); w.water.u.uSunCol.value.copy(w.sky.u.uSunCol.value); }
+    if (!boomed && p > 0.13) { boomed = true; c.sfx('boom'); }
+    const flare = arc((p - 0.11) / 0.34);
+    seed.position.copy(from); seed.scale.setScalar(0.4 + spark * 0.8 + flare * 9); seed.material.opacity = spark * (1 - sstep(0.34, 0.52, p));
+    for (const [b, k, spin] of [[burst, 1, 0.07], [burst2, 0.66, -0.11]]) { b.position.copy(from); b.scale.setScalar(2 + spark * 9 * k + open * 130 * k); b.material.opacity = flare * 0.85 * k + spark * (1 - open) * 0.75; b.material.rotation = t * spin; }
+    soft.position.copy(from); soft.scale.setScalar(3 + open * 70); soft.material.opacity = flare * 0.55;
+    const rk = sstep(0.14, 0.52, p); wave.scale.setScalar(0.5 + rk * 190); wave.material.opacity = arc(rk) * 0.5;
+    const pos = motes.geometry.attributes.position, go = ease(sstep(0.13, 0.7, p));
+    md.forEach((d, i) => pos.setXYZ(i, from.x + d.x * go * 44 * d.s, from.y + d.y * go * 20 * d.s, from.z + d.z * go * 26 * d.s));
+    pos.needsUpdate = true; motes.material.opacity = arc((p - 0.13) / 0.56) * 0.8;
+    // the light is separated from the darkness: night on one side, day on the other
+    const edge = p < 0.54 ? -3 : lerp(-1.3, -0.12, split);
+    w.sky.u.uSplit.value = w.water.u.uSplit.value = edge; w.sky.u.uSeam.value = arc((p - 0.56) / 0.5) * 0.8 + split * 0.25;
+    if (!said && p > 0.62) { said = true; c.sfx('shimmer'); }
+    camera.position.set(0, 3, 7); camera.lookAt(lerp(0, -2, split), 5.4, -40);
   };
 };
 
 SCENES.skyday = (c) => {
   const { scene, camera } = c;
-  const w = world(c, { land: false });
-  w.water.u.uAmp.value = 0.8;
+  const w = world(c, { land: false, look: true });
+  w.water.u.uAmp.value = 1.2;
   const sunS = sunSprite(w, scene);
-  const low = mistLayer(scene, 34, 1.5, 6, 100, 0xe8f0fa, 38, 0.4, 5);
-  const high = mistLayer(scene, 46, 34, 52, 130, 0xffffff, 56, 0.55, 6);
+  // mist lying on the sea is drawn upward, and an open sky appears between the waters below and the waters above
+  const r = rng(5), banks = new THREE.Group(); scene.add(banks);
+  for (let i = 0; i < 90; i++) {
+    const s = puff(i % 4 ? 0xdfe8f6 : 0xc4d2ea, 1, 0.5), wd = 16 + r() * 26;
+    s.userData = { x: (r() * 2 - 1) * 90, y: 0.6 + r() * 9, z: -6 - r() * 100, sp: 0.4 + r() * 0.9, up: 0.5 + r() * 0.8, wd };
+    banks.add(s);
+  }
+  const spray = cloud(900, () => {}, { size: 0.22, color: 0xd8ecff, op: 0 }); scene.add(spray);
+  const sd = Array.from({ length: 900 }, () => ({ x: (r() * 2 - 1) * 40, z: -4 - r() * 60, o: r(), v: 0.5 + r() }));
   let sh = false;
   return (p, t) => {
     tick(w, t, camera);
-    const dir = V(-0.4, 0.3, -1); w.setSun(dir, 0.55 + 0.45 * sstep(0.2, 0.9, p), 0); sunS.place(dir, 0.6);
+    const lift = ease(sstep(0.08, 0.78, p));
+    const dir = V(-0.4, 0.22 + lift * 0.14, -1); w.setSun(dir, 0.5 + 0.5 * sstep(0.2, 0.9, p), 0); sunS.place(dir, 0.35 + lift * 0.3);
+    w.sky.u.uCloud.value = lerp(0.08, 0.62, sstep(0.18, 0.85, p));
     if (!sh && p > 0.3) { sh = true; c.sfx('shimmer'); }
-    const lift = ease(sstep(0.05, 0.8, p));
-    low.children.forEach((s) => { s.position.y = s.userData.b.y + lift * 28 * (0.5 + s.userData.s * 0.08); s.material.opacity = 0.4 * (1 - lift * 0.6); s.position.x = s.userData.b.x + t * 0.5; });
-    high.children.forEach((s) => { s.position.x = s.userData.b.x + t * 0.6; s.material.opacity = 0.55 * sstep(0, 0.5, p); });
-    camera.position.set(0, 3 + lift * 2, 8); camera.lookAt(0, 3 + lift * 26, -60);
+    banks.children.forEach((s) => {
+      const d = s.userData;
+      s.position.set(d.x + Math.sin(t * 0.08 * d.sp + d.z) * 6 + t * d.sp * 0.4, d.y + lift * 46 * d.up, d.z);
+      s.material.opacity = 0.55 * (1 - sstep(0.35, 0.95, lift)) + 0.04;
+      s.scale.set(d.wd * (1 + lift * 0.7), d.wd * 0.42 * (1 - lift * 0.25), 1);
+    });
+    const pos = spray.geometry.attributes.position;
+    sd.forEach((d, i) => { const k = (d.o + t * 0.11 * d.v) % 1; pos.setXYZ(i, d.x + Math.sin(k * 6 + i) * 0.5, 0.2 + k * 18 * d.v, d.z); });
+    pos.needsUpdate = true; spray.material.opacity = arc((p - 0.06) / 0.72) * 0.55;
+    camera.position.set(0, 3 + lift * 2, 8); camera.lookAt(0, 4 + lift * 17, -60);
   };
 };
 
 SCENES.landday = (c) => {
   const { scene, camera } = c;
-  const w = world(c, { terrain: { mount: 1.1, seed: 3 } });
-  w.water.u.uAmp.value = 0.8;
-  const F = forest(w.terr, { n: 320, seed: 5 }); scene.add(F.group);
+  const w = world(c, { look: true, terrain: { mount: 1.1, seed: 3 } });
+  w.water.u.uAmp.value = 1;
+  const F = leafyForest(w.terr, { n: 340, seed: 5 }); scene.add(F.group);
+  const M = meadow(w.terr, { n: 5200, radius: 30, flowers: 520 }); scene.add(M.group);
+  w.anim = M.update;
   const sunS = sunSprite(w, scene);
+  // water streaming off the rising rock
+  const foam = cloud(700, () => {}, { size: 0.5, color: 0xeef8ff, op: 0 }); scene.add(foam);
+  const r = rng(63), shore = [];
+  for (let tries = 0; shore.length < 700 && tries < 90000; tries++) { const x = (r() * 2 - 1) * 40, z = (r() * 2 - 1) * 40, h = w.terr.hf(x, z); if (h > -0.1 && h < 0.5) shore.push({ x, z, o: r() }); }
   let sh = false;
   return (p, t) => {
     tick(w, t, camera);
-    const dir = V(-0.5, 0.42, -1); w.setSun(dir, 1, 0); sunS.place(dir, 0.7);
-    const rise = ease(sstep(0.0, 0.5, p));
+    const dir = V(-0.5, 0.42, -1); w.setSun(dir, 1, 0); sunS.place(dir, 0.55);
+    const rise = ease(sstep(0.0, 0.46, p)), grown = sstep(0.6, 0.8, p);
     w.terr.mesh.scale.y = 0.02 + rise * 0.98;
-    w.terr.setGreen(sstep(0.45, 0.8, p));
+    w.terr.setGreen(sstep(0.42, 0.74, p));
     F.setGrow(sstep(0.55, 1, p));
+    M.group.visible = grown > 0.001; M.group.scale.y = Math.max(grown, 0.001); M.group.position.y = (1 - grown) * 0.05;
+    const pos = foam.geometry.attributes.position;
+    shore.forEach((s, i) => pos.setXYZ(i, s.x + Math.sin(t * 1.4 + i) * 0.25, 0.12 + Math.abs(Math.sin(t * 2 + s.o * 6.28)) * 0.5 * (1 - rise * 0.8), s.z + Math.cos(t * 1.2 + i) * 0.25));
+    pos.needsUpdate = true; foam.material.opacity = arc(p / 0.62) * 0.65;
     if (!sh && p > 0.1) { sh = true; c.sfx('rumble'); }
-    camera.position.set(lerp(-26, 10, ease(p)), 17 + Math.sin(p * 2) * 2, lerp(34, 6, p)); camera.lookAt(0, 1 + rise * 2, -8);
+    camera.position.set(lerp(-26, 10, ease(p)), 17 + Math.sin(p * 2) * 2, lerp(34, 8, p)); camera.lookAt(0, 1 + rise * 2, -8);
   };
 };
 
 // a fully grown landscape with a time-of-day, shared by the fourth and seventh days
 function landscape(c, opts = {}) {
-  const w = world(c, { terrain: { mount: opts.mount ?? 0.8, seed: opts.seed ?? 3, clearing: opts.clearing || 0 } });
+  const w = world(c, { look: opts.look, terrain: { mount: opts.mount ?? 0.8, seed: opts.seed ?? 3, clearing: opts.clearing || 0 } });
   w.water.u.uAmp.value = 0.5;
   w.terr.setGreen(1);
-  const F = forest(w.terr, { n: 300, seed: 5, skip: opts.clearing ? opts.clearing * 0.9 : 0 }); F.setGrow(1); c.scene.add(F.group);
+  const F = (opts.look ? leafyForest : forest)(w.terr, { n: 300, seed: 5, skip: opts.clearing ? opts.clearing * 0.9 : 0, avoid: opts.treeAvoid }); F.setGrow(1); c.scene.add(F.group);
+  if (opts.look) { const M = meadow(w.terr, { radius: (opts.clearing || 14) + 9, avoid: opts.avoid }); c.scene.add(M.group); w.anim = M.update; }
   return { w, F };
 }
 
 SCENES.lightsday = (c) => {
   const { scene, camera } = c;
-  const { w } = landscape(c);
+  const { w } = landscape(c, { look: true });
+  w.water.u.uAmp.value = 0.8;
   const sunS = sunSprite(w, scene);
-  const moon = glow(0xe8efff, 26, 0, 1.6), moonDisc = new THREE.Mesh(new THREE.SphereGeometry(7, 24, 16), new THREE.MeshBasicMaterial({ color: 0xdde6f2 }));
+  const moon = glow(0xcfe0ff, 90, 0, 1), moonDisc = new THREE.Mesh(new THREE.SphereGeometry(13, 40, 28), new THREE.MeshBasicMaterial({ color: 0xdde6f2, fog: false }));
   scene.add(moon, moonDisc);
-  const sh = { d: false };
+  // the stars that stand out, flaring into view as night falls, and now and then a falling one
+  const r = rng(71), bright = Array.from({ length: 46 }, () => { const s = raySprite(r() > 0.5 ? 0xcfe0ff : 0xffe6c0, 7 + r() * 12, 0), a = (r() - 0.5) * 2.4; s.position.set(Math.sin(a) * 440, 40 + r() * 240, -Math.cos(a) * 440); s.userData = { o: r() * 6, at: r() }; scene.add(s); return s; });
+  const shooter = cloud(60, () => {}, { size: 1.6, color: 0xffffff, op: 0 }); scene.add(shooter);
   return (p, t) => {
     tick(w, t, camera);
     const a = lerp(0.12, 0.12 + Math.PI * 2 * 1.02, p);
     const dir = V(Math.cos(a) * 0.9, Math.sin(a) * 0.62 + 0.03, -0.55);
     const day = clamp(dir.y * 3 + 0.35), night = 1 - clamp(dir.y * 3.2 + 0.7);
     w.setSun(dir, day, night);
+    w.sky.u.uCloud.value = 0.36 - night * 0.2;
     sunS.place(dir, clamp(dir.y * 6 + 1));
-    const md = dir.clone().multiplyScalar(-1); md.y = Math.abs(md.y) * 0.9 + 0.1;
-    moonDisc.position.copy(md).normalize().multiplyScalar(480); moon.position.copy(moonDisc.position);
-    const mv = clamp(-dir.y * 4 + 0.2); moon.material.opacity = mv * 0.5; moonDisc.visible = mv > 0.02; moonDisc.material.color.setScalar(0.6 + mv * 0.4);
-    camera.position.set(Math.sin(p * 0.7) * 4, 7, 24); camera.lookAt(0, 7 + Math.sin(p * 0.7) * 1, -40);
+    const md = V(-dir.x * 0.45, 0.18 + Math.abs(dir.y) * 0.16, -0.8).normalize(); // opposite the sun, kept in view
+    moonDisc.position.copy(md).multiplyScalar(480); moon.position.copy(moonDisc.position);
+    const mv = clamp(-dir.y * 4 + 0.2); moon.material.opacity = mv * 0.62; moonDisc.visible = mv > 0.02; moonDisc.material.color.setScalar((0.55 + mv * 0.45) * 1.5);
+    if (night > 0.02) { // moonlight: the lesser light rules the night
+      w.lights.d.position.copy(md).multiplyScalar(60); w.lights.d.color.set(0xa8c4ff); w.lights.d.intensity = 1.15 * night;
+      w.lights.a.intensity = Math.max(w.lights.a.intensity, 0.5 * night);
+      w.water.u.uSunDir.value.copy(md); w.water.u.uSunCol.value.set(0.55, 0.68, 1).multiplyScalar(night * 0.75);
+      w.sky.u.uTop.value.lerp(col(0x050b22), night * 0.9); w.sky.u.uMid.value.lerp(col(0x16264e), night * 0.9); w.water.u.uHaze.value.copy(w.sky.u.uMid.value); scene.fog.color.copy(w.sky.u.uMid.value);
+    }
+    bright.forEach((s) => { s.material.opacity = sstep(s.userData.at * 0.6 + 0.2, 1, night) * (0.55 + 0.45 * Math.sin(t * 2.2 + s.userData.o)); s.material.rotation = s.userData.o; });
+    const sk = (t % 5) / 1.1, pos = shooter.geometry.attributes.position;
+    for (let i = 0; i < 60; i++) { const k = clamp(sk - i * 0.006); pos.setXYZ(i, 190 - k * 190, 210 - k * 75, -380); }
+    pos.needsUpdate = true; shooter.material.opacity = sk < 1 ? arc(sk) * night : 0;
+    camera.position.set(Math.sin(p * 0.7) * 4, 7, 24); camera.lookAt(0, 9 + Math.sin(p * 0.7) * 1, -40);
   };
 };
 
 SCENES.horizon = (c) => {
   const { scene, camera } = c;
-  const w = world(c, { land: false });
-  w.water.u.uAmp.value = 0.9;
+  const w = world(c, { land: false, look: true });
+  w.water.u.uAmp.value = 1.15;
   const sunS = sunSprite(w, scene);
-  const r = rng(91);
-  const fm = new THREE.MeshStandardMaterial({ color: 0xd8e2ec, roughness: 0.25, metalness: 0.5 });
-  const fish = Array.from({ length: 9 }, (_, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), fm); m.scale.set(2, 0.6, 0.6); const rp = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); rp.rotation.x = -Math.PI / 2; scene.add(m, rp); return { m, rp, x: (r() - 0.5) * 30, z: -10 - r() * 22, at: 0.05 + i * 0.1, dir: r() > 0.5 ? 1 : -1 }; });
-  const bm = new THREE.MeshBasicMaterial({ color: 0x120c08, side: THREE.DoubleSide });
-  const birds = [];
-  for (let i = 0; i < 28; i++) {
-    const g = new THREE.Group(); const wl = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.22), bm), wr = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.22), bm);
-    wl.position.x = -0.45; wr.position.x = 0.45; const pl = new THREE.Group(), pr = new THREE.Group(); pl.add(wl); pr.add(wr); g.add(pl, pr);
-    scene.add(g); birds.push({ g, pl, pr, k: i, o: r() * 3, y: 9 + r() * 10, z: -24 - r() * 20 });
-  }
-  let sh = false;
+  w.lights.a.groundColor.set(0x243a58);
+  const spray = splash(scene, 340, 81), spout = splash(scene, 200, 82), drops = Array.from({ length: 6 }, (_, i) => splash(scene, 70, 90 + i));
+  const big = swimmer('whale', 9), far = swimmer('whale', 6); scene.add(big.g, far.g);
+  const pod = Array.from({ length: 6 }, (_, i) => { const d = swimmer('dolphin', 2.6); scene.add(d.g); return { d, o: i * 0.27, x: -9 + i * 1.7, z: -9 - (i % 3) * 2.4 }; });
+  // a school of fish flashing at the surface
+  const r = rng(91), school = new THREE.InstancedMesh(new THREE.ConeGeometry(0.06, 0.34, 6), new THREE.MeshStandardMaterial({ color: 0xd8e6f2, roughness: 0.2, metalness: 0.6 }), 90);
+  const fd = Array.from({ length: 90 }, () => ({ o: r(), x: (r() - 0.5) * 7, z: (r() - 0.5) * 4, s: 0.7 + r() * 0.7 }));
+  school.frustumCulled = false; scene.add(school);
+  const birds = Array.from({ length: 25 }, (_, i) => { const b = bird(0x22160e, 0.62 + r() * 0.24); scene.add(b.g); const row = Math.ceil(i / 2), side = i % 2 ? 1 : -1; return { b, row, side, o: r() * 6 }; });
+  const gulls = Array.from({ length: 5 }, (_, i) => { const b = bird(0xf4efe6, 0.9); scene.add(b.g); return { b, a: i * 1.3, rr: 5 + i * 1.4, y: 5 + i * 0.8 }; });
+  const o = new THREE.Object3D();
+  let sh = false, sp1 = false;
   return (p, t) => {
     tick(w, t, camera);
-    const dir = V(0.15, 0.1 + p * 0.05, -1); w.setSun(dir, 0.75, 0); sunS.place(dir, 0.9);
-    w.sky.u.uMid.value.lerp(col(0xffb070), 0.5); w.water.u.uHaze.value.copy(w.sky.u.uMid.value);
-    fish.forEach((f) => { const k = ((p - f.at) / 0.13); const on = k > 0 && k < 1; f.m.visible = on; f.rp.material.opacity = on || (k >= 1 && k < 1.8) ? (1 - clamp((k - 0.3) / 1.2)) * 0.5 : 0; f.rp.position.set(f.x + f.dir * 2.2 * clamp(k), 0.06, f.z); f.rp.scale.setScalar(0.4 + clamp(k - 0.4, 0, 2) * 3);
-      if (on) { f.m.position.set(f.x + f.dir * 2.2 * k, Math.sin(k * Math.PI) * 2.8 + 0.1, f.z); f.m.rotation.z = Math.cos(k * Math.PI) * -0.9 * f.dir; f.m.rotation.y = f.dir > 0 ? 0 : Math.PI; } });
-    birds.forEach((b) => { const k = ((p * 1.0 + b.o * 0.02) * 1.2 + b.k * 0.012); const x = lerp(-60, 60, (k % 1)), row = (b.k % 7); b.g.position.set(x + Math.floor(b.k / 7) * -3, b.y + Math.sin(t + b.k) * 0.4, b.z + row * 1.2); b.g.rotation.y = -Math.PI / 2; const fl = Math.sin(t * 6 + b.k) * 0.6; b.pl.rotation.z = fl; b.pr.rotation.z = -fl; });
+    const dir = V(0.2, 0.12 + p * 0.06, -1); w.setSun(dir, 0.75, 0); sunS.place(dir, 0.55);
+    w.sky.u.uMid.value.lerp(col(0xffa860), 0.55); w.water.u.uHaze.value.copy(w.sky.u.uMid.value); w.water.u.uDeep.value.set(0x0a3050); w.sky.u.uCloud.value = 0.42;
+    // the great whale rises out of the sea and falls back
+    const k = (p - 0.34) / 0.34, on = k > 0 && k < 1;
+    big.g.visible = on; big.swim(t);
+    if (on) { big.g.position.set(lerp(-12, -4, k), -5 + Math.sin(k * Math.PI) * 6.4, -24); big.g.rotation.set(Math.sin(k * 3.14) * 0.5, 0, lerp(1.35, -1.15, k)); }
+    spray(k < 0.5 ? -11 : -4.2, -24, k < 0.5 ? (p - 0.35) / 0.15 : (p - 0.61) / 0.17, k < 0.5 ? 1.5 : 2.6, 1.5);
+    if (!sp1 && p > 0.62) { sp1 = true; c.sfx('rumble'); }
+    // another surfaces further off and blows
+    far.g.position.set(17 - p * 9, -0.55 + Math.sin(t * 0.7) * 0.3, -34); far.g.rotation.set(0, Math.PI, Math.sin(t * 0.7) * -0.06); far.swim(t);
+    const blow = (t % 5.5) / 1.7; spout(17 - p * 9 - 2, -34, blow < 1 ? blow : 0, 1.5, 0.35);
+    pod.forEach((q, i) => {
+      const j = (t * 0.34 + q.o) % 1.5, up = j < 1, x = q.x + ((t * 1.5 + q.o * 9) % 22) - 6;
+      q.d.g.visible = up; q.d.swim(t + i);
+      if (up) { q.d.g.position.set(x, -0.7 + Math.sin(j * Math.PI) * 2.5, q.z); q.d.g.rotation.set(0, 0, lerp(0.95, -0.95, j)); }
+      drops[i](x + (j > 0.5 ? 0.4 : -0.4), q.z, j > 0.78 ? (j - 0.78) / 0.5 : j < 0.4 ? j / 0.4 : 0, 0.55);
+    });
+    fd.forEach((f, i) => { const j = (t * 0.45 + f.o) % 1; o.position.set(7 + f.x * 1.3 + j * 1.8, Math.sin(j * Math.PI) * 0.9 * f.s - 0.35, -6 + f.z * 1.4); o.rotation.set(0, 0, -Math.PI / 2 + Math.cos(j * Math.PI) * 0.9); o.scale.setScalar(f.s); o.updateMatrix(); school.setMatrixAt(i, o.matrix); });
+    school.instanceMatrix.needsUpdate = true;
+    const lead = (p * 0.8 + 0.12) % 1;
+    birds.forEach((q, i) => { q.b.g.position.set(lerp(-34, 30, lead) - q.row * 1.15, 11.5 + Math.sin(t * 0.8 + q.o) * 0.35 - q.row * 0.05, -28 + q.side * q.row * 0.95); q.b.flap(Math.sin(t * 5 + i * 0.5) * 0.55 + 0.1); });
+    gulls.forEach((q, i) => { const a = q.a + t * (0.32 - i * 0.02); q.b.g.position.set(5 + Math.cos(a) * q.rr, q.y + Math.sin(a * 2) * 0.6, -14 + Math.sin(a) * q.rr * 0.5); q.b.g.rotation.set(0.28, -a - Math.PI / 2, 0); q.b.flap(Math.sin(t * 4 + i * 2) * 0.4 + 0.08); });
     if (!sh && p > 0.1) { sh = true; c.sfx('shimmer'); }
-    camera.position.set(Math.sin(p) * 3, 1.8, 10); camera.lookAt(0, 4.5 + p * 1.5, -40);
+    camera.position.set(Math.sin(p) * 3, 2.7, 11); camera.lookAt(-1, 4.2 + p * 0.8, -26);
   };
 };
 
@@ -702,8 +797,9 @@ SCENES.garden = (c) => {
 
 SCENES.rest = (c) => {
   const { scene, camera } = c;
-  const { w } = landscape(c, { mount: 0.8, seed: 3 });
+  const { w } = landscape(c, { look: true, mount: 0.8, seed: 3 });
   const sunS = sunSprite(w, scene);
+  const flock = Array.from({ length: 11 }, () => { const b = bird(0x2a1c14, 0.7); scene.add(b.g); return b; });
   const fl = cloud(120, (i, o) => { const r = rng(i + 3); o.x = (r() - 0.5) * 50; o.y = 1 + r() * 7; o.z = (r() - 0.5) * 40 - 4; }, { size: 0.28, color: 0xffe9a0 });
   const fb = Float32Array.from(fl.geometry.attributes.position.array); scene.add(fl);
   let sh = false;
@@ -711,7 +807,8 @@ SCENES.rest = (c) => {
     tick(w, t, camera);
     const a = lerp(0.16, -0.02, p);
     const dir = V(-0.55, a, -1); const day = clamp(a * 5 + 0.2);
-    w.setSun(dir, day, sstep(0.3, 1, p) * 0.9); sunS.place(dir, 0.9);
+    w.setSun(dir, day, sstep(0.3, 1, p) * 0.9); sunS.place(dir, 0.75);
+    flock.forEach((b, i) => { const row = Math.ceil(i / 2), side = i % 2 ? 1 : -1; b.g.position.set(-44 + p * 62 - row * 1.5, 17 + Math.sin(t + i) * 0.3, -46 + side * row * 1.3); b.flap(Math.sin(t * 3.4 + i * 0.6) * 0.45); });
     if (!sh && p > 0.1) { sh = true; c.sfx('shimmer'); }
     const pos = fl.geometry.attributes.position;
     for (let i = 0; i < 120; i++) pos.setXYZ(i, fb[i * 3] + Math.sin(t * 0.5 + i) * 1.2, fb[i * 3 + 1] + Math.sin(t * 0.7 + i * 2) * 0.6, fb[i * 3 + 2] + Math.cos(t * 0.4 + i) * 1.2);
@@ -732,6 +829,9 @@ SCENES.splitcosmos = (c) => {
   scene.add(orb, orb2);
   const E = planet(0.9, { seed: 9 }); E.sun.set(-1, 0.3, 0.6); E.u.uCloud.value = 0.5; E.root.visible = false; scene.add(E.root);
   const flash = glow(0xffffff, 60, 0, 2); scene.add(flash);
+  const sky = spaceSky(); sky.u.uStars.value = 0.55; scene.add(sky.mesh);
+  const nr = rng(117), nebula = Array.from({ length: 46 }, (_, i) => { const v = {}; unitDir(nr, v); const q = puff([0x5a3a9a, 0x2a5aa8, 0xa84a6a, 0xc8804a][i % 4], 1, 0); q.material.blending = THREE.AdditiveBlending; q.userData = { x: v.x, y: v.y * 0.55, z: v.z, far: 7 + nr() * 17, wide: 6 + nr() * 11 }; scene.add(q); return q; });
+  const burst = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 200), new THREE.MeshBasicMaterial({ color: col(0xffe6c0, 1.5), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })); burst.rotation.x = -0.65; scene.add(burst);
   // six rings of one flat disc, one for each of the six periods, appearing one by one while the narration speaks of them
   const ORD = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'];
   const disc = new THREE.Group(); disc.rotation.set(0.92, -0.03, 0); scene.add(disc);
@@ -784,7 +884,11 @@ void main(){
     orb.material.opacity = pre ? 1 : 1 - sstep(0, 0.25, k); orb.scale.setScalar(5 * (1 + Math.sin(t * 3) * 0.05) * (pre ? (0.6 + p * 1.2) * (1 - calm * 0.55) : 1 + k * 3)); orb2.material.opacity = orb.material.opacity;
     orb2.scale.setScalar((2.4 + Math.sin(t * 5) * 0.2) * (1 - calm * 0.35));
     if (!boomed && p >= SPLIT) { boomed = true; c.sfx('boom'); }
-    flash.material.opacity = (p >= SPLIT ? 1 - sstep(0, 0.18, k) : 0) * 0.5;
+    flash.material.opacity = (p >= SPLIT ? 1 - sstep(0, 0.18, k) : 0) * 0.16;
+    sky.mesh.position.copy(camera.position); sky.u.uTime.value = t;
+    const out = pre ? 0 : 1 - Math.pow(1 - clamp(k / 0.75), 3);
+    nebula.forEach((q, i) => { const d = q.userData, far = 1 + out * d.far; q.position.set(d.x * far, d.y * far, d.z * far); q.scale.set(1 + out * d.wide * 1.3, 1 + out * d.wide * 0.55, 1); q.material.opacity = Math.min(1, out * 3) * (0.13 - 0.06 * sstep(0.4, 1, k)); q.material.rotation = i + t * 0.02; });
+    const bk = pre ? 0 : clamp(k / 0.35); burst.scale.setScalar(0.5 + bk * 26); burst.material.opacity = arc(bk) * 0.32;
     const pos = shell.geometry.attributes.position, rad = pre ? 0.9 + Math.sin(t * 4) * 0.05 : 0.9 + ease(sstep(0, 0.6, k)) * 15;
     for (let i = 0; i < N; i++) { const d = dirs[i]; pos.setXYZ(i, d.x * rad, d.y * rad, d.z * rad); }
     pos.needsUpdate = true;
@@ -805,174 +909,251 @@ void main(){
 
 SCENES.smoke7 = (c) => {
   const { scene, camera } = c;
-  scene.background = C(0x03030c);
-  stars(scene, 1100, 280);
-  const r = rng(121), smoke = new THREE.Group();
-  for (let i = 0; i < 220; i++) { const v = {}; unitDir(r, v); const rr = 4 + r() * 8; const s = puff(i % 3 ? 0x8a7ac0 : 0xc8a8a0, 8 + r() * 10, 0.22); s.position.set(v.x * rr, v.y * rr * 0.7, v.z * rr); s.userData = { b: s.position.clone(), a: r() * 6 }; smoke.add(s); }
-  scene.add(smoke);
-  const E = planet(0.9, { seed: 4 }); E.sun.set(-1, 0.3, 0.6); scene.add(E.root);
-  const shells = Array.from({ length: 7 }, (_, i) => { const g = new THREE.Group(); const m = new THREE.Mesh(new THREE.SphereGeometry(2 + i * 1.05, 40, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(0.6 + i * 0.05, 0.6, 0.6).multiplyScalar(0.9), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide })); const ring = new THREE.Mesh(new THREE.TorusGeometry(2 + i * 1.05, 0.016, 8, 120), new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(0.1 + i * 0.1, 0.7, 0.7).multiplyScalar(1.8), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); ring.rotation.x = Math.PI / 2 + i * 0.12; g.add(m, ring); scene.add(g); return { g, m, ring, at: 0.32 + i * 0.07 }; });
-  const sun = glow(0xffd070, 1.6, 1, 2), moon = glow(0xdfe8ff, 0.9, 1, 1.5), orbit = (rr) => { const pts = []; for (let i = 0; i <= 120; i++) pts.push(Math.cos(i / 120 * 6.283) * rr, 0, Math.sin(i / 120 * 6.283) * rr); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); return new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x8aa0ff, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending })); };
-  const o1 = orbit(5.2), o2 = orbit(3.2); o1.rotation.z = 0.3; o2.rotation.z = -0.25;
-  const pivA = new THREE.Group(), pivB = new THREE.Group(); pivA.rotation.z = 0.3; pivB.rotation.z = -0.25; sun.position.set(5.2, 0, 0); moon.position.set(3.2, 0, 0); pivA.add(sun); pivB.add(moon); scene.add(o1, o2, pivA, pivB);
+  c.bloom.strength = 0.55; c.bloom.threshold = 0.95;
+  const sky = spaceSky(); sky.u.uStars.value = 0.5; scene.add(sky.mesh);
+  const smoke = heavensVolume(); scene.add(smoke.mesh);
+  const E = planet(0.9, { seed: 4, photo: 'earth' }); E.sun.set(-1, 0.3, 0.6); scene.add(E.root);
+  // the sun and the moon, each moving along its own course inside the lowest heaven
+  const orbit = (rr, tilt, hex) => { const g = new THREE.Group(); g.rotation.set(0.25, 0, tilt); const line = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.008, 6, 160), new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); line.rotation.x = Math.PI / 2; const body = new THREE.Group(); g.add(line, body); scene.add(g); return { line, body, rr }; };
+  const sun = orbit(1.85, 0.3, 0xffd070), moon = orbit(1.45, -0.35, 0xb8d0ff);
+  sun.body.add(glow(0xffd070, 1.1, 1, 2.2), glow(0xffffff, 0.35, 1, 2.5)); moon.body.add(glow(0xdfe8ff, 0.5, 1, 1.8));
   let sh = false;
   return (p, t) => {
-    const th = 1 - sstep(0.3, 0.85, p);
-    smoke.children.forEach((s) => { const a = t * 0.05 + s.userData.a; s.position.set(s.userData.b.x * Math.cos(a * 0.4) - s.userData.b.z * Math.sin(a * 0.4), s.userData.b.y, s.userData.b.x * Math.sin(a * 0.4) + s.userData.b.z * Math.cos(a * 0.4)); s.material.opacity = 0.05 + 0.2 * th; s.scale.setScalar((8 + (s.userData.a % 3) * 4) * (0.5 + th * 0.8)); });
-    shells.forEach((s, i) => { const k = ease(sstep(s.at, s.at + 0.1, p)); s.m.material.opacity = k * 0.05; s.ring.material.opacity = k * 0.7; s.ring.rotation.z = t * 0.12 * (i + 1); s.g.visible = k > 0.01; });
+    sky.mesh.position.copy(camera.position); sky.u.uTime.value = t; E.mesh.rotation.y = t * 0.2; E.u.uTime.value = t;
+    const form = ease(sstep(0.28, 0.72, p)), cut = ease(sstep(0.46, 0.74, p));
+    smoke.u.uTime.value = t; smoke.u.uForm.value = form; smoke.u.uCut.value = cut;
     if (!sh && p > 0.34) { sh = true; c.sfx('shimmer'); }
-    E.mesh.rotation.y = t * 0.2; E.u.uTime.value = t;
-    const sk = sstep(0.55, 0.8, p); sun.material.opacity = moon.material.opacity = sk; o1.material.opacity = o2.material.opacity = sk * 0.25;
-    pivA.rotation.y = t * 0.3; pivB.rotation.y = t * 0.55;
-    camera.position.set(Math.sin(p * 0.9) * 12, 5 + p * 2, 17 - p * 2 + Math.cos(p * 0.9) * 3); camera.lookAt(0, 0, 0);
+    const sk = sstep(0.55, 0.82, p);
+    for (const [o, sp, ph] of [[sun, 0.42, 0.6], [moon, 0.75, 3.4]]) { const a = t * sp + ph; o.body.position.set(Math.cos(a) * o.rr, 0, Math.sin(a) * o.rr); o.body.visible = sk > 0.01; o.body.scale.setScalar(sk); o.line.material.opacity = sk * 0.4; }
+    const a = lerp(-0.7, 0.18, ease(p)), d = lerp(13, camera.aspect < 1 ? 36 : 22.5, ease(sstep(0.1, 0.75, p)));
+    camera.position.set(Math.sin(a) * d, d * lerp(0.1, 0.3, p), Math.cos(a) * d); camera.lookAt(0, 0, 0);
+    // the opening faces a little to one side of the viewer, so the layers have depth
+    smoke.u.uCutN.value.set(Math.sin(a + 0.95), 0.62, Math.cos(a + 0.95)).normalize();
   };
 };
 
 SCENES.earthready = (c) => {
   const { scene, camera } = c;
-  const w = world(c, { terrain: { mount: 1.5, seed: 5 } });
-  w.water.mesh.position.y = -3; w.water.u.uAmp.value = 0.6;
-  const F = forest(w.terr, { n: 340, seed: 6 }); scene.add(F.group);
-  const sunS = sunSprite(w, scene);
-  const clouds = mistLayer(scene, 30, 30, 44, 110, 0x9aa6bc, 30, 0.32, 8); scene.fog.density = 0.0042;
-  const RN = 1400, rain = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xbfe0ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-  const r = rng(131), rd = Array.from({ length: RN }, () => ({ x: (r() - 0.5) * 80, z: (r() - 0.5) * 80 - 10, o: r(), sp: 0.7 + r() * 0.5 }));
+  const w = world(c, { look: true, terrain: { mount: 1.5, seed: 5 } });
+  w.water.mesh.position.y = -3; w.water.u.uAmp.value = 0.7;
+  const path = (p) => [lerp(-14, 8, ease(p)), lerp(34, 22, p)];
+  const F = leafyForest(w.terr, { n: 340, seed: 6, avoid: nearPath(path, 6) }); scene.add(F.group);
+  const M = meadow(w.terr, { n: 6000, radius: 32, flowers: 700, seed: 62 }); scene.add(M.group);
+  const sunS = sunSprite(w, scene); scene.fog.density = 0.0042;
+  // mountains set firm like pegs
+  const peaks = [[-30, -40, 13, 19], [-8, -52, 17, 26], [19, -46, 12, 18], [36, -26, 11, 16], [-44, -14, 12, 15], [6, -70, 20, 24]].map(([x, z, rad, h], i) => { const m = peak(rad, h, 20 + i * 7); m.position.set(x, 0, z); scene.add(m); return { m, h, at: 0.04 + i * 0.045 }; });
+  // water from the sky, then springs running down from the high ground
+  const streams = springs(w.terr, 5); streams.forEach((q) => scene.add(q.mesh));
+  const pr = rng(133), palms = [];
+  for (let tries = 0; palms.length < 9 && tries < 3000; tries++) { const x = (pr() - 0.5) * 44, z = (pr() - 0.5) * 36 - 4, h = w.terr.hf(x, z); if (h < 0.5 || h > 3.2 || nearPath(path, 7)(x, z) || palms.some((q) => Math.hypot(q.x - x, q.z - z) < 4)) continue; const q = datePalm(3.6 + pr() * 2, 5 + palms.length); q.root.position.set(x, h - 0.1, z); scene.add(q.root); palms.push({ ...q, x, z, h }); }
+  const RN = 2600, rain = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xd8ecff, transparent: true, opacity: 0, depthWrite: false }));
+  const r = rng(131), rd = Array.from({ length: RN }, () => ({ x: (r() - 0.5) * 80, z: (r() - 0.5) * 80 - 4, o: r(), sp: 0.7 + r() * 0.5 }));
   const rp = new Float32Array(RN * 6); rain.geometry.setAttribute('position', new THREE.BufferAttribute(rp, 3)); rain.frustumCulled = false; scene.add(rain);
   let sh = false;
+  w.anim = M.update;
   return (p, t) => {
     tick(w, t, camera);
-    const dayK = 0.75 + 0.25 * sstep(0.5, 1, p), dir = V(-0.5, 0.4, -1); w.setSun(dir, dayK, 0); sunS.place(dir, 0.5 * sstep(0.5, 1, p) + 0.2);
+    const rk = Math.sin(sstep(0.3, 0.84, p) * Math.PI), dir = V(-0.5, 0.4, -1);
+    w.setSun(dir, 0.75 + 0.25 * sstep(0.5, 1, p) - rk * 0.2, 0); sunS.place(dir, (0.5 * sstep(0.6, 1, p) + 0.2) * (1 - rk));
+    // rain clouds gather, then clear
+    w.sky.u.uCloud.value = 0.3 + rk * 0.55; w.sky.u.uCloudLit.value.lerp(col(0x8a96ac), rk * 0.8); w.sky.u.uCloudDark.value.lerp(col(0x333d52), rk * 0.85); w.sky.u.uSunCol.value.multiplyScalar(1 - rk * 0.75);
     const rise = ease(sstep(0, 0.38, p));
     w.terr.mesh.scale.y = 0.05 + rise * 0.95;
+    peaks.forEach((q) => { const k = ease(sstep(q.at, q.at + 0.26, p)); q.m.position.y = lerp(-q.h * 0.62, q.h * 0.5 - 3.4, k); q.m.visible = k > 0.001; });
     if (!sh && p > 0.05) { sh = true; c.sfx('rumble'); }
-    w.water.mesh.position.y = lerp(-4, -1.8, sstep(0.4, 0.9, p)); w.water.u.uSunCol.value.multiplyScalar(0.35);
-    w.terr.setGreen(sstep(0.5, 0.95, p)); F.setGrow(sstep(0.58, 1, p));
-    const rk = Math.sin(sstep(0.32, 0.9, p) * Math.PI);
-    rain.material.opacity = rk * 0.2;
-    for (let i = 0; i < RN; i++) { const d = rain.userData.d || (rain.userData.d = rd), q = d[i], k = (q.o + t * q.sp * 0.9) % 1, y = 30 - k * 34; rp[i * 6] = q.x; rp[i * 6 + 1] = y; rp[i * 6 + 2] = q.z; rp[i * 6 + 3] = q.x - 0.2; rp[i * 6 + 4] = y - 1.5; rp[i * 6 + 5] = q.z; }
+    w.water.mesh.position.y = lerp(-4, -1.8, sstep(0.4, 0.9, p)); w.water.u.uSunCol.value.multiplyScalar(0.5);
+    w.terr.setGreen(sstep(0.5, 0.86, p)); F.setGrow(sstep(0.58, 0.96, p));
+    const green = sstep(0.55, 0.78, p); M.group.visible = green > 0.001; M.group.scale.y = Math.max(green, 0.001);
+    palms.forEach((q, i) => { const k = ease(sstep(0.62 + i * 0.015, 0.8 + i * 0.015, p)); q.root.visible = k > 0.01; q.root.scale.setScalar(Math.max(k, 0.01)); q.sway(t); });
+    streams.forEach((q, i) => { q.u.uTime.value = t + i * 4; q.u.uFlow.value = ease(sstep(0.5 + i * 0.025, 0.76 + i * 0.025, p)) * 1.14; q.mesh.visible = p > 0.5; });
+    rain.material.opacity = rk * 0.34;
+    for (let i = 0; i < RN; i++) { const q = rd[i], k = (q.o + t * q.sp * 0.9) % 1, y = 32 - k * 36; rp[i * 6] = q.x; rp[i * 6 + 1] = y; rp[i * 6 + 2] = q.z; rp[i * 6 + 3] = q.x - 0.22; rp[i * 6 + 4] = y - 1.4; rp[i * 6 + 5] = q.z; }
     rain.geometry.attributes.position.needsUpdate = true;
-    clouds.children.forEach((s) => { s.position.x = s.userData.b.x + t * 0.8; s.material.opacity = 0.32 * (0.3 + rk * 0.7); });
-    camera.position.set(lerp(-14, 8, ease(p)), 13 + Math.sin(p * 3) * 1.2, lerp(34, 22, p)); camera.lookAt(0, 3 + p * 2, -12);
+    const [cx, cz] = path(p);
+    camera.position.set(cx, 13 + Math.sin(p * 3) * 1.2, cz); camera.lookAt(0, 3 + p * 2, -12);
   };
 };
 
 // Adam in the Quran is shown only as light
 SCENES.clay = (c) => {
   const { scene, camera } = c;
-  const sky = skyDome(); sky.u.uTop.value.set(0.01, 0.006, 0.004); sky.u.uMid.value.set(0.06, 0.035, 0.02); sky.u.uBot.value.set(0.02, 0.012, 0.008); sky.u.uSunCol.value.set(0, 0, 0);
-  scene.add(sky.mesh);
-  scene.fog = new THREE.FogExp2(0x1a0e08, 0.012); c.bloom.strength = 0.5;
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshStandardMaterial({ color: 0x4a3020, roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2; scene.add(ground);
-  const geo = new THREE.SphereGeometry(1, 72, 48), base = Float32Array.from(geo.attributes.position.array);
-  const cc = new Float32Array(geo.attributes.position.count * 3), c1 = new THREE.Color(0x4e2c18), c2 = new THREE.Color(0x9a6238), ct = new THREE.Color();
-  for (let i = 0; i < geo.attributes.position.count; i++) { const n = fbm2(base[i * 3] * 3.1 + 2, base[i * 3 + 1] * 3.1 + base[i * 3 + 2] * 2.3, 7); ct.copy(c1).lerp(c2, n * n * 1.6); cc.set([ct.r, ct.g, ct.b], i * 3); }
+  c.bloom.strength = 0.55;
+  const sky = genesisSky(); scene.add(sky.mesh);
+  sky.u.uTop.value.set(0x0c0818); sky.u.uMid.value.set(0x7a3418); sky.u.uBot.value.set(0x140804); sky.u.uSunDir.value.set(0.18, 0.07, -1).normalize(); sky.u.uSunCol.value.set(1, 0.5, 0.2);
+  sky.u.uStars.value = 0.5; sky.u.uCloud.value = 0.34; sky.u.uCloudLit.value.set(0xb86030); sky.u.uCloudDark.value.set(0x1a0a14);
+  scene.fog = new THREE.FogExp2(0x3a180c, 0.014);
+  scene.add(crackedGround(70));
+  for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283 + 0.3, m = peak(11 + (i % 3) * 4, 5 + (i % 4) * 2.2, 40 + i); m.position.set(Math.sin(a) * 48, 1.6, Math.cos(a) * 48); m.material.color.set(0x9a5a3a); scene.add(m); }
+  const pool = mudPool(3.6); scene.add(pool.mesh);
+  const geo = new THREE.SphereGeometry(1, 96, 64), base = Float32Array.from(geo.attributes.position.array);
+  const cc = new Float32Array(geo.attributes.position.count * 3), c1 = new THREE.Color(0x3a1c0c), c2 = new THREE.Color(0xa8663a), ct = new THREE.Color();
+  for (let i = 0; i < geo.attributes.position.count; i++) { const n = fbm2(base[i * 3] * 3.1 + 2, base[i * 3 + 1] * 3.1 + base[i * 3 + 2] * 2.3, 7); ct.copy(c1).lerp(c2, n * n * 1.7); cc.set([ct.r, ct.g, ct.b], i * 3); }
   geo.setAttribute('color', new THREE.BufferAttribute(cc, 3));
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.82, emissive: 0xffa030, emissiveIntensity: 0, transparent: true });
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.36, metalness: 0.08, emissive: 0xffa030, emissiveIntensity: 0, transparent: true });
   const lump = new THREE.Mesh(geo, mat); scene.add(lump);
-  const key = new THREE.DirectionalLight(0xffe2b0, 2.4); key.position.set(-6, 12, 5); scene.add(key, new THREE.HemisphereLight(0x6a5040, 0x1a0e08, 0.6));
-  const beam = softBeam(0.5, 4, 40, 0xffe8c0);
-  beam.position.y = 20; scene.add(beam);
-  const col1 = column(0xfff0c0, 4.4, 0.55, 1.1); scene.add(col1.root); col1.setOp(0);
-  const r = rng(141), motes = cloud(260, (i, o) => { o.x = (r() - 0.5) * 14; o.y = r() * 10; o.z = (r() - 0.5) * 14; }, { size: 0.08, color: 0xffd8a0, op: 0.6 }); scene.add(motes);
+  const key = new THREE.DirectionalLight(0xffc890, 2.6); key.position.set(-7, 9, 6);
+  const rim = new THREE.DirectionalLight(0xff7830, 3); rim.position.set(3, 3, -10);
+  scene.add(key, rim, new THREE.HemisphereLight(0x8a70a0, 0x2a1008, 0.7));
+  // clay drawn up from the mud, then light coming down into it
+  const r = rng(141), N = 700, dd = Array.from({ length: N }, () => ({ a: r() * 6.283, d: 0.6 + r() * 2.6, o: r(), v: 0.5 + r() }));
+  const drops = cloud(N, () => {}, { size: 0.13, color: 0x9a5426, op: 0, additive: false }); scene.add(drops);
+  const M = 600, ribbon = cloud(M, () => {}, { size: 0.16, color: 0xffeec0, op: 0 }); scene.add(ribbon);
+  const motes = cloud(260, (i, o) => { o.x = (r() - 0.5) * 16; o.y = r() * 9; o.z = (r() - 0.5) * 16; }, { size: 0.07, color: 0xffc880, op: 0.7 }); scene.add(motes);
   const mb = Float32Array.from(motes.geometry.attributes.position.array);
+  const beam = softBeam(0.5, 4, 40, 0xffe8c0); beam.position.y = 20; scene.add(beam);
+  const col1 = column(0xfff0c0, 4.4, 0.55, 1.1); scene.add(col1.root); col1.setOp(0);
+  const floor = geometricFloor(8); floor.u.uReach.value = 1.2; scene.add(floor.mesh);
   const pos = geo.attributes.position; let sh = false;
   return (p, t) => {
-    sky.mesh.position.copy(camera.position); sky.u.uTime.value = t; col1.mat.uniforms.uTime.value = t;
-    const stretch = ease(sstep(0.1, 0.62, p)), smooth = 1 - ease(sstep(0.1, 0.55, p)) * 0.85;
-    for (let i = 0; i < pos.count; i++) { const x = base[i * 3], y = base[i * 3 + 1], z = base[i * 3 + 2]; const n = (fbm2(x * 1.7 + 4, y * 1.7 + z * 1.2, 3) - 0.5) * 0.7 * smooth + (fbm2(x * 5 + 1, y * 5 + z * 4, 9) - 0.5) * 0.16 * smooth; const k = 1 + n; pos.setXYZ(i, x * k * (1.25 - stretch * 0.45), (y * k * (0.8 + stretch * 1.0)) + (0.8 + stretch * 0.9) , z * k * (1.1 - stretch * 0.35)); }
+    sky.mesh.position.copy(camera.position); sky.u.uTime.value = t; col1.mat.uniforms.uTime.value = t; pool.u.uTime.value = t; floor.u.uTime.value = t;
+    const born = ease(sstep(0.02, 0.2, p)), stretch = ease(sstep(0.14, 0.58, p)), smooth = 1 - ease(sstep(0.12, 0.54, p)) * 0.85;
+    pool.u.uStir.value = 0.3 + arc(p / 0.6) * 1.2;
+    for (let i = 0; i < pos.count; i++) { const x = base[i * 3], y = base[i * 3 + 1], z = base[i * 3 + 2]; const n = (fbm2(x * 1.7 + 4 + t * 0.07, y * 1.7 + z * 1.2, 3) - 0.5) * 0.7 * smooth + (fbm2(x * 5 + 1, y * 5 + z * 4 - t * 0.1, 9) - 0.5) * 0.16 * smooth; const k = 1 + n; pos.setXYZ(i, x * k * (1.25 - stretch * 0.5), y * k * (0.75 + stretch * 1.05) + (0.7 + stretch * 1.0), z * k * (1.1 - stretch * 0.4)); }
     pos.needsUpdate = true; geo.computeVertexNormals();
-    const pk = sstep(0.5, 0.78, p);
-    mat.emissiveIntensity = pk * 1.6; mat.opacity = 1 - sstep(0.74, 0.92, p);
-    lump.visible = mat.opacity > 0.01; lump.rotation.y = t * 0.15;
+    lump.position.y = (born - 1) * 1.9; lump.rotation.y = t * 0.18;
+    const pk = sstep(0.54, 0.78, p);
+    mat.emissiveIntensity = pk * 0.3; mat.opacity = 1 - sstep(0.76, 0.93, p); lump.visible = mat.opacity > 0.01 && born > 0.001;
+    const dp = drops.geometry.attributes.position;
+    dd.forEach((q, i) => { const k = (q.o + t * 0.17 * q.v) % 1, a = q.a + k * 4.2 + t * 0.25, rr = q.d * (1 - k * 0.72); dp.setXYZ(i, Math.cos(a) * rr, Math.sin(k * Math.PI * 0.85) * 2.6 * q.v, Math.sin(a) * rr); });
+    dp.needsUpdate = true; drops.material.opacity = arc((p - 0.04) / 0.56) * 0.95;
+    const down = sstep(0.46, 0.8, p), rb = ribbon.geometry.attributes.position;
+    for (let i = 0; i < M; i++) { const k = i / M, y = 15 - k * 15 * Math.min(1, down * 1.5), a = y * 0.85 - t * 1.6 + (i % 3) * 2.094, rr = 0.35 + Math.max(0, y - 1.5) * 0.2; rb.setXYZ(i, Math.cos(a) * rr, y, Math.sin(a) * rr); }
+    rb.needsUpdate = true; ribbon.material.opacity = arc((p - 0.46) / 0.46) * 0.95;
     if (!sh && p > 0.7) { sh = true; c.sfx('shimmer'); }
-    beam.material.opacity = sstep(0.4, 0.8, p) * 0.1;
-    const ck = ease(sstep(0.72, 0.95, p)); col1.setOp(ck); col1.root.scale.set(1, 0.3 + ck * 0.7, 1);
-    const mp = motes.geometry.attributes.position; for (let i = 0; i < 260; i++) mp.setXYZ(i, mb[i * 3] + Math.sin(t * 0.3 + i) * 0.5, (mb[i * 3 + 1] + t * 0.15) % 10, mb[i * 3 + 2]); mp.needsUpdate = true;
-    camera.position.set(Math.sin(p * 0.9) * 6.5, 2.2 + p * 0.8, Math.cos(p * 0.9) * 6.5); camera.lookAt(0, 1.8, 0);
+    beam.material.opacity = sstep(0.4, 0.8, p) * 0.11;
+    const ck = ease(sstep(0.74, 0.96, p)); col1.setOp(ck); col1.root.scale.set(1, 0.3 + ck * 0.7, 1);
+    floor.u.uOp.value = ck * 0.34;
+    const mp = motes.geometry.attributes.position; for (let i = 0; i < 260; i++) mp.setXYZ(i, mb[i * 3] + Math.sin(t * 0.3 + i) * 0.5, (mb[i * 3 + 1] + t * 0.18) % 9, mb[i * 3 + 2]); mp.needsUpdate = true;
+    const a = p * 0.85 - 0.25, d = 8.6 - p * 1.4;
+    camera.position.set(Math.sin(a) * d, 2.9 + p * 0.5, Math.cos(a) * d); camera.lookAt(0, 1.45, 0);
   };
 };
 
 SCENES.angels = (c) => {
   const { scene, camera } = c;
-  scene.background = C(0x02030c); scene.add(stars(scene, 1200, 280, 0xcfd8ff)); c.bloom.strength = 0.36; c.bloom.threshold = 1.05;
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 64), new THREE.MeshBasicMaterial({ color: 0x1a1a30, transparent: true, opacity: 0.5 })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
-  const rim = new THREE.Mesh(new THREE.RingGeometry(5.8, 6, 96), new THREE.MeshBasicMaterial({ color: 0xffe0a0, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })); rim.rotation.x = -Math.PI / 2; rim.position.y = 0.02; scene.add(rim);
+  c.bloom.strength = 0.42; c.bloom.threshold = 1.02;
+  const sky = spaceSky(); sky.u.uStars.value = 0.6; scene.add(sky.mesh);
+  const floor = geometricFloor(17); scene.add(floor.mesh);
   const centre = column(0xffe2a0, 4.2, 0.55, 1.3); scene.add(centre.root);
-  const rays = raySprite(0xfff0c0, 22, 0.1); rays.position.set(0, 6, 0); scene.add(rays);
-  const ang = Array.from({ length: 12 }, (_, i) => { const cl = column(i % 2 ? 0xbfd8ff : 0xdff0ff, 5.2, 0.34, 1); const a = i / 12 * 6.283; const pv = new THREE.Group(); pv.add(cl.root); cl.root.position.set(6, 0, 0); pv.rotation.y = a; scene.add(pv); return { cl, pv, a }; });
+  const mirror = column(0xffe2a0, 4.2, 0.55, 0.45); mirror.root.scale.y = -1; scene.add(mirror.root);
+  const crown = glow(0xfff0c0, 14, 0.12); crown.position.y = 6; scene.add(crown);
+  const beam = softBeam(0.6, 6, 40, 0xffe8c0); beam.position.y = 20; scene.add(beam);
+  // each angel is only a pillar of light, with its reflection and rising sparks
+  const ang = Array.from({ length: 12 }, (_, i) => { const hue = i % 2 ? 0xbfd8ff : 0xdff0ff, cl = column(hue, 5.2, 0.3, 1), re = column(hue, 5.2, 0.3, 0.3); const a = i / 12 * 6.283; const pv = new THREE.Group(); re.root.scale.y = -1; pv.add(cl.root, re.root); cl.root.position.set(6.4, 0, 0); re.root.position.set(6.4, 0, 0); pv.rotation.y = a; scene.add(pv); return { cl, re, pv, a }; });
+  const SN = 840, sparks = cloud(SN, () => {}, { size: 0.11, color: 0xdcecff, op: 0.85 }); scene.add(sparks);
+  const r = rng(143), sd = Array.from({ length: SN }, (_, i) => ({ of: i % 12, o: r(), a: r() * 6.283, d: 0.15 + r() * 0.5, v: 0.5 + r() }));
+  // the names of all things: many small coloured lights gathering to Adam
+  const names = Array.from({ length: 70 }, (_, i) => { const q = glow([0xffd070, 0x80e0ff, 0xff9ac0, 0xa8ff9a, 0xd0a8ff, 0xffffff][i % 6], 0.34, 0, 1.8); scene.add(q); return { q, a: r() * 6.283, d: 2.2 + r() * 4.5, y: 0.6 + r() * 4.6, o: r() }; });
   // the one who refuses is a dim wisp of smoke, set apart
-  const wisp = new THREE.Group(); for (let i = 0; i < 10; i++) { const s = puff(0x6a2a3a, 4 + i * 0.4, 0.3); s.position.set((i % 2) * 0.3, i * 0.45, 0); wisp.add(s); } wisp.position.set(-10, 0, -6); scene.add(wisp);
+  const wisp = new THREE.Group(); for (let i = 0; i < 18; i++) { const q = puff(i % 3 ? 0x5a1a2a : 0x8a3020, 2.2 + i * 0.22, 0.3); wisp.add(q); } wisp.position.set(-10, 0, -6); scene.add(wisp);
+  const embers = cloud(90, () => {}, { size: 0.12, color: 0xff6a30, op: 0.8 }); scene.add(embers);
   let sh = false;
   return (p, t) => {
-    centre.mat.uniforms.uTime.value = t; centre.setOp(ease(sstep(0, 0.2, p))); centre.core.material.opacity = 0.16 + Math.sin(t * 1.5) * 0.03;
+    sky.mesh.position.copy(camera.position); sky.u.uTime.value = t; floor.u.uTime.value = t;
+    const on0 = ease(sstep(0, 0.2, p));
+    centre.mat.uniforms.uTime.value = mirror.mat.uniforms.uTime.value = t; centre.setOp(on0); mirror.setOp(on0); centre.core.material.opacity = 0.16 + Math.sin(t * 1.5) * 0.03;
     if (!sh && p > 0.36) { sh = true; c.sfx('shimmer'); }
-    const bow = Math.sin(sstep(0.34, 0.5, p) * Math.PI * 0.5) * (1 - sstep(0.8, 0.96, p) * 0.0), hold = sstep(0.34, 0.5, p) * (1 - sstep(0.86, 1, p));
-    ang.forEach((q, i) => { q.cl.mat.uniforms.uTime.value = t; q.cl.setOp(ease(sstep(0.05 + i * 0.012, 0.25 + i * 0.012, p))); q.pv.rotation.y = q.a + t * 0.04; q.cl.root.rotation.z = hold * 0.5; q.cl.root.position.y = -hold * 0.35 * 0; });
-    wisp.position.x = lerp(-9, -15, sstep(0.45, 1, p)); wisp.children.forEach((s, i) => { s.material.opacity = (0.3 - sstep(0.5, 1, p) * 0.22) * (0.8 + Math.sin(t + i) * 0.2); s.position.x = Math.sin(t * 0.8 + i) * 0.4; });
-    rim.material.opacity = 0.35 + hold * 0.4; rays.material.opacity = 0.08 + hold * 0.12; rays.material.rotation = t * 0.04;
-    camera.position.set(Math.sin(p * 0.5) * 3, 3.2 + p * 1.2, 15 - p * 2); camera.lookAt(0, 2.4, 0);
+    const hold = ease(sstep(0.36, 0.54, p)) * (1 - ease(sstep(0.86, 1, p)));
+    floor.u.uReach.value = sstep(0.02, 0.4, p) * 1.25; floor.u.uOp.value = 0.24 + hold * 0.34;
+    ang.forEach((q, i) => { const k = ease(sstep(0.05 + i * 0.012, 0.25 + i * 0.012, p)); q.cl.mat.uniforms.uTime.value = q.re.mat.uniforms.uTime.value = t; q.cl.setOp(k); q.re.setOp(k); q.pv.rotation.y = q.a + t * 0.04; q.cl.root.rotation.z = hold * 0.55; q.re.root.rotation.z = -hold * 0.55; });
+    const sp = sparks.geometry.attributes.position;
+    sd.forEach((d, i) => { const g = ang[d.of], k = (d.o + t * 0.16 * d.v) % 1, yaw = g.pv.rotation.y, tilt = hold * 0.55, h = k * 6.2, lx = 6.4 - Math.sin(tilt) * h + Math.cos(d.a + t) * d.d, lz = Math.sin(d.a + t) * d.d; sp.setXYZ(i, lx * Math.cos(yaw) + lz * Math.sin(yaw), Math.cos(tilt) * h, -lx * Math.sin(yaw) + lz * Math.cos(yaw)); });
+    sp.needsUpdate = true; sparks.material.opacity = on0 * 0.8;
+    names.forEach((n, i) => { const k = clamp((p - 0.08 - n.o * 0.16) / 0.2), a = n.a + t * 0.5 + k * 3, d = n.d * (1 - ease(k) * 0.93); n.q.position.set(Math.cos(a) * d, lerp(n.y, 2.4, ease(k)) + Math.sin(t * 2 + i) * 0.15, Math.sin(a) * d); n.q.material.opacity = arc(k) * 0.95; });
+    const away = sstep(0.45, 1, p); wisp.position.x = lerp(-9.5, -15.5, away); wisp.position.z = lerp(-4, -8, away);
+    wisp.children.forEach((q, i) => { q.material.opacity = (0.34 - sstep(0.5, 1, p) * 0.24) * (0.8 + Math.sin(t * 1.4 + i) * 0.2) * on0; q.position.set(Math.sin(t * 0.9 + i * 0.7) * (0.3 + i * 0.05), i * 0.3, Math.cos(t * 0.7 + i) * 0.3); });
+    const ep = embers.geometry.attributes.position; for (let i = 0; i < 90; i++) { const k = (i * 0.137 + t * 0.22) % 1; ep.setXYZ(i, wisp.position.x + Math.sin(i * 2.3 + t) * (0.4 + k), k * 6.5, wisp.position.z + Math.cos(i * 1.7 + t) * (0.4 + k)); } ep.needsUpdate = true; embers.material.opacity = on0 * (0.8 - away * 0.55);
+    crown.material.opacity = 0.09 + hold * 0.12; beam.material.opacity = 0.035 + hold * 0.07;
+    const far = camera.aspect < 1 ? 1.45 : 1;
+    camera.position.set(Math.sin(p * 0.5) * 3, (4.4 + p * 1.6) * far, (16.5 - p * 2.5) * far); camera.lookAt(0, 1.9, 0);
   };
 };
 
 SCENES.gardenq = (c) => {
   const { scene, camera } = c;
-  const { w } = landscape(c, { mount: 0.35, seed: 4, clearing: 15 });
-  const sunS = sunSprite(w, scene); const dir = V(0.5, 0.34, -1); w.setSun(dir, 1, 0); c.bloom.strength = 0.5;
+  // rivers running through the garden
+  const courses = [[[-26, -13], [-16, -8], [-8, -10], [0, -6], [7, -4], [13, -2], [24, 3]], [[-4, -30], [-2, -20], [-7, -13], [-11, -4], [-17, 3], [-24, 12]], [[8, -28], [4, -18], [1, -11], [0, -6]]];
+  const wet = courses.flatMap((c2) => c2.slice(0, -1).flatMap(([x, z], i) => [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9].map((f) => [lerp(x, c2[i + 1][0], f), lerp(z, c2[i + 1][1], f)])));
+  const walk = (p) => lerp(-8, 5, ease(p)), path = (p) => [walk(p) * 0.5 - 4, 11];
+  const fruit = [[-7, -2.5, 0xff5a28], [6, -13, 0xffc838], [-13, -13, 0xb858e0], [13, 3, 0xff7a40], [-2, -16, 0xffd850]];
+  const trunks = [...fruit.map(([x, z]) => [x, z]), [9, -9]];
+  const avoid = (x, z) => wet.some(([a, b]) => Math.hypot(a - x, b - z) < 1.5) || trunks.some(([a, b]) => Math.hypot(a - x, b - z) < 1);
+  const { w } = landscape(c, { look: true, mount: 0.35, seed: 4, clearing: 15, avoid, treeAvoid: nearPath(path, 4.5) });
+  const sunS = sunSprite(w, scene), dir = V(0.5, 0.34, -1); w.setSun(dir, 1, 0); c.bloom.strength = 0.5;
   const y0 = w.terr.hf(0, 0);
-  // a river of light between the trees
-  const rp = []; for (let i = 0; i <= 60; i++) { const k = i / 60; rp.push(-20 + k * 40, y0 + 0.12, -9 + Math.sin(k * 7) * 3); }
-  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3));
-  const river = new THREE.Line(rg, new THREE.LineBasicMaterial({ color: 0x8ad8ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending })); scene.add(river);
-  const rglow = cloud(60, (i, o) => { o.x = rp[i * 3]; o.y = rp[i * 3 + 1] + 0.05; o.z = rp[i * 3 + 2]; }, { size: 1.2, color: 0x6ac8ff, op: 0.4 }); scene.add(rglow);
-  // the tree they were told not to approach: a soft glow in the distance
-  const tr = new THREE.Group(), trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 3, 8), new THREE.MeshStandardMaterial({ color: 0x4a3020, roughness: 1 })); trunk.position.y = 1.5; tr.add(trunk);
-  const cr = new THREE.Mesh(new THREE.IcosahedronGeometry(2.2, 2), new THREE.MeshStandardMaterial({ color: 0x4a9a50, emissive: 0x2a7a3a, emissiveIntensity: 0.7, roughness: 0.8 })); cr.position.y = 4; tr.add(cr);
-  const tg = glow(0x9affb0, 12, 0.45, 1.2); tg.position.y = 4; tr.add(tg); tr.position.set(9, w.terr.hf(9, -9), -9); scene.add(tr);
+  const rivers = courses.map((pts) => { const q = river(w.terr, pts, 0.8); q.u.uFlow.value = 1.14; scene.add(q.mesh); return q; });
+  const stand = (o, x, z, s = 1) => { o.root.position.set(x, w.terr.hf(x, z) - 0.05, z); o.root.scale.setScalar(s); scene.add(o.root); return o; };
+  const palms = [[-11.5, -7, 5.4], [-8, -16, 4.6], [12.5, -1.5, 5], [-15, 0, 4.4], [3, -15.5, 5.8], [14.5, -12, 5.2], [-4.5, -11.5, 3.8], [11, -17, 4.4]].map(([x, z, h], i) => stand(datePalm(h, 11 + i), x, z));
+  const trees = fruit.map(([x, z, hex], i) => { const q = stand(greatTree({ leaves: [0x6cb03a, 0x4c9438, 0x86b83c][i % 3], fruit: hex, glowCol: hex, fruitN: 26, seed: 60 + i }), x, z, 0.5); q.light.material.opacity = 0.05; return q; });
+  // the tree they were told not to approach stands apart, with its own soft light
+  const tree = stand(greatTree({ leaves: 0x48c478, fruit: 0xe8ffb0, glowCol: 0x9affb0, fruitN: 44, seed: 53 }), 9, -9, 0.95);
   const A = column(0xffe6b0, 2.2, 0.28, 1), B = column(0xfff0d8, 2.0, 0.26, 1);
   scene.add(A.root, B.root);
-  const smoke = new THREE.Group(); for (let i = 0; i < 12; i++) { const s = puff(0x3a2a5a, 3, 0.35); s.userData.i = i; smoke.add(s); } scene.add(smoke);
-  const r = rng(151), pet = cloud(120, (i, o) => { o.x = (r() - 0.5) * 30; o.y = 2 + r() * 8; o.z = (r() - 0.5) * 20 - 4; }, { size: 0.18, color: 0xfff0c0, op: 0.5 }); const pb = Float32Array.from(pet.geometry.attributes.position.array); scene.add(pet);
+  const trail = cloud(240, () => {}, { size: 0.12, color: 0xffeec0, op: 0.7 }); scene.add(trail);
+  const smoke = new THREE.Group(); for (let i = 0; i < 18; i++) { const q = puff(i % 3 ? 0x2a1c48 : 0x45204a, 2.6, 0.35); q.userData.i = i; smoke.add(q); } scene.add(smoke);
+  const r = rng(151), pet = cloud(260, () => {}, { size: 0.16, color: 0xffe4ee, op: 0.85, additive: false }); scene.add(pet);
+  const pd = Array.from({ length: 260 }, () => ({ x: (r() - 0.5) * 30, z: (r() - 0.5) * 24 - 4, o: r(), v: 0.03 + r() * 0.05 }));
   let sh = false;
   return (p, t) => {
-    tick(w, t, camera); sunS.place(dir, 0.6);
-    const a = lerp(-8, 5, ease(p));
+    tick(w, t, camera); sunS.place(dir, 0.5);
+    const a = walk(p);
     A.root.position.set(a, w.terr.hf(a, 1.5), 1.5); B.root.position.set(a + 1.6, w.terr.hf(a + 1.6, 1.9), 1.9);
     A.mat.uniforms.uTime.value = t; B.mat.uniforms.uTime.value = t; A.setOp(ease(sstep(0, 0.14, p))); B.setOp(ease(sstep(0.06, 0.2, p)));
+    const tp = trail.geometry.attributes.position;
+    for (let i = 0; i < 240; i++) { const who = i % 2, back = (i / 240 + t * 0.09) % 1, x = a + who * 1.6 - back * 3.4, z = 1.5 + who * 0.4; tp.setXYZ(i, x, w.terr.hf(x, z) + 0.3 + Math.sin(i * 1.7 + t) * 0.28 + back * 1.2, z + Math.cos(i * 2.3 + t) * 0.35); }
+    tp.needsUpdate = true; trail.material.opacity = sstep(0.1, 0.3, p) * 0.7;
+    rivers.forEach((q, i) => { q.u.uTime.value = t + i * 5; });
+    palms.forEach((q) => q.sway(t)); trees.forEach((q) => q.update(t)); tree.update(t);
     const k = sstep(0.55, 0.8, p);
-    smoke.children.forEach((s) => { const i = s.userData.i; s.position.set(lerp(18, 9.5, k) + Math.sin(t + i) * 0.4, 4 + i * 0.25 + Math.sin(t * 0.7 + i) * 0.3, lerp(-14, -8, k)); s.material.opacity = k * 0.3 * (1 - sstep(0.88, 1, p)); });
+    smoke.children.forEach((q) => { const i = q.userData.i, j = i / 18; q.position.set(lerp(19 - j * 5, 9.6 + Math.sin(t + i) * 1.6 * j, k), 2.6 + j * 4 + Math.sin(t * 0.8 + i) * 0.5, lerp(-18 + j * 3, -7.4 + Math.cos(t * 0.6 + i) * 1.4 * j, k)); q.scale.setScalar(1.6 + j * 2.2); q.material.opacity = k * 0.42 * (1 - sstep(0.9, 1, p)); });
     if (!sh && p > 0.6) { sh = true; c.sfx('rumble'); }
-    tg.material.opacity = 0.35 + Math.sin(t * 2) * 0.1 + k * 0.2;
-    const pp = pet.geometry.attributes.position; for (let i = 0; i < 120; i++) pp.setXYZ(i, pb[i * 3] + Math.sin(t * 0.3 + i), pb[i * 3 + 1] - ((t * 0.3 + i * 0.1) % 8) + 4, pb[i * 3 + 2]); pp.needsUpdate = true;
-    camera.position.set(a * 0.5 - 4, y0 + 3.2, 11); camera.lookAt(a * 0.6 + 2, y0 + 2, -2);
+    tree.light.material.opacity = 0.1 + Math.sin(t * 2) * 0.03 + k * 0.1;
+    const pp = pet.geometry.attributes.position; pd.forEach((d, i) => { const q = (d.o + t * d.v) % 1; pp.setXYZ(i, d.x + Math.sin(t * 0.7 + i) * 0.7, y0 + 7 * (1 - q), d.z + Math.cos(t * 0.5 + i) * 0.5); }); pp.needsUpdate = true;
+    const [cx, cz] = path(p);
+    camera.position.set(cx, y0 + 4.2, cz + 1.5); camera.lookAt(a * 0.6 + 2, y0 + 2.2, -4);
   };
 };
 
 SCENES.descent = (c) => {
   const { scene, camera } = c;
-  const { w } = landscape(c, { mount: 0.6, seed: 6, clearing: 12 });
+  const path = (p) => [Math.sin(p * 0.6) * 9, 14 - 2 * p];
+  const { w } = landscape(c, { look: true, mount: 0.6, seed: 6, clearing: 12, treeAvoid: nearPath(path, 5) });
   const sunS = sunSprite(w, scene); const dir = V(-0.3, 0.12, -1);
   const hill = w.terr.hf(0, 0);
   const A = column(0xffe6b0, 2.2, 0.28, 1.1), B = column(0xfff0d8, 2.0, 0.26, 1.1); scene.add(A.root, B.root);
   const cl = mistLayer(scene, 40, 18, 60, 90, 0xfff0d8, 34, 0.3, 12); c.bloom.strength = 0.5;
-  const r = rng(161), pet = cloud(260, (i, o) => { o.x = (r() - 0.5) * 20; o.y = r() * 60; o.z = (r() - 0.5) * 20; }, { size: 0.2, color: 0xffe0a0, op: 0.8 }); const pb = Float32Array.from(pet.geometry.attributes.position.array); scene.add(pet);
-  const rings = Array.from({ length: 3 }, () => { const m = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 64), new THREE.MeshBasicMaterial({ color: 0xffe0a0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })); m.rotation.x = -Math.PI / 2; scene.add(m); return m; });
+  const r = rng(161), pet = cloud(420, (i, o) => { o.x = (r() - 0.5) * 24; o.y = r() * 60; o.z = (r() - 0.5) * 24; }, { size: 0.17, color: 0xffe0a0, op: 0.8 }); const pb = Float32Array.from(pet.geometry.attributes.position.array); scene.add(pet);
+  // mercy coming down in broad shafts of light
+  const shafts = [[-14, -16, 0.32], [-6, -24, 0.14], [5, -20, -0.12], [15, -12, -0.3], [0, -6, 0.04]].map(([x, z, tilt]) => { const q = softBeam(0.7, 5.5, 56, 0xffe6b8); q.position.set(x, 24, z); q.rotation.z = tilt; scene.add(q); return q; });
+  const trail = cloud(300, () => {}, { size: 0.2, color: 0xfff0c8, op: 0.8 }); scene.add(trail);
+  const floor = geometricFloor(11); floor.mesh.position.y = hill + 0.5; scene.add(floor.mesh);
+  // flowers open outwards from where they arrive
+  const FN = 700, spots = Array.from({ length: FN }, () => { const a = r() * 6.283, d = 1.2 + Math.sqrt(r()) * 13, x = Math.cos(a) * d, z = Math.sin(a) * d; return { x, z, d, y: w.terr.hf(x, z) + 0.34 }; });
+  const bloomed = cloud(FN, (i, o) => { const h = [[1, 1, 1], [1, 0.85, 0.35], [1, 0.55, 0.72], [0.7, 0.75, 1]][i % 4]; [o.r, o.g, o.b] = h; }, { size: 0.3, vc: true, additive: false }); scene.add(bloomed);
   const heart = glow(0xffd8a0, 18, 0, 1.4); scene.add(heart);
   let sh = false;
   return (p, t) => {
-    tick(w, t, camera);
-    const day = 0.35 + 0.6 * sstep(0.35, 1, p); w.setSun(V(-0.3, 0.06 + sstep(0.3, 1, p) * 0.18, -1), day, 0.2 * (1 - sstep(0.2, 0.7, p))); sunS.place(dir, 0.3 + 0.6 * sstep(0.3, 1, p));
+    tick(w, t, camera); floor.u.uTime.value = t;
+    const day = 0.35 + 0.6 * sstep(0.35, 1, p); w.setSun(V(-0.3, 0.06 + sstep(0.3, 1, p) * 0.18, -1), day, 0.3 * (1 - sstep(0.2, 0.7, p))); sunS.place(dir, 0.25 + 0.5 * sstep(0.3, 1, p));
+    w.sky.u.uCloud.value = lerp(0.62, 0.3, sstep(0.2, 0.9, p));
     const d = ease(clamp(p / 0.72)), y = lerp(58, hill, d);
     A.root.position.set(-0.8, y, 0); B.root.position.set(0.8, y, 0.2);
     A.mat.uniforms.uTime.value = t; B.mat.uniforms.uTime.value = t; A.setOp(1); B.setOp(1);
+    const tp = trail.geometry.attributes.position;
+    for (let i = 0; i < 300; i++) { const who = i % 2, k = (i / 300 + t * 0.21) % 1; tp.setXYZ(i, (who ? 0.8 : -0.8) + Math.sin(i * 1.3 + t * 2) * (0.15 + k * 0.7), y + 1 + k * 15 * (1 - d * 0.85), Math.cos(i * 2.1 + t * 2) * (0.15 + k * 0.7)); }
+    tp.needsUpdate = true; trail.material.opacity = 0.8 * (1 - sstep(0.7, 0.92, p));
     if (!sh && p > 0.74) { sh = true; c.sfx('shimmer'); }
-    cl.children.forEach((s) => { s.position.x = s.userData.b.x + t * 0.5; s.material.opacity = 0.3 * (1 - sstep(0.4, 0.8, p)); });
-    const pp = pet.geometry.attributes.position; for (let i = 0; i < 260; i++) pp.setXYZ(i, pb[i * 3] + Math.sin(t * 0.4 + i) * 0.6, ((pb[i * 3 + 1] - t * 2.4 + 600) % 60) + (hill - 1) * 0.3, pb[i * 3 + 2]); pp.needsUpdate = true;
-    const m = sstep(0.74, 1, p);
-    rings.forEach((q, i) => { const k = clamp(((m * 3) - i * 0.5) / 1.5, 0, 1); q.position.set(0, hill + 0.1, 0); q.scale.setScalar(0.5 + k * 12); q.material.opacity = (1 - k) * 0.55 * (m > 0 ? 1 : 0); });
-    heart.position.set(0, hill + 2, 0); heart.material.opacity = m * 0.5;
-    const cy = lerp(y + 4, hill + 3.4, d);
-    camera.position.set(Math.sin(p * 0.6) * 9, cy + 1, 14 - 2 * p); camera.lookAt(0, y + 1.6 - 0.2 * (1 - d), 0);
+    cl.children.forEach((s) => { s.position.x = s.userData.b.x + t * 0.5; s.material.opacity = 0.26 * (1 - sstep(0.3, 0.7, p)); });
+    shafts.forEach((q, i) => { q.material.opacity = sstep(0.3, 0.7, p) * (0.07 + Math.sin(t * 0.6 + i * 1.9) * 0.025); });
+    const pp = pet.geometry.attributes.position; for (let i = 0; i < 420; i++) pp.setXYZ(i, pb[i * 3] + Math.sin(t * 0.4 + i) * 0.6, ((pb[i * 3 + 1] - t * 2.4 + 600) % 60) + (hill - 1) * 0.3, pb[i * 3 + 2]); pp.needsUpdate = true;
+    const m = sstep(0.72, 0.98, p);
+    floor.u.uReach.value = m * 1.25; floor.u.uOp.value = m * 0.3 * (1 - sstep(0.95, 1, p) * 0.3);
+    const bp = bloomed.geometry.attributes.position;
+    spots.forEach((q, i) => { const k = ease(clamp((m * 17 - q.d) / 2.5)); bp.setXYZ(i, q.x, k > 0 ? q.y - (1 - k) * 0.5 : -50, q.z); });
+    bp.needsUpdate = true;
+    heart.position.set(0, hill + 2, 0); heart.material.opacity = m * 0.36;
+    const cy = lerp(y + 4, hill + 3.8, d), [cx, cz] = path(p);
+    camera.position.set(cx, cy + 1, cz); camera.lookAt(0, y + 1.6 - 0.2 * (1 - d), 0);
   };
 };
 
