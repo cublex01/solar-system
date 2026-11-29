@@ -1,5 +1,6 @@
 // A human body drawn as one smooth surface: rounded shapes along a skeleton, blended together and ray-marched.
-// It has no skin colour at all: it gathers as dim golden dust and then fills with warm light. It moves between poses
+// It has no skin colour at all: it gathers as dim golden dust and then becomes see-through light with a soft glow
+// around it. It moves between poses
 // without its limbs changing length, walks, and has a man's or a woman's build (long hair covers the woman's chest).
 import * as THREE from 'three';
 import { clamp, rng } from '../kit.js';
@@ -230,8 +231,16 @@ void main(){
   vec3 inv=1./rd, t0=(uMin-ro)*inv, t1=(uMax-ro)*inv, lo=min(t0,t1), hi=max(t0,t1);
   float t=max(max(max(lo.x,lo.y),lo.z),0.), end=min(min(hi.x,hi.y),hi.z), d=1.;
   vec3 p; bool hit=false;
-  for(int i=0;i<90;i++){ p=ro+rd*t; d=map(p); if(d<.0012){ hit=true; break; } t+=d*.86; if(t>end) break; }
-  if(!hit) discard;
+  float near=1e3, tNear=t;
+  for(int i=0;i<90;i++){ p=ro+rd*t; d=map(p); if(d<.0012){ hit=true; break; } if(d<near){ near=d; tNear=t; } t+=d*.86; if(t>end) break; }
+  if(!hit){                                                    // just beside the body: its glow
+    float g=exp(-near*48.)*.5*uForm*(.2+.8*uLife)*(.92+.08*sin(uTime*2.1));
+    if(g<.012) discard;
+    vec4 c0=uMVP*vec4(ro+rd*tNear,1.);
+    gl_FragDepth=c0.z/c0.w*.5+.5;
+    gl_FragColor=vec4(1.28,.88,.38,g);
+    return;
+  }
   // the body appears out of the dust grain by grain
   float grain=vn(p*17.)*.6+vn(p*55.)*.4;
   float shown=uForm*1.25-grain;
@@ -256,14 +265,14 @@ void main(){
   float strand=vn(vec3(r*200.,u*mix(60.,26.,uFem),f*mix(60.,200.,uFem)));
   vec3 V=-rd; float nk=dot(n,uKey), nv=max(dot(n,V),0.);
   float diff=clamp((nk+.45)/1.45,0.,1.), edge=pow(1.-nv,2.2);
-  // living light: amber in shadow, gold where the radiance falls, bright along the edges
+  // living light: pale and radiant, brightest along the edges, with the form and face only gently shaded
   float flow=vn(p*9.+vec3(0.,-uTime*.9,uTime*.4))*.65+vn(p*23.+vec3(uTime*.6,-uTime*1.4,0.))*.35;
-  vec3 glowC=mix(vec3(.23,.085,.004),vec3(.78,.43,.055),diff*diff*(.3+.7*ao));
-  glowC*=.72+flow*.58;
-  glowC+=vec3(1.,.6,.1)*(edge*1.9+pow(max(dot(n,normalize(uKey+V)),0.),26.)*.16);
-  glowC+=vec3(1.,.72,.22)*smoothstep(.83,.99,vn(p*70.+vec3(0.,-uTime*1.6,0.)))*.45;
-  glowC*=1.-features;
-  glowC=mix(glowC,glowC*(.62+strand*.75),hair);
+  vec3 glowC=mix(vec3(.66,.38,.1),vec3(1.04,.74,.32),diff*(.35+.65*ao));
+  glowC*=.82+flow*.36;
+  glowC+=vec3(1.22,.88,.42)*(edge*1.1+pow(max(dot(n,normalize(uKey+V)),0.),20.)*.18);
+  glowC+=vec3(1.2,.9,.46)*smoothstep(.84,.99,vn(p*70.+vec3(0.,-uTime*1.6,0.)))*.4;
+  glowC*=1.-features*.85;
+  glowC=mix(glowC,glowC*(.68+strand*.66),hair);
   // gathered dust: a faint ember with bright grains
   vec3 dustC=mix(vec3(.1,.042,.002),vec3(.42,.22,.022),diff*ao)*(.7+b1*.65)+vec3(1.,.66,.16)*(smoothstep(.78,.97,vn(p*120.+vec3(uTime*.7)))*.8+edge*.3);
   vec3 c=mix(dustC,glowC,life);
@@ -273,7 +282,8 @@ void main(){
   c+=vec3(1.,.6,.24)*smoothstep(.09,0.,shown)*step(uForm,.995)*1.2;
   vec4 clip=uMVP*vec4(p,1.);
   gl_FragDepth=clip.z/clip.w*.5+.5;
-  gl_FragColor=vec4(c,1.);
+  float solid=clamp(.52+edge*.55+features*.4+hair*.1,0.,.98);
+  gl_FragColor=vec4(c,mix(.9,solid,life));
 }`;
 
 export function humanBody({ female = false } = {}) {
@@ -288,7 +298,7 @@ export function humanBody({ female = false } = {}) {
     uForm: { value: 0 }, uLife: { value: 0 }, uTime: { value: 0 },
   };
   const mat = new THREE.ShaderMaterial({
-    uniforms: U, side: THREE.BackSide, fog: false,
+    uniforms: U, side: THREE.BackSide, fog: false, transparent: true, depthWrite: false,
     vertexShader: 'uniform vec3 uMin,uMax; varying vec3 vL; void main(){ vL=mix(uMin,uMax,position+.5); gl_Position=projectionMatrix*modelViewMatrix*vec4(vL,1.); }',
     fragmentShader: FRAG,
   });
@@ -337,6 +347,7 @@ export function humanBody({ female = false } = {}) {
       U.uBound.value[g].set(c.x, c.y, c.z, rad + (g === 1 ? 0.05 : 0.02));
       min.min(box.min); max.max(box.max);
     });
+    min.addScalar(-0.09); max.addScalar(0.09); // room for the glow around the body
     U.uHead.value.copy(J.head); U.uHU.value.copy(J.hu); U.uHF.value.copy(J.hf); U.uHR.value.copy(J.hr);
     inv.copy(J.root).invert();
     U.uKey.value.copy(key).applyQuaternion(inv); U.uBack.value.copy(back).applyQuaternion(inv); U.uUp.value.set(0, 1, 0).applyQuaternion(inv);

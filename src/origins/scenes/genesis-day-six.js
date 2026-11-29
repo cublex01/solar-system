@@ -125,11 +125,11 @@ SCENES.dustman = (c) => {
   const FN = 420, spots = Array.from({ length: FN }, () => { const a = r() * 6.283, d = 0.8 + Math.sqrt(r()) * 4.2; return { x: Math.cos(a) * d * 1.15, z: Math.sin(a) * d, d }; });
   const flowers = cloud(FN, (i, o) => { [o.r, o.g, o.b] = [[1, 1, 1], [1, 0.82, 0.3], [1, 0.5, 0.68], [0.66, 0.72, 1]][i % 4]; }, { size: 0.11, vc: true, additive: false }); scene.add(flowers);
   let s1 = false, s2 = false, s3 = false, s4 = false, s5 = false;
-  const up = V(0, 1, 0), heaven = V(0, 0, 0), endDir = V(-Math.sin(0.84), 0.25, -Math.cos(0.84));
+  const up = V(0, 1, 0), heaven = V(0, 0, 0), endDir = V(-Math.sin(1.16), 0.36, -Math.cos(1.16)); // above and beside him, so his light stands against darker sky
   return (p, t) => {
     tick(w, t, camera);
     // the heavens open as the light comes near, and the glory settles behind him as he rises
-    const turned = ease(sstep(0.74, 0.97, p)), glory = 0.2 + 0.55 * ease(sstep(0.28, 0.5, p)) + 0.25 * sstep(0.84, 0.97, p);
+    const turned = ease(sstep(0.74, 0.97, p)), glory = 0.2 + 0.55 * ease(sstep(0.28, 0.5, p)) + 0.05 * sstep(0.84, 0.97, p);
     heaven.copy(dir).lerp(endDir, turned).normalize();
     w.setSun(heaven, 0.34 + 0.2 * glory, 0.5 - 0.3 * glory);
     w.sky.u.uGlory.value = glory; w.sky.u.uGloryDir.value.copy(heaven); w.sky.u.uSunSize.value = 0; w.sky.u.uSunCol.value.multiplyScalar(0.5);
