@@ -1,9 +1,9 @@
 // Planetarium: the real sky from where you are, right now (or any time within a day). Drag to look around, scroll to zoom.
 // Positions: stars from the constellation catalogue; the Sun and Moon from low-precision Meeus formulas; planets from
 // mean orbital elements (good to about a degree). Your location stays on this device.
-import { CONS, BRIGHT } from './sky.js';
-import { ROOTS } from './data.js';
-import { sunGeo, moonGeo, moonPhase } from './astro.js';
+import { CONS, BRIGHT } from '../world/sky.js';
+import { ROOTS } from '../data/data.js';
+import { sunGeo, moonGeo, moonPhase } from '../world/astro.js';
 
 const D2R = Math.PI / 180;
 const EPS = 23.4393 * D2R;

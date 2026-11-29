@@ -1,5 +1,5 @@
 // Offline support: keeps pages and files you have used, so the app opens without a connection.
-const CACHE = 'solar-system-v1';
+const CACHE = 'solar-system-v2'; // bump when files move so old copies are cleared
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

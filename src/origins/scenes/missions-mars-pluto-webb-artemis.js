@@ -1,8 +1,8 @@
 // More space missions: Mars rovers, New Horizons, the James Webb Space Telescope and Artemis. Schematic, not to scale.
 import * as THREE from 'three';
-import { clamp, sstep, lerp, ease, rng, col, glow, raySprite, puff, cloud, unitDir, skyDome, sea, planet, fbm2, figure } from './origins-kit.js';
-import { SCENE_BUILDERS as SCENES } from './origins-scenes.js';
-import { gasGiant, probe, lunarTerrain, lander, starfield } from './origins-scenes6.js';
+import { clamp, sstep, lerp, ease, rng, col, glow, raySprite, puff, cloud, unitDir, skyDome, sea, planet, fbm2, figure } from '../kit.js';
+import { SCENE_BUILDERS as SCENES } from './science-genesis-quran.js';
+import { gasGiant, probe, lunarTerrain, lander, starfield } from './missions-apollo-voyager-cassini.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const C = (h) => new THREE.Color(h);

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {
   clamp, sstep, lerp, ease, rng, col, glow, raySprite, puff, cloud, unitDir, skyDome, sea, terrain, forest, animal,
   glowMat, figure, column, planet, fbm2, softBeam,
-} from './origins-kit.js';
+} from '../kit.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mix3 = (a, b, k) => a.clone().lerp(b, k);

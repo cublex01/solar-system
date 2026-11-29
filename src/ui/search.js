@@ -1,5 +1,5 @@
 // Search: press "/" or Ctrl+K (or the Search button) to find any world, moon, spacecraft or tool and jump to it.
-import { KIND_LABEL, DOCK_IDS } from './data.js';
+import { KIND_LABEL, DOCK_IDS } from '../data/data.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const plain = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');

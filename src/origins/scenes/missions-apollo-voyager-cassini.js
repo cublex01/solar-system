@@ -1,7 +1,7 @@
 // Space missions: Apollo 11, Voyager and Cassini. Stylised, not to scale: the facts are real, the geometry is schematic.
 import * as THREE from 'three';
-import { clamp, sstep, lerp, ease, rng, col, glow, raySprite, puff, cloud, unitDir, skyDome, sea, planet, fbm2, figure } from './origins-kit.js';
-import { SCENE_BUILDERS as SCENES } from './origins-scenes.js';
+import { clamp, sstep, lerp, ease, rng, col, glow, raySprite, puff, cloud, unitDir, skyDome, sea, planet, fbm2, figure } from '../kit.js';
+import { SCENE_BUILDERS as SCENES } from './science-genesis-quran.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const C = (h) => new THREE.Color(h);

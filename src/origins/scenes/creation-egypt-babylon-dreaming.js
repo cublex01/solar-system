@@ -1,8 +1,8 @@
 // More creation stories, pass two: Egyptian, Babylonian and Aboriginal Australian (the Dreaming).
 // Deities and ancestral beings appear only as light, symbols and the shapes of the land.
 import * as THREE from 'three';
-import { clamp, sstep, lerp, ease, rng, col, glow, raySprite, puff, cloud, unitDir, column, fbm2 } from './origins-kit.js';
-import { SCENE_BUILDERS as SCENES, sunSprite, landscape, tick, world } from './origins-scenes.js';
+import { clamp, sstep, lerp, ease, rng, col, glow, raySprite, puff, cloud, unitDir, column, fbm2 } from '../kit.js';
+import { SCENE_BUILDERS as SCENES, sunSprite, landscape, tick, world } from './science-genesis-quran.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const C = (h) => new THREE.Color(h);

@@ -1,8 +1,8 @@
 // Genesis, day six, in four clear scenes: the animals, man formed from the dust, the Garden of Eden, and Eve.
 // Figures are faceless silhouettes and God is only ever light.
 import * as THREE from 'three';
-import { clamp, sstep, lerp, ease, rng, glow, cloud, unitDir, animal, glowMat, figure, softBeam } from './origins-kit.js';
-import { SCENE_BUILDERS as SCENES, sunSprite, landscape, tick } from './origins-scenes.js';
+import { clamp, sstep, lerp, ease, rng, glow, cloud, unitDir, animal, glowMat, figure, softBeam } from '../kit.js';
+import { SCENE_BUILDERS as SCENES, sunSprite, landscape, tick } from './science-genesis-quran.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const beamMesh = (r0, r1, h) => softBeam(r0, r1, h);

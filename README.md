@@ -49,7 +49,7 @@ Then open <http://localhost:8766/>.
   dinosaurs and the asteroid, humans), **Genesis** (the seven days, Adam and Eve in Eden) and **the Quran** (the heavens
   and the earth, the seven heavens, Adam from clay, the angels, the Garden, forgiveness). Each is told on its own terms.
   God is shown only as light, Genesis figures are faceless silhouettes, and in the Quran's account Adam and the angels
-  are light only. A fourth journey, **Earth's future**, follows scientists' projections: the Moon drifting away, a brighter Sun, the last oceans, Andromeda's arrival, the red-giant Sun and a quiet white-dwarf end. A fifth card, **More creation stories**, retells six traditions: Hindu (Rigveda and Puranas), Māori (Ranginui and Papatūānuku), Norse (Prose Edda), Egyptian (Heliopolis), Babylonian (Enuma Elish) and a brief, general Aboriginal Australian Dreaming, with gods and ancestral beings shown only as light and symbols. A sixth card, **Space missions**, tells Apollo 11, Voyager, Cassini–Huygens, the Mars rovers, New Horizons, the James Webb Space Telescope and Artemis in narrated chapters (schematic paths, real facts). **Life of a star** follows a star from a collapsing nebula through ignition, a long life, a red giant or supergiant, and a supernova, to a neutron star or black hole. **Exoplanets** explains how worlds around other stars are found (a live transit light curve and a planet's spectrum) and visits Proxima b, TRAPPIST-1, Kepler-452b and stranger worlds, labelled as artist's impressions. **Powers of Ten** zooms out from Earth to the cosmic web, then dives into an atom, with a live "view width" readout. Space pauses, ←/→ skip chapters, Esc closes.
+  are light only. A fourth journey, **Earth's future**, follows scientists' projections: the Moon drifting away, a brighter Sun, the last oceans, Andromeda's arrival, the red-giant Sun and a quiet white-dwarf end. A fifth card, **More creation stories**, retells six traditions: Hindu (Rigveda and Puranas), Māori (Ranginui and Papatūānuku), Norse (Prose Edda), Egyptian (Heliopolis), Babylonian (Enuma Elish) and a brief, general Aboriginal Australian Dreaming, with gods and ancestral beings shown only as light and symbols. A sixth card, **Space missions**, tells Apollo 11, Voyager, Cassini–Huygens, the Mars rovers, New Horizons, the James Webb Space Telescope and Artemis in narrated chapters (schematic paths, real facts). **Life of a star** follows a star from a collapsing nebula through ignition, a long life, a red giant or supergiant, and a supernova, to a neutron star or black hole. **Exoplanets** explains how worlds around other stars are found (a live transit light curve and a planet's spectrum) and visits Proxima b, TRAPPIST-1, Kepler-452b and stranger worlds, labelled as artist's impressions. **Powers of Ten** zooms out from Earth to the cosmic web, then dives into an atom, with a live "view width" readout. The player auto-plays; **‹** restarts the chapter and, pressed again, steps back one chapter at a time; a speaker button (or `M`) mutes all sound. Space pauses, ←/→ skip chapters, Esc closes.
 - **Planetarium:** Tools, then Planetarium (or search for it). The real sky from where you are, now or any time within 12 hours: stars, the Milky Way (brightest toward the galactic centre, with the dark Great Rift), constellations, the Sun, the phase and direction of the Moon, and the planets, with a "What's up" list of what is above the horizon and when it rises and sets. Drag to look around and scroll to zoom. Choose a city, use your device's location (asked only when you press the button, kept on your device), or enter coordinates. Planet positions are approximate (about a degree).
 - **Settings and install:** Tools, then Settings: graphics (Auto, High, Battery saver), reduced motion, larger captions, and an Install button. On a real (non-local) site it installs as an app and keeps pages offline as you explore.
 - **Search:** press `/` or Ctrl+K (or the Search button) to find any world, moon, spacecraft or tool and jump to it.
@@ -68,12 +68,46 @@ Then open <http://localhost:8766/>.
 | `/` or Ctrl+K | Search worlds and tools |
 | `O` `L` `B` `S` `C` | Orbits, labels, belts, true scale, constellations |
 
+## Code map
+
+```
+index.html                 the page: HTML for the panels, loads the styles and src/main.js
+sw.js                      offline cache (service worker)
+serve.py                   local server (with optional saving for the narration recorder)
+src/
+  main.js                  the 3D view: scene, clock, camera, input and the animation loop (see its contents list at the top)
+  data/                    plain data, no drawing
+    data.js                  worlds, moons, spacecraft, timeline events
+    nibiru.js                the imaginary Nibiru galaxy and its worlds
+    facts.js                 extra facts shown in the info panel
+    origins-data.js          chapters and narration text for the Origins journeys
+  world/                   maths and drawing for the 3D world
+    astro.js                 real Sun and Moon positions, Moon phase, eclipses
+    noise.js                 noise functions for procedural textures
+    textures.js              planet textures (photos, or painted in code)
+    sky.js                   constellations and the Milky Way
+    models.js                ships, spacecraft, gates, the Ark and the portal shader
+  ui/                      panels and tools around the 3D view
+    ui.js                    Tools menu, guided tour, compare, weight calculator, quiz, screenshots
+    search.js                the search box
+    settings.js              graphics settings and install / offline
+    planetarium.js           the real night sky from your location
+    audio.js                 narration, music and sound effects
+  origins/                 the narrated "Origins" journeys
+    origins.js               the player: chapters, captions, controls
+    kit.js                   shared drawing helpers for the scenes
+    scenes/                  one file per story (science-genesis-quran.js also holds the shared scene list)
+  styles/                  CSS: style.css (base), tools, extras, origins, planetarium
+tools/                     narration recorder (make-narration.html)
+audio/, textures/          recorded narration clips and planet photos
+```
+
 ## Narration
 
 Every world has a pre-recorded story, spoken by a natural neural female voice (Kokoro "Heart", open source), in
 `audio/<id>.mp3`. Clips start instantly, play smoothly and work offline. If a clip is missing, the browser reads the
 same text with the best female English voice installed. To re-record (for example after editing the text in
-`src/data.js`), delete the clips you want redone, start the server with saving enabled, and open the recorder page
+`src/data/data.js`), delete the clips you want redone, start the server with saving enabled, and open the recorder page
 (needs Chrome or Edge with WebGPU; it downloads the ~330 MB voice model once):
 
 ```powershell

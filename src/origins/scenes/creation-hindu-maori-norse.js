@@ -1,7 +1,7 @@
 // More creation stories, pass one: Hindu, Māori and Norse. Gods and ancestors appear only as light and symbols.
 import * as THREE from 'three';
-import { clamp, sstep, lerp, ease, rng, col, glow, raySprite, puff, cloud, unitDir, glowMat, figure, column } from './origins-kit.js';
-import { SCENE_BUILDERS as SCENES, sunSprite, landscape, tick, world, mistLayer } from './origins-scenes.js';
+import { clamp, sstep, lerp, ease, rng, col, glow, raySprite, puff, cloud, unitDir, glowMat, figure, column } from '../kit.js';
+import { SCENE_BUILDERS as SCENES, sunSprite, landscape, tick, world, mistLayer } from './science-genesis-quran.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const C = (h) => new THREE.Color(h);

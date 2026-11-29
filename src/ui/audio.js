@@ -32,8 +32,8 @@ export const MOODS = {
 
 export function createAmbient(opts = {}) {
   const CH = opts.chords || CHORDS;
-  let ctx = null, master, oscs = [], timer = null, chordIdx = 0, on = false, ducked = false;
-  const level = () => (ducked ? 0.16 : (opts.level || 0.55));
+  let ctx = null, master, oscs = [], timer = null, chordIdx = 0, on = false, ducked = false, muted = false;
+  const level = () => (muted ? 0 : ducked ? 0.16 : (opts.level || 0.55));
 
   function init() {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -113,6 +113,10 @@ export function createAmbient(opts = {}) {
   return {
     get on() { return on; },
     next: () => ctx && nextChord(),
+    setMuted(v) {
+      muted = v;
+      if (ctx && on) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.12);
+    },
     async start() {
       if (!ctx) init();
       await ctx.resume();
@@ -221,6 +225,8 @@ export function jumpSound() {
 
 // Short cinematic sound effects for the Origins scenes: a deep boom, a rising shimmer, a low rumble.
 let _sfx = null;
+// silence (or restore) sound effects that are already playing
+export function muteSfx(v) { if (_sfx) (v ? _sfx.suspend() : _sfx.resume()); }
 export function originsSfx(kind) {
   try {
     _sfx = _sfx || new (window.AudioContext || window.webkitAudioContext)();
@@ -316,6 +322,9 @@ function bestVoice() {
 export const narrator = {
   supported: true,
   onSpeaking: null,
+  muted: false,
+  // mute without stopping, so timing carries on and unmuting picks up where the voice is
+  setMuted(v) { this.muted = v; if (_audio) _audio.muted = v; },
 
   // speak a body's story: the recorded clip if there is one, otherwise the device voice
   async speakBody(def, onend) {
@@ -329,6 +338,7 @@ export const narrator = {
       const a = new Audio(`audio/${def.id}.mp3`);
       _audio = a;
       a.preload = 'auto';
+      a.muted = this.muted;
       a.onended = () => resolve('ended');
       a.onerror = () => resolve('missing');
       a.play().catch(() => resolve('missing'));
@@ -358,6 +368,7 @@ export const narrator = {
       if (i >= parts.length) { done(); return; }
       const u = new SpeechSynthesisUtterance(parts[i++]);
       if (_voice) { u.voice = _voice; u.lang = _voice.lang; }
+      u.volume = this.muted ? 0 : 1;
       u.rate = 0.93;
       u.pitch = 1.04;
       u.onend = () => setTimeout(next, 170);

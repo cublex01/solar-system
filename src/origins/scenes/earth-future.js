@@ -1,7 +1,7 @@
 // Earth's future: six scenes of what scientists project for our planet, the Sun and the galaxy.
 import * as THREE from 'three';
-import { clamp, sstep, lerp, ease, rng, col, glow, raySprite, cloud, unitDir, planet } from './origins-kit.js';
-import { SCENE_BUILDERS as SCENES, sunSprite, landscape, tick } from './origins-scenes.js';
+import { clamp, sstep, lerp, ease, rng, col, glow, raySprite, cloud, unitDir, planet } from '../kit.js';
+import { SCENE_BUILDERS as SCENES, sunSprite, landscape, tick } from './science-genesis-quran.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const C = (h) => new THREE.Color(h);

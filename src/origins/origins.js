@@ -5,21 +5,22 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { JOURNEYS } from './origins-data.js';
-import { SCENE_BUILDERS } from './origins-scenes.js';
-import './origins-scenes2.js';
-import './origins-scenes3.js';
-import './origins-scenes4.js';
-import './origins-scenes5.js';
-import './origins-scenes6.js';
-import './origins-scenes7.js';
-import './origins-scenes8.js';
-import './origins-scenes9.js';
-import './origins-scenes10.js';
-import { disposeScene, sstep } from './origins-kit.js';
-import { createAmbient, MOODS, originsSfx, narrator } from './audio.js';
+import { JOURNEYS } from '../data/origins-data.js';
+import { SCENE_BUILDERS } from './scenes/science-genesis-quran.js';
+import './scenes/genesis-day-six.js';
+import './scenes/earth-future.js';
+import './scenes/creation-hindu-maori-norse.js';
+import './scenes/creation-egypt-babylon-dreaming.js';
+import './scenes/missions-apollo-voyager-cassini.js';
+import './scenes/missions-mars-pluto-webb-artemis.js';
+import './scenes/powers-of-ten.js';
+import './scenes/life-of-a-star.js';
+import './scenes/exoplanets.js';
+import { disposeScene, sstep } from './kit.js';
+import { createAmbient, MOODS, originsSfx, muteSfx, narrator } from '../ui/audio.js';
 
 const DUR = 28; // seconds per chapter (a chapter also waits for its narration to finish)
+const RESTART_AFTER = 4; // Back restarts a chapter that has played longer than this; sooner, it goes to the one before
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const NEUTRAL = 'People understand the beginning in different ways, and many hold more than one view. Each story here is told on its own terms.';
 
@@ -31,6 +32,7 @@ export function initOrigins(api) {
   let sceneVeil = 0, music = null, mainWasOn = false, titleTimer = 0, speakTimer = 0, ended = false, capParts = [];
   let prevSpeaking = null;
   let pr = 0, prMax = 1.6, prCap = 1.6, dtS = 0.016, warm = 0, perfAcc = 0, perfN = 0;
+  let muted = false, needVoice = false; // needVoice: narration still to start once playing resumes
 
   root.innerHTML = `
     <canvas id="oCanvas"></canvas>
@@ -41,11 +43,12 @@ export function initOrigins(api) {
       <div id="oScale" class="o-scale"></div>
       <p id="oCap" class="o-cap" aria-live="polite"></p>
       <div class="o-ctl">
-        <button id="oPrev" aria-label="Previous chapter" title="Previous (←)">‹</button>
+        <button id="oPrev" aria-label="Back" title="Back: restart this chapter, press again for the one before (←)">‹</button>
         <button id="oPlay" aria-label="Pause" title="Pause / play (Space)"></button>
         <button id="oNext" aria-label="Next chapter" title="Next (→)">›</button>
         <div id="oSegs" class="o-segs"></div>
         <button id="oVoice" class="o-voice on" aria-label="Narration" title="Narration on / off">Voice</button>
+        <button id="oMute" class="o-mute" aria-label="Mute all sound" aria-pressed="false" title="Mute all sound (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
       </div>
     </div>
     <div id="oMenu" class="o-menu hidden"></div>
@@ -78,10 +81,12 @@ export function initOrigins(api) {
 
   // ---------- chapters ----------
   const ch = () => J.chapters[idx];
-  function sfx(kind) { if (open) originsSfx(kind); }
+  function sfx(kind) { if (open && !paused && !muted) originsSfx(kind); }
+  function speak() { speakTimer = 0; needVoice = false; narrDone = false; narrator.speakBody(ch(), () => { narrDone = true; }); }
+  function cancelSpeak() { clearTimeout(speakTimer); speakTimer = 0; needVoice = false; }
   function loadChapter(i) {
     idx = i; t = 0; ended = false; leaving = null; narrDone = !voice;
-    clearTimeout(titleTimer); clearTimeout(speakTimer);
+    clearTimeout(titleTimer); cancelSpeak();
     narrator.stop();
     if (scene) disposeScene(scene);
     scene = new THREE.Scene();
@@ -105,19 +110,27 @@ export function initOrigins(api) {
     capEl.textContent = '';
     renderSegs();
     if (music && i > 0) music.next();
-    if (voice) speakTimer = setTimeout(() => { narrDone = false; narrator.speakBody(c, () => { narrDone = true; }); if (paused) narrator.pause(); }, 1900);
+    if (paused) { t = 2; needVoice = voice; } // jumped while paused: show the opening frame and caption, speak on play
+    else if (voice) speakTimer = setTimeout(speak, 1900);
   }
-  function renderSegs() {
-    segs.innerHTML = J.chapters.map((c, i) => `<button class="o-seg${i < idx ? ' done' : ''}${i === idx ? ' cur' : ''}" data-i="${i}" title="${i + 1}. ${esc(c.name)}"><i></i>${c.short ? `<em>${esc(c.short)}</em>` : ''}</button>`).join('');
+  function renderSegs(at = idx) {
+    segs.innerHTML = J.chapters.map((c, i) => `<button class="o-seg${i < at ? ' done' : ''}${i === at ? ' cur' : ''}" data-i="${i}" title="${i + 1}. ${esc(c.name)}"><i></i>${c.short ? `<em>${esc(c.short)}</em>` : ''}</button>`).join('');
   }
+  // every press counts: while paused it jumps at once; during a fade it simply changes where the fade is heading
   function go(i) {
-    if (leaving || ended) return;
+    if (!J || menuMode || ended) return;
     if (i < 0) i = 0;
     if (i >= J.chapters.length) return finish();
-    leaving = { to: i, k: 0 };
+    if (paused) return loadChapter(i);
+    if (leaving) leaving.to = i;
+    else { leaving = { to: i, k: 0 }; cancelSpeak(); narrator.stop(); }
+    renderSegs(i); // the progress line moves straight away
   }
+  // first press restarts this chapter; press again (or press early) to go back one, down to the first
+  function stepBack() { go(leaving ? leaving.to - 1 : t > RESTART_AFTER ? idx : idx - 1); }
+  function stepNext() { go((leaving ? leaving.to : idx) + 1); }
   function finish() {
-    ended = true; narrator.stop(); clearTimeout(speakTimer);
+    ended = true; leaving = null; narrator.stop(); cancelSpeak();
     const others = Object.values(JOURNEYS).filter((j) => j.id !== J.id && j.group === J.group);
     endEl.innerHTML = `<div class="o-end-card"><small>${esc(J.title)}</small><h2>${J.id === 'science' ? 'And here we are.' : J.id === 'future' ? 'The long view.' : 'The story continues.'}</h2>
       <p>${esc(J.id === 'future' ? 'These are scientific projections. The further ahead they look, the less certain they are.' : NEUTRAL)}</p>
@@ -156,7 +169,7 @@ export function initOrigins(api) {
       if (capEl.dataset.k !== String(k) + (t < 1.8 ? 'x' : '')) { capEl.dataset.k = String(k) + (t < 1.8 ? 'x' : ''); capEl.textContent = txt; capEl.classList.remove('in'); void capEl.offsetWidth; capEl.classList.add('in'); }
     }
     const cur = segs.querySelector('.cur i');
-    if (cur) cur.style.width = (Math.min(t / DUR, 1) * 100).toFixed(1) + '%';
+    if (cur) cur.style.width = leaving ? '0%' : (Math.min(t / DUR, 1) * 100).toFixed(1) + '%';
     comp.render();
     // adaptive resolution: trade pixels for a steady frame rate on slower machines
     perfAcc += raw; perfN++;
@@ -180,6 +193,7 @@ export function initOrigins(api) {
     if (mainWasOn) api.ambient.stop();
     prevSpeaking = narrator.onSpeaking;
     narrator.onSpeaking = (v) => { music && music.duck(v); };
+    narrator.setMuted(muted);
     last = performance.now();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   }
@@ -191,6 +205,7 @@ export function initOrigins(api) {
     root.classList.add('playing');
     if (music) music.stop();
     music = createAmbient({ chords: MOODS[jid], level: 0.5 });
+    music.setMuted(muted);
     music.start().catch(() => {});
     paused = false; updatePlayBtn();
     loadChapter(i);
@@ -199,8 +214,8 @@ export function initOrigins(api) {
     if (!open) return;
     open = false; paused = false;
     cancelAnimationFrame(raf);
-    clearTimeout(speakTimer); clearTimeout(titleTimer);
-    narrator.stop(); narrator.onSpeaking = prevSpeaking;
+    cancelSpeak(); clearTimeout(titleTimer);
+    narrator.stop(); narrator.onSpeaking = prevSpeaking; narrator.setMuted(false); // muting belongs to Origins only
     if (music) { music.stop(); music = null; }
     if (scene) { disposeScene(scene); }
     root.classList.add('hidden'); root.classList.remove('playing');
@@ -213,7 +228,7 @@ export function initOrigins(api) {
     begin(); inSub = false;
     root.classList.remove('playing');
     if (music) { music.stop(); music = null; }
-    narrator.stop(); clearTimeout(speakTimer);
+    narrator.stop(); cancelSpeak();
     endEl.classList.add('hidden');
     paused = true;
     const card = (j) => `<article class="o-card" style="--c:${j.color}"><div class="o-card-art ${j.id}"></div><div class="o-card-body"><small>${esc(j.title)}</small><h3>${esc(j.name)}</h3><p>${esc(j.blurb)}</p><button class="o-btn primary" data-j="${j.id}">Begin</button></div></article>`;
@@ -250,11 +265,28 @@ export function initOrigins(api) {
 
   // ---------- controls ----------
   function updatePlayBtn() { const b = $('#oPlay'); b.classList.toggle('paused', paused); b.setAttribute('aria-label', paused ? 'Play' : 'Pause'); }
-  function togglePause() { if (!J || menuMode) return; paused = !paused; paused ? narrator.pause() : narrator.resume(); updatePlayBtn(); }
+  function togglePause() {
+    if (!J || menuMode || ended) return;
+    paused = !paused;
+    if (paused) {
+      if (leaving) loadChapter(leaving.to); // paused during a fade: finish the jump
+      else if (speakTimer) { clearTimeout(speakTimer); speakTimer = 0; needVoice = true; }
+      else narrator.pause();
+    } else if (needVoice) { needVoice = false; speakTimer = setTimeout(speak, 500); }
+    else narrator.resume();
+    updatePlayBtn();
+  }
+  function toggleMute() {
+    muted = !muted;
+    narrator.setMuted(muted); muteSfx(muted); if (music) music.setMuted(muted);
+    const b = $('#oMute'); b.classList.toggle('muted', muted); b.setAttribute('aria-pressed', String(muted));
+    b.title = muted ? 'Sound is muted: press to unmute (M)' : 'Mute all sound (M)';
+  }
+  $('#oMute').onclick = toggleMute;
   $('#oPlay').onclick = togglePause;
-  $('#oPrev').onclick = () => go(t > 4 ? idx : idx - 1);
-  $('#oNext').onclick = () => go(idx + 1);
-  $('#oVoice').onclick = (e) => { voice = !voice; e.currentTarget.classList.toggle('on', voice); if (!voice) { narrator.stop(); narrDone = true; } else if (J && !ended) { narrDone = false; narrator.speakBody(ch(), () => { narrDone = true; }); } };
+  $('#oPrev').onclick = stepBack;
+  $('#oNext').onclick = stepNext;
+  $('#oVoice').onclick = (e) => { voice = !voice; e.currentTarget.classList.toggle('on', voice); if (!voice) { cancelSpeak(); narrator.stop(); narrDone = true; } else if (J && !ended && !menuMode) { cancelSpeak(); narrDone = false; if (paused) needVoice = true; else speak(); } };
   // × and Esc step back: from a journey to the menu you came from, and from the menu out of Origins
   function back() {
     if (root.classList.contains('playing') && !menuMode) { (J && J.group) ? showMore(J.group) : showMenu(); }
@@ -280,8 +312,9 @@ export function initOrigins(api) {
     e.stopImmediatePropagation();
     if (e.key === 'Escape') { back(); e.preventDefault(); }
     else if (e.key === ' ') { e.preventDefault(); togglePause(); }
-    else if (e.key === 'ArrowRight') go(idx + 1);
-    else if (e.key === 'ArrowLeft') go(t > 4 ? idx : idx - 1);
+    else if (e.key === 'ArrowRight') stepNext();
+    else if (e.key === 'ArrowLeft') stepBack();
+    else if (e.key === 'm' || e.key === 'M') toggleMute();
   }, true);
 
   api.openOrigins = (jid, chapter = 0) => {

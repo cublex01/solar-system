@@ -1,8 +1,8 @@
 // Life of a star: six scenes from a collapsing nebula to a supernova and its remnants. Real physics, schematic pictures.
 import * as THREE from 'three';
-import { clamp, sstep, lerp, ease, rng, col, glow, raySprite, cloud, unitDir, planet } from './origins-kit.js';
-import { SCENE_BUILDERS as SCENES } from './origins-scenes.js';
-import { starfield } from './origins-scenes6.js';
+import { clamp, sstep, lerp, ease, rng, col, glow, raySprite, cloud, unitDir, planet } from '../kit.js';
+import { SCENE_BUILDERS as SCENES } from './science-genesis-quran.js';
+import { starfield } from './missions-apollo-voyager-cassini.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const C = (h) => new THREE.Color(h);

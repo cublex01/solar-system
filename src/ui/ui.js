@@ -1,9 +1,9 @@
 // Tools: menu, guided tour, compare, weight calculator, quiz, sound, narration and screenshot.
-import { FACTS } from './facts.js';
-import { EVENTS } from './data.js';
-import { findEclipses, moonPhase } from './astro.js';
+import { FACTS } from '../data/facts.js';
+import { EVENTS } from '../data/data.js';
+import { findEclipses, moonPhase } from '../world/astro.js';
 import { createAmbient, narrator } from './audio.js';
-import { initOrigins } from './origins.js';
+import { initOrigins } from '../origins/origins.js';
 import { initSearch } from './search.js';
 import { initPlanetarium } from './planetarium.js';
 import { initSettings, registerOffline } from './settings.js';
