@@ -1,0 +1,18 @@
+// Real ancient objects connected with the name Nibiru and with the temple towers of Mesopotamia. The pictures come from
+// Wikimedia Commons; each one keeps its author, licence and source page. A picture that has not been added to
+// textures/gallery/ yet is shown as a stone tablet with a link to its page.
+const page = (name) => `https://commons.wikimedia.org/wiki/File:${encodeURI(name.replace(/ /g, '_'))}`;
+
+export const GALLERY_NOTE = 'In Babylonian writing, Nibiru (Nēberu) means “crossing”. It was used as a name for the star of the god Marduk, usually the planet Jupiter. The idea of a hidden extra planet is a modern story: no ancient object shows one, and astronomers have found none. The Nibiru you are standing on is imaginary.';
+
+export const GALLERY = [
+  { id: 'ur-ziggurat', title: 'The Great Ziggurat of Ur', when: 'Iraq · first built about 4,000 years ago', text: 'The real temple tower that inspired this one. Its lower front and three stairways were restored in the 1980s.', credit: 'Cherie A. Thurlby, U.S. Department of Defense', licence: 'Public domain', source: page('Great Ziggurat of Ur.JPG') },
+  { id: 'ur-ziggurat-far', title: 'The ziggurat across the plain', when: 'Ur, southern Iraq', text: 'Ziggurats rose in terraces of brick above flat land, where they could be seen from far away.', credit: 'Michael Lubinski', licence: 'CC BY-SA 2.0', source: page('Ziggarut of Ur - M.Lubinski.jpg') },
+  { id: 'mul-apin', title: 'MUL.APIN, the star handbook', when: 'Babylonian · copy from the first millennium BC', text: 'A clay tablet from the best-known Babylonian handbook of stars and planets.', credit: 'Bautsch', licence: 'CC0', source: page('MUP.APIN.VAT09412.P1078712.jpg') },
+  { id: 'enuma-elish', title: 'Enuma Elish, the creation story', when: 'Found at Nineveh', text: 'A piece of the Babylonian epic of creation. In the epic, Marduk sets Nibiru and other stations in the sky.', credit: 'Zunkir', licence: 'CC BY-SA 4.0', source: page('Enuma Elish K.3473.jpg') },
+  { id: 'world-map', title: 'The Babylonian map of the world', when: 'About 700–500 BC · British Museum', text: 'One of the oldest known maps of the world, with Babylon near the middle and an ocean all round.', credit: 'Gary Todd', licence: 'CC0', source: page('Babylonian Map of the World, 700-500 BC.jpg') },
+  { id: 'winged-disc', title: 'The god in the winged disc', when: 'Assyrian relief from Nimrud', text: 'The god Ashur inside a winged disc. Winged discs like this inspired the emblem that shines over this city.', credit: 'Osama Shukir Muhammed Amin', licence: 'CC BY-SA 4.0', source: page('Wall relief depicting the God Ashur (Assur) from Nimrud..JPG') },
+  { id: 'queen-of-night', title: 'The Queen of the Night', when: 'Old Babylonian · about 1800–1750 BC', text: 'A baked clay relief of a winged goddess standing on lions, also called the Burney Relief.', credit: 'photographer not named (the relief is in the British Museum)', licence: 'CC0', source: page('British Museum Queen of the Night.jpg') },
+  { id: 'marduk', title: 'Marduk and his dragon', when: 'Drawn from a seal of the 800s BC', text: 'The god whose star was called Nibiru, with the snake-dragon that served him.', credit: 'Franz Heinrich Weißbach', licence: 'Public domain', source: page('Marduk and pet.jpg') },
+  { id: 'standard-of-ur', title: 'The Standard of Ur', when: 'Sumerian · about 4,500 years old', text: 'A scene of a feast, inlaid with shell and blue stone, found in the royal graves of Ur.', credit: 'LeastCommonAncestor', licence: 'CC BY-SA 3.0', source: page('Standard of Ur - Peace - Detail Top Center.jpg') },
+];

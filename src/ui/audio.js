@@ -137,16 +137,17 @@ export function createAmbient(opts = {}) {
 }
 
 // A short whoosh for the wormhole trip: rushing noise that rises into a sweep, then a deep boom as you emerge.
-export function warpSound() {
+// arrive: seconds until you come out at the other end
+export function warpSound(arrive = 4.7) {
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     const now = ctx.currentTime;
     const out = ctx.createGain();
     out.gain.setValueAtTime(0.0001, now);
-    out.gain.linearRampToValueAtTime(0.45, now + 2.4);
-    out.gain.linearRampToValueAtTime(0.0001, now + 5.6);
+    out.gain.linearRampToValueAtTime(0.45, now + arrive * 0.55);
+    out.gain.linearRampToValueAtTime(0.0001, now + arrive + 1);
     out.connect(ctx.destination);
-    const len = ctx.sampleRate * 6;
+    const len = Math.ceil(ctx.sampleRate * (arrive + 1.3));
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
@@ -156,30 +157,30 @@ export function warpSound() {
     bp.type = 'bandpass';
     bp.Q.value = 0.9;
     bp.frequency.setValueAtTime(160, now);
-    bp.frequency.exponentialRampToValueAtTime(3400, now + 4.6);
+    bp.frequency.exponentialRampToValueAtTime(2600, now + arrive);
     noise.connect(bp).connect(out);
     const o = ctx.createOscillator();
     o.type = 'sawtooth';
     o.frequency.setValueAtTime(38, now);
-    o.frequency.exponentialRampToValueAtTime(280, now + 4.6);
+    o.frequency.exponentialRampToValueAtTime(220, now + arrive);
     const og = ctx.createGain();
     og.gain.value = 0.1;
     o.connect(og).connect(out);
     const b = ctx.createOscillator();
     b.type = 'sine';
-    b.frequency.setValueAtTime(95, now + 4.7);
-    b.frequency.exponentialRampToValueAtTime(30, now + 5.8);
+    b.frequency.setValueAtTime(95, now + arrive);
+    b.frequency.exponentialRampToValueAtTime(30, now + arrive + 1.1);
     const bg = ctx.createGain();
-    bg.gain.setValueAtTime(0.0001, now + 4.6);
-    bg.gain.exponentialRampToValueAtTime(0.6, now + 4.75);
-    bg.gain.exponentialRampToValueAtTime(0.0001, now + 5.8);
+    bg.gain.setValueAtTime(0.0001, now + arrive - 0.1);
+    bg.gain.exponentialRampToValueAtTime(0.5, now + arrive + 0.1);
+    bg.gain.exponentialRampToValueAtTime(0.0001, now + arrive + 1.2);
     b.connect(bg).connect(ctx.destination);
     noise.start(now);
     o.start(now);
-    o.stop(now + 5.7);
-    b.start(now + 4.6);
-    b.stop(now + 5.9);
-    setTimeout(() => ctx.close().catch(() => {}), 7000);
+    o.stop(now + arrive + 1);
+    b.start(now + arrive - 0.1);
+    b.stop(now + arrive + 1.25);
+    setTimeout(() => ctx.close().catch(() => {}), (arrive + 2.3) * 1000);
   } catch { /* no audio available */ }
 }
 

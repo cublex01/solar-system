@@ -55,26 +55,35 @@
 .o-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; text-align: left; }
 .o-card { border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 18px; overflow: hidden; background: rgba(14, 16, 30, 0.78); backdrop-filter: blur(14px); display: flex; flex-direction: column; transition: transform 0.2s, border-color 0.2s; }
 .o-card:hover { transform: translateY(-3px); border-color: var(--c); }
-.o-card-art { height: 112px; position: relative; }
-.o-card-art.science { background: radial-gradient(circle at 50% 60%, #fff 0, #ffd08a 6%, #7a4a9a 28%, #0a0f30 70%); }
-.o-card-art.genesis { background: radial-gradient(ellipse at 50% 100%, #fff1c0 0, #ffb25a 22%, #7a3a58 55%, #121026 100%); }
-.o-card-art.future { background: radial-gradient(circle at 80% 30%, #fff 0, #ffd08a 5%, #ff6a2a 14%, #5a1a2a 45%, #080714 100%); }
-.o-card-art.more { background: radial-gradient(circle at 30% 40%, #c9a8ff 0, #6a4aa8 25%, #1a1038 70%); }
-.o-card-art.hindu { background: radial-gradient(ellipse at 50% 55%, #fff1c0 0, #ffb347 14%, #8a3a1a 45%, #0a0710 100%); }
-.o-card-art.maori { background: linear-gradient(#3a5a9a 0 45%, #fff0c8 48% 52%, #1f4a2a 55% 100%); }
-.o-card-art.norse { background: linear-gradient(90deg, #9ad8ff 0, #1a2a4a 40%, #3a1208 60%, #ff7a30 100%); }
-.o-card-art.egypt { background: radial-gradient(circle at 50% 100%, #fff0b0 0, #ffb030 18%, #7a4a1a 50%, #0a0c1a 100%); }
-.o-card-art.babylon { background: linear-gradient(#0a1a3a 0 50%, #c89a5a 50% 52%, #1a4a5a 52% 100%); }
-.o-card-art.dreaming { background: radial-gradient(circle at 50% 100%, #ffd08a 0, #e0794a 25%, #6a2a1a 60%, #1a0a14 100%); }
+/* each card shows a picture taken from its own story (textures/cards/) */
+.o-card-art { height: 128px; position: relative; overflow: hidden; background: #05060f; }
+.o-card-art::before { content: ''; position: absolute; inset: 0; background: center / cover no-repeat; background-image: var(--art); transition: transform 0.6s ease; }
+.o-card-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(14, 16, 30, 0) 62%, rgba(14, 16, 30, 0.75)); }
+.o-card:hover .o-card-art::before { transform: scale(1.07); }
+body.reduce-motion .o-card-art::before { transition: none; }
+.o-card-art.science { --art: url('../../textures/cards/science.jpg'); }
+.o-card-art.genesis { --art: url('../../textures/cards/genesis.jpg'); }
+.o-card-art.quran { --art: url('../../textures/cards/quran.jpg'); }
+.o-card-art.future { --art: url('../../textures/cards/future.jpg'); }
+.o-card-art.scale { --art: url('../../textures/cards/scale.jpg'); }
+.o-card-art.star { --art: url('../../textures/cards/star.jpg'); }
+.o-card-art.exo { --art: url('../../textures/cards/exo.jpg'); }
+.o-card-art.more { --art: url('../../textures/cards/more.jpg'); }
+.o-card-art.missions { --art: url('../../textures/cards/missions.jpg'); }
+.o-card-art.hindu { --art: url('../../textures/cards/hindu.jpg'); }
+.o-card-art.maori { --art: url('../../textures/cards/maori.jpg'); }
+.o-card-art.norse { --art: url('../../textures/cards/norse.jpg'); }
+.o-card-art.egypt { --art: url('../../textures/cards/egypt.jpg'); }
+.o-card-art.babylon { --art: url('../../textures/cards/babylon.jpg'); }
+.o-card-art.dreaming { --art: url('../../textures/cards/dreaming.jpg'); }
+.o-card-art.apollo { --art: url('../../textures/cards/apollo.jpg'); }
+.o-card-art.voyager { --art: url('../../textures/cards/voyager.jpg'); }
+.o-card-art.cassini { --art: url('../../textures/cards/cassini.jpg'); }
+.o-card-art.mars { --art: url('../../textures/cards/mars.jpg'); }
+.o-card-art.newhorizons { --art: url('../../textures/cards/newhorizons.jpg'); }
+.o-card-art.jwst { --art: url('../../textures/cards/jwst.jpg'); }
+.o-card-art.artemis { --art: url('../../textures/cards/artemis.jpg'); }
 .o-cards.three { grid-template-columns: repeat(3, 1fr); }
-.o-card-art.missions { background: radial-gradient(circle at 70% 35%, #fff 0, #9ad0ff 5%, #2a4a8a 25%, #050818 70%); }
-.o-card-art.apollo { background: radial-gradient(circle at 50% 120%, #d8d8e8 0, #8a8a98 30%, #1a1a28 60%, #000 100%); }
-.o-card-art.voyager { background: radial-gradient(circle at 80% 30%, #9ad0ff 0, #2a3a7a 20%, #03040e 70%); }
-.o-card-art.cassini { background: radial-gradient(ellipse at 50% 50%, #e8c88a 0, #b89a64 18%, #2a1e10 45%, #03040e 80%); }
-.o-card-art.scale { background: radial-gradient(circle at 50% 50%, #fff 0, #9ad0ff 4%, transparent 5%), radial-gradient(circle at 50% 50%, transparent 12%, #4a6ab8 13% 14%, transparent 15% 28%, #4a6ab8 29% 30%, transparent 31% 46%, #6a4ab8 47% 48%, transparent 49%), #04061a; }
-.o-card-art.star { background: radial-gradient(circle at 50% 50%, #fff 0, #ffd27a 8%, #ff7a2a 22%, #5a1a3a 50%, #05040e 85%); }
-.o-card-art.exo { background: radial-gradient(circle at 25% 50%, #ffb070 0, #c8502a 12%, transparent 13%), radial-gradient(circle at 72% 50%, #7ee0c8 0, #2a7a8a 9%, transparent 10%), #04061a; }
-.o-card-art.quran { background: radial-gradient(circle at 50% 120%, #b8ffe6 0, #3fb59a 22%, #12405a 55%, #060c1c 100%); }
 .o-card-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .o-card small { color: var(--c); font: 600 10.5px var(--display); letter-spacing: 0.14em; text-transform: uppercase; }
 .o-card h3 { margin: 0; font: 700 21px var(--display); }
@@ -94,7 +103,10 @@
 .o-end-more button:hover { background: rgba(255, 255, 255, 0.12); }
 .o-end-more i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
 /* the Earth panel and menu button */
-.origins-btn { background: linear-gradient(90deg, #ffe2a6, #ff9ac8 55%, #9ab8ff) !important; }
+.origins-btn { text-align: left; color: #fff0d2 !important; text-shadow: 0 1px 8px #000; border: 1px solid rgba(255, 212, 145, 0.6) !important;
+  background: linear-gradient(90deg, #121b40 0%, #121b40 50%, rgba(18, 27, 64, 0) 84%), url('../../textures/cards/scale.jpg') right -62px center / 240px auto no-repeat, #05060f !important;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45), 0 0 20px rgba(255, 196, 110, 0.2) !important; }
+.origins-btn:hover { border-color: #ffdca0 !important; }
 body.in-origins .topbar, body.in-origins .bottom, body.in-origins .panel, body.in-origins #labels { display: none; }
 @media (max-width: 760px) {
   .o-seg em { display: none; }
@@ -103,7 +115,7 @@ body.in-origins .topbar, body.in-origins .bottom, body.in-origins .panel, body.i
 }
 @media (min-width: 761px) and (max-width: 1000px) {
   .o-cards { grid-template-columns: repeat(2, 1fr); }
-  .o-card-art { height: 70px; }
+  .o-card-art { height: 104px; }
   .o-bar.top { height: 52px; }
   .o-ctl { gap: 6px; }
   .o-ctl button { width: 34px; height: 34px; }

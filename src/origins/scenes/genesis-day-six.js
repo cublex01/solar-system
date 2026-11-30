@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { clamp, sstep, lerp, ease, rng, glow, raySprite, cloud, softBeam, col } from '../kit.js';
 import { aura, creature, greatTree, river, butterflies, bird } from './genesis-look.js';
-import { humanBody, walking } from './human.js';
+import { humanBody, walking, motion } from './human.js';
 import { SCENE_BUILDERS as SCENES, sunSprite, landscape, tick } from './science-genesis-quran.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -22,9 +22,9 @@ function footShade(scene) {
 }
 // a body of light with its own glow, and the light it throws on the ground
 function person(scene, options) {
-  const body = humanBody(options), around = aura(0xffb030, 2, 0, 0.8), light = new THREE.PointLight(0xffb038, 0, 3.6, 1.4), shade = footShade(scene);
+  const body = humanBody(options), around = aura(0xffffff, 2, 0, 0.8), light = new THREE.PointLight(0xffffff, 0, 3.6, 1.4), shade = footShade(scene);
   scene.add(body.mesh, around, light);
-  const shine = (k, ground, t) => { const heart = body.point('chest'), hips = body.point('hips'); body.mesh.visible = k > 0.001; around.position.copy(heart); around.material.opacity = k * 0.22 * (0.9 + Math.sin(t * 2.2) * 0.1); light.position.copy(heart); light.intensity = k * 1.6; shade.position.set(hips.x, ground + 0.02, hips.z); shade.scale.setScalar(0.9); shade.material.opacity = k * clamp(1 - (hips.y - ground - 0.9) * 0.4); };
+  const shine = (k, ground, t) => { const heart = body.point('chest'), hips = body.point('hips'); around.position.copy(heart); around.material.opacity = k * 0.03 * (0.9 + Math.sin(t * 2.2) * 0.1); light.position.copy(heart); light.intensity = k * 1.6; shade.position.set(hips.x, ground + 0.02, hips.z); shade.scale.setScalar(0.9); shade.material.opacity = k * 0.3 * clamp(1 - (hips.y - ground - 0.9) * 0.4); };
   return { ...body, shine };
 }
 const pulse = (rings, k0, p) => rings.forEach((m, i) => { const k = clamp((sstep(k0, 1, p) * 3 - i * 0.6) / 1.6, 0, 1); m.scale.setScalar(0.4 + k * 9); m.material.opacity = (1 - k) * 0.5 * (p > k0 ? 1 : 0); });
@@ -101,7 +101,7 @@ SCENES.dustman = (c) => {
   const grains = Array.from({ length: N }, () => ({ a: r() * 6.283, d: 0.3 + r() * 2.1, h: r(), o: r() }));
   const dust = cloud(N, (i, o) => { const k = 0.7 + r() * 0.8; o.r = k; o.g = k * 0.6; o.b = k * 0.2; }, { size: 0.06, vc: true, op: 0.95, additive: false }); scene.add(dust);
   // sparks of light that leave him once he lives
-  const SN = 240, sparks = cloud(SN, () => {}, { size: 0.045, color: 0xffc048, op: 0 }); scene.add(sparks);
+  const SN = 240, sparks = cloud(SN, () => {}, { size: 0.045, color: 0xffffff, op: 0 }); scene.add(sparks);
   const glints = cloud(500, () => {}, { size: 0.05, color: 0xffd890, op: 0 }); scene.add(glints);
   // contact shade under the body
   const shadeTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); })();
@@ -113,8 +113,8 @@ SCENES.dustman = (c) => {
   const BN = 520, breath = cloud(BN, () => {}, { size: 0.03, color: 0xfff0c8, op: 0 }); scene.add(breath);
   const beam = beamMesh(0.12, 1.6, 26); scene.add(beam);
   const warm = new THREE.PointLight(0xffd890, 0, 6, 1.6); scene.add(warm);
-  const own = new THREE.PointLight(0xffb038, 0, 4, 1.4); scene.add(own); // the ground catches his light
-  const around = aura(0xffb030, 2.3, 0, 0.9); scene.add(around);
+  const own = new THREE.PointLight(0xffffff, 0, 4, 1.4); scene.add(own); // the ground catches his light
+  const around = aura(0xffffff, 2.3, 0, 0.9); scene.add(around);
   const rings = ringSet(scene, 0, ground, 0);
   // shafts of light falling on him from the open heaven, slow motes descending, and a circle of light on the ground
   const shafts = [[0, 0, 0], [-1.5, 0.3, 1.7], [1.4, -0.2, 3.1], [-0.6, -0.9, 4.4], [0.7, 0.7, 5.6]].map(([x, z, ph]) => { const m = softBeam(0.16, 0.75, 1, 0xffdc98); scene.add(m); return { m, x, z, ph }; });
@@ -125,6 +125,7 @@ SCENES.dustman = (c) => {
   const FN = 420, spots = Array.from({ length: FN }, () => { const a = r() * 6.283, d = 0.8 + Math.sqrt(r()) * 4.2; return { x: Math.cos(a) * d * 1.15, z: Math.sin(a) * d, d }; });
   const flowers = cloud(FN, (i, o) => { [o.r, o.g, o.b] = [[1, 1, 1], [1, 0.82, 0.3], [1, 0.5, 0.68], [0.66, 0.72, 1]][i % 4]; }, { size: 0.11, vc: true, additive: false }); scene.add(flowers);
   let s1 = false, s2 = false, s3 = false, s4 = false, s5 = false;
+  const moves = motion([[0, 'lying'], [0.49, 'lying'], [0.61, 'reach'], [0.73, 'reach'], [0.805, 'sit'], [0.865, 'crouch'], [0.925, 'stand'], [0.995, 'praise']]);
   const up = V(0, 1, 0), heaven = V(0, 0, 0), endDir = V(-Math.sin(1.16), 0.36, -Math.cos(1.16)); // above and beside him, so his light stands against darker sky
   return (p, t) => {
     tick(w, t, camera);
@@ -136,16 +137,11 @@ SCENES.dustman = (c) => {
     w.sky.u.uTop.value.lerp(col(0x0c0830), 0.9); w.sky.u.uMid.value.lerp(col(0x6a3358), 0.82).lerp(col(0xa8581c), glory * 0.3); w.sky.u.uCloud.value = 0.54;
     w.sky.u.uCloudLit.value.copy(col(0x8a5a86)).lerp(col(0xc88048), glory * 0.5); w.sky.u.uCloudDark.value.copy(col(0x170f36));
     w.water.u.uHaze.value.copy(w.sky.u.uMid.value); w.water.u.uSunCol.value.set(1, 0.72, 0.34).multiplyScalar(glory); scene.fog.color.copy(w.sky.u.uMid.value);
-    // the body: lying, then raised and reaching, then sitting, rising and standing
-    const k = (a, b) => ease(sstep(a, b, p));
-    if (p < 0.6) man.pose('lying', 'reach', k(0.5, 0.6), 0, ground, 0);
-    else if (p < 0.74) man.pose('reach', 'reach', 0, 0, ground, 0);
-    else if (p < 0.81) man.pose('reach', 'sit', k(0.74, 0.81), 0, ground, 0);
-    else if (p < 0.86) man.pose('sit', 'kneel', k(0.81, 0.86), 0, ground, 0);
-    else if (p < 0.92) man.pose('kneel', 'stand', k(0.86, 0.92), 0, ground, 0);
-    else man.pose('stand', 'praise', k(0.925, 0.99), 0, ground, 0);
+    // the body: lying, then raised and reaching, then sitting, rising and standing, in one flowing movement
+    const k = (a, b) => ease(sstep(a, b, p)), now = moves(p);
+    man.pose(now, now, 0, 0, ground, 0);
     const form = sstep(0.17, 0.36, p), life = ease(sstep(0.41, 0.58, p));
-    man.u.uForm.value = form; man.u.uLife.value = life; man.u.uTime.value = t; man.mesh.visible = form > 0.001;
+    man.u.uForm.value = form; man.u.uLife.value = life; man.u.uTime.value = t;
     // the dust of the ground lifts, swirls and settles into his shape
     const lift = ease(sstep(0.01, 0.12, p)), settle = sstep(0.1, 0.33, p), dp = dust.geometry.attributes.position;
     grains.forEach((g, i) => {
@@ -176,7 +172,7 @@ SCENES.dustman = (c) => {
     if (!s3 && p > 0.62) { s3 = true; c.sfx('shimmer'); }
     const heart = man.point('chest');
     own.position.copy(heart).y += 0.1; own.intensity = life * 2.2;
-    around.position.copy(heart); around.material.opacity = life * 0.36 * (0.9 + Math.sin(t * 2.2) * 0.1);
+    around.position.copy(heart); around.material.opacity = life * 0.05 * (0.9 + Math.sin(t * 2.2) * 0.1);
     sparks.visible = life > 0.02;
     if (sparks.visible) { const sp = sparks.geometry.attributes.position; man.surface(SN, 217).forEach((q, i) => { const g = grains[i], up = (g.o + t * (0.12 + g.h * 0.14)) % 1; sp.setXYZ(i, q.x + Math.sin(t + g.a) * up * 0.16, q.y + up * 0.55, q.z + Math.cos(t * 0.8 + g.a) * up * 0.16); }); sp.needsUpdate = true; sparks.material.opacity = life * 0.75; }
     man.joints().forEach((j, i) => { const s = shades[i], above = j.y - ground, size = i < 2 ? 0.75 : 0.42; s.position.set(j.x, ground + 0.012, j.z); s.scale.set(size * (1 + above * 0.4), 1, size * (0.85 + above * 0.4)); s.material.opacity = form * clamp(0.75 - above * 0.75); });
@@ -260,11 +256,13 @@ SCENES.eve = (c) => {
   const y0 = w.terr.hf(0, 0);
   w.setSun(dir, 0.7, 0);
   const adam = person(scene), eve = person(scene, { female: true });
+  const sleeper = motion([[0, 'stand'], [0.025, 'stand'], [0.085, 'crouch'], [0.13, 'sit'], [0.175, 'recline'], [0.23, 'lying'], [0.72, 'lying'], [0.775, 'recline'], [0.82, 'sit'], [0.865, 'crouch'], [0.92, 'stand'], [0.988, 'offerR']]);
+  const greet = motion([[0, 'stand'], [0.915, 'stand'], [0.988, 'offerL']]);
   let ground = y0; for (let x = -1.8; x <= 1.4; x += 0.2) ground = Math.max(ground, w.terr.hf(x, 0.3));
   eve.pose('stand', 'stand', 0, 0.75, ground, 0.3, Math.PI);
   const TN = 1500, target = eve.surface(TN, 241), tr = rng(243), lag = Array.from({ length: TN }, () => ({ o: tr(), a: tr() * 6.283, d: tr() }));
-  const rib = glow(0xfff0c8, 1.4, 0, 2); scene.add(rib);
-  const trail = cloud(TN, () => {}, { size: 0.05, color: 0xffd070 }); scene.add(trail);
+  const rib = glow(0xffffff, 1.4, 0, 2); scene.add(rib);
+  const trail = cloud(TN, () => {}, { size: 0.05, color: 0xffffff }); scene.add(trail);
   const beam = beamMesh(0.4, 3, 40); beam.position.set(0, y0 + 20, 0); scene.add(beam);
   const zz = aura(0xbfd0ff, 1.2, 0, 1.2); scene.add(zz);
   const rings = ringSet(scene, 0.2, y0, 0);
@@ -275,16 +273,14 @@ SCENES.eve = (c) => {
     pd.forEach((d, i) => { const k = (d.o + t * d.v) % 1; pp.setXYZ(i, d.x + Math.sin(t * 0.8 + i) * 0.6 + k * 2, y0 + 5 * (1 - k) + 0.1, d.z + Math.cos(t * 0.6 + i) * 0.5); });
     pp.needsUpdate = true;
     // Adam lies down into a deep sleep, wakes, stands, and holds out his hand to her
-    const step = (list) => { for (const [from, to, a, b] of list) if (p < b) return [from, to, ease(sstep(a, b, p))]; const end = list[list.length - 1]; return [end[1], end[1], 0]; };
-    const [a1, a2, ak] = step([['stand', 'kneel', 0.03, 0.08], ['kneel', 'sit', 0.08, 0.12], ['sit', 'lying', 0.12, 0.17], ['lying', 'lying', 0.17, 0.76], ['lying', 'sit', 0.76, 0.82], ['sit', 'kneel', 0.82, 0.86], ['kneel', 'stand', 0.86, 0.91], ['stand', 'offerR', 0.92, 0.98]]);
-    const ax = lerp(-0.95, -0.55, ease(sstep(0.86, 0.91, p)));
-    adam.pose(a1, a2, ak, ax, ground, 0.3);
+    const his = sleeper(p), ax = lerp(-0.95, -0.55, ease(sstep(0.8, 0.93, p)));
+    adam.pose(his, his, 0, ax, ground, 0.3);
     adam.u.uForm.value = 1; adam.u.uLife.value = 1; adam.u.uTime.value = t; adam.shine(1, ground, t);
     // the light is drawn from his side and forms a companion
     const draw = sstep(0.28, 0.56, p), formed = sstep(0.42, 0.62, p), alive = ease(sstep(0.6, 0.74, p));
     if (!s1 && p > 0.3) { s1 = true; c.sfx('choir'); }
-    const [e1, e2, ek] = step([['stand', 'stand', 0, 0.91], ['stand', 'offerL', 0.92, 0.98]]);
-    eve.pose(e1, e2, ek, 0.75, ground, 0.3, Math.PI);
+    const hers = greet(p);
+    eve.pose(hers, hers, 0, 0.75, ground, 0.3, Math.PI);
     eve.u.uForm.value = formed; eve.u.uLife.value = alive; eve.u.uTime.value = t; eve.shine(formed, ground, t);
     const from = adam.point('chest').clone();
     rib.position.copy(from).lerp(V(0.75, ground + 1.1, 0.3), ease(draw)); rib.position.y += Math.sin(draw * Math.PI) * 1.1;
@@ -293,7 +289,7 @@ SCENES.eve = (c) => {
     lag.forEach((g, i) => { const k = ease(clamp((draw - g.o * 0.45) / 0.55)), q = target[i], swirl = Math.sin(k * Math.PI) * (0.15 + g.d * 0.5), a = g.a + t * 2 + k * 5; tp.setXYZ(i, lerp(from.x, q.x, k) + Math.cos(a) * swirl, lerp(from.y, q.y, k) + Math.sin(k * Math.PI) * 0.8 + Math.sin(a) * swirl * 0.5, lerp(from.z, q.z, k) + Math.sin(a) * swirl); });
     tp.needsUpdate = true; trail.material.opacity = sstep(0.28, 0.34, p) * (1 - sstep(0.6, 0.72, p));
     beam.material.opacity = Math.sin(clamp((p - 0.15) / 0.55) * Math.PI) * 0.16;
-    const asleep = sstep(0.13, 0.19, p) * (1 - sstep(0.74, 0.8, p));
+    const asleep = sstep(0.19, 0.25, p) * (1 - sstep(0.7, 0.76, p));
     zz.position.copy(adam.point('head')).y += 0.45; zz.material.opacity = asleep * 0.22 * (0.8 + 0.2 * Math.sin(t * 1.4));
     if (!s2 && p > 0.8) { s2 = true; c.sfx('shimmer'); }
     pulse(rings, 0.9, p);

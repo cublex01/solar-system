@@ -7,7 +7,7 @@ export const WORMHOLE = {
   destination: 'nibiru', realm: 'sol', fictional: true,
   colors: { c1: [0.32, 0.1, 0.85], c2: [0.25, 1.0, 0.9] },
   tagline: 'A shortcut to the Nibiru galaxy',
-  stats: [['Leads to', 'The Nibiru galaxy'], ['Distance', 'An imaginary 2.4 billion light-years'], ['Mouth size', '~3,000 km (imaginary)'], ['Trip time', 'About 5 seconds'], ['Real?', 'No, it is fiction'], ['Science', 'Only a theoretical idea']],
+  stats: [['Leads to', 'The Nibiru galaxy'], ['Distance', 'An imaginary 2.4 billion light-years'], ['Mouth size', '~3,000 km (imaginary)'], ['Trip time', 'About 13 seconds'], ['Real?', 'No, it is fiction'], ['Science', 'Only a theoretical idea']],
   about: 'An imaginary wormhole, opened by the Nibirans, an advanced civilization that crosses space as easily as we cross town. Real physicists have studied wormholes only as a mathematical possibility, and none has ever been found. This one opens beyond Neptune and leads to the Nibiru galaxy. Press the button and fly in.',
   fact: 'A real wormhole would need a strange kind of matter with negative energy to hold it open. Nobody knows if such matter can exist.',
 };
@@ -17,7 +17,7 @@ export const RETURN_GATE = {
   destination: 'sol', realm: 'nibiru', fictional: true,
   colors: { c1: [0.1, 0.3, 0.95], c2: [1.0, 0.9, 0.6] },
   tagline: 'The way home to the solar system',
-  stats: [['Leads to', 'Our solar system'], ['Distance', 'An imaginary 2.4 billion light-years'], ['Trip time', 'About 5 seconds'], ['Real?', 'No, it is fiction']],
+  stats: [['Leads to', 'Our solar system'], ['Distance', 'An imaginary 2.4 billion light-years'], ['Trip time', 'About 13 seconds'], ['Real?', 'No, it is fiction']],
   about: 'The Nibirans’ gate, the other end of the wormhole. Step through and you come out beyond Neptune, with the Sun a faint star far behind you.',
   fact: 'In stories, wormholes are usually two-way, though real physics suggests they would pinch shut almost instantly.',
 };

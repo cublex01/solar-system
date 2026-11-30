@@ -1,6 +1,8 @@
 // Ship, spacecraft and structure models, all drawn in code: the Nibiran fleet, the ISS, JWST, Voyager,
-// the Great Ziggurat, the shipyard, ring gates and the Ark. Also the swirling portal shader used by gates and the wormhole.
+// the Great Ziggurat, the shipyard, ring gates and the Ark. Also the wormhole shader used by the gates and the wormhole.
 import * as THREE from 'three';
+import { buildShip as shipShape, craft } from './ships.js';
+import { STATIONS } from './stations.js';
 
 const sharedMats = {};
 const shared = (key, make) => (sharedMats[key] ||= make());
@@ -39,110 +41,16 @@ export function emblemTexture() {
 
 export const FLAME = { cyan: new THREE.Color(0.35, 1.1, 1.7), gold: new THREE.Color(1.7, 1.1, 0.45), violet: new THREE.Color(1.1, 0.6, 1.8) };
 
-// Builds a ship into group g. L = length (nose toward +Z). cls: cruiser | shuttle | courier | freighter | clipper
+// Builds a ship into group g (nose toward +Z), L long. The shapes live in ships.js.
 export function buildShip(g, cls, L, flame = 'cyan') {
-  const hull = shared('hull', () => new THREE.MeshStandardMaterial({ color: 0xd6dcf2, metalness: 0.85, roughness: 0.28, emissive: 0x1c2450, emissiveIntensity: 0.6 }));
-  const gold = shared('goldhull', () => new THREE.MeshStandardMaterial({ color: 0xe6c27a, metalness: 0.9, roughness: 0.3, emissive: 0x4a3410, emissiveIntensity: 0.6 }));
-  const dark = shared('darkhull', () => new THREE.MeshStandardMaterial({ color: 0x3a3f66, metalness: 0.7, roughness: 0.45, emissive: 0x121634 }));
-  const cyanWin = shared('cwin', () => new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 1.6, 1.8) }));
-  const amberWin = shared('awin', () => new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.3, 0.6) }));
-  const flameMat = shared('flame' + flame, () => new THREE.MeshBasicMaterial({ color: FLAME[flame], transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  const anim = (g.userData.anim = { flames: [], blink: [], spin: [] });
-  const add = (geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    m.rotation.set(rx, ry, rz);
-    g.add(m);
-    return m;
-  };
-  const box = (w, h, d, mat, x, y, z, ry = 0, rz = 0) => add(new THREE.BoxGeometry(w * L, h * L, d * L), mat, x * L, y * L, z * L, 0, ry, rz);
-  const nozzle = (x, y, z, r, len) => {
-    add(new THREE.CylinderGeometry(r * L, r * 1.25 * L, 0.05 * L, 10), dark, x * L, y * L, z * L, Math.PI / 2, 0, 0);
-    const fg = new THREE.ConeGeometry(r * 0.95 * L, len * L, 10, 1, true);
-    fg.translate(0, (len * L) / 2, 0);
-    const f = new THREE.Mesh(fg, flameMat);
-    f.position.set(x * L, y * L, (z - 0.03) * L);
-    f.rotation.x = -Math.PI / 2;
-    f.userData = { ph: Math.random() * 6, base: 1 };
-    g.add(f);
-    anim.flames.push(f);
-  };
-  const light = (x, y, z, color) => {
-    const mat = new THREE.MeshBasicMaterial({ color: color.clone().multiplyScalar(2) });
-    add(new THREE.SphereGeometry(0.012 * L, 6, 4), mat, x * L, y * L, z * L);
-    anim.blink.push({ mat, base: color.clone().multiplyScalar(2), ph: Math.random() * 6, rate: 3 + Math.random() * 3 });
-  };
-  const nose = (r, len, z, mat) => add(new THREE.ConeGeometry(r * L, len * L, 12), mat, 0, 0, z * L, Math.PI / 2, 0, 0);
-
-  if (cls === 'cruiser') {
-    // a stepped, ziggurat-like hull: wide base, three narrowing tiers on top
-    box(0.22, 0.1, 0.78, hull, 0, 0, 0);
-    nose(0.11, 0.3, 0.52, hull);
-    box(0.16, 0.04, 0.52, gold, 0, 0.07, -0.04);
-    box(0.11, 0.04, 0.34, hull, 0, 0.11, -0.04);
-    box(0.06, 0.04, 0.17, gold, 0, 0.15, -0.04);
-    box(0.28, 0.12, 0.13, dark, 0, 0, -0.45);
-    box(0.012, 0.012, 0.6, cyanWin, 0.112, 0.012, 0.02);
-    box(0.012, 0.012, 0.6, cyanWin, -0.112, 0.012, 0.02);
-    box(0.012, 0.012, 0.42, amberWin, 0.112, -0.022, 0.0);
-    box(0.012, 0.012, 0.42, amberWin, -0.112, -0.022, 0.0);
-    for (const s of [-1, 1]) {
-      box(0.2, 0.014, 0.3, gold, s * 0.2, -0.01, -0.22, s * 0.45);
-      box(0.006, 0.05, 0.26, cyanWin, s * 0.27, -0.01, -0.3, s * 0.45);
-    }
-    nozzle(-0.085, 0, -0.52, 0.034, 0.3);
-    nozzle(0, 0, -0.52, 0.04, 0.38);
-    nozzle(0.085, 0, -0.52, 0.034, 0.3);
-    const ring = add(new THREE.TorusGeometry(0.1 * L, 0.006 * L, 6, 28), gold, 0, 0, 0.2 * L);
-    anim.spin.push({ obj: ring, speed: 0.9 });
-    light(-0.225, 0, -0.05, new THREE.Color(1, 0.1, 0.1));
-    light(0.225, 0, -0.05, new THREE.Color(0.1, 1, 0.2));
-    light(0, 0.17, -0.1, new THREE.Color(1, 1, 1));
+  const out = shipShape(g, cls, L, FLAME[flame]);
+  if (cls === 'cruiser') { // the flagship carries the Nibirans' emblem
     const em = new THREE.Sprite(new THREE.SpriteMaterial({ map: emblemTexture(), color: new THREE.Color(1.6, 1.3, 0.8), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    em.scale.setScalar(0.2 * L);
-    em.position.set(0, 0.27 * L, -0.04 * L);
+    em.scale.setScalar(0.16 * L);
+    em.position.set(0, 0.3 * L, -0.04 * L);
     g.add(em);
-  } else if (cls === 'shuttle') {
-    box(0.3, 0.12, 0.56, hull, 0, 0, -0.05);
-    nose(0.13, 0.3, 0.38, hull);
-    box(0.2, 0.04, 0.2, cyanWin, 0, 0.06, 0.1);
-    box(0.5, 0.02, 0.16, gold, 0, -0.02, -0.2);
-    nozzle(-0.08, 0, -0.34, 0.05, 0.4);
-    nozzle(0.08, 0, -0.34, 0.05, 0.4);
-    light(-0.3, 0, -0.15, new THREE.Color(1, 0.1, 0.1));
-    light(0.3, 0, -0.15, new THREE.Color(0.1, 1, 0.2));
-  } else if (cls === 'courier') {
-    nose(0.07, 0.55, 0.28, hull);
-    box(0.12, 0.08, 0.52, hull, 0, 0, -0.2);
-    for (const s of [-1, 1]) { box(0.22, 0.012, 0.22, gold, s * 0.14, 0, -0.32, s * 0.6); box(0.012, 0.1, 0.2, hull, s * 0.07, 0.06, -0.38); }
-    box(0.014, 0.014, 0.4, cyanWin, 0, 0.045, -0.15);
-    nozzle(0, 0, -0.47, 0.05, 0.55);
-    light(0, 0.1, -0.4, new THREE.Color(1, 0.3, 0.3));
-  } else if (cls === 'freighter') {
-    box(0.12, 0.12, 1, dark, 0, 0, 0);
-    nose(0.08, 0.2, 0.58, hull);
-    const tint = [0x8fa6ff, 0xc99aff, 0xffc98a, 0x9be8d6];
-    for (let i = 0; i < 5; i++) {
-      const cm = shared('cont' + (i % 4), () => new THREE.MeshStandardMaterial({ color: tint[i % 4], metalness: 0.5, roughness: 0.5, emissive: tint[i % 4], emissiveIntensity: 0.18 }));
-      box(0.3, 0.2, 0.14, cm, 0, 0, -0.34 + i * 0.17);
-    }
-    box(0.34, 0.24, 0.1, dark, 0, 0, -0.5);
-    nozzle(-0.09, 0.04, -0.57, 0.045, 0.34);
-    nozzle(0.09, 0.04, -0.57, 0.045, 0.34);
-    nozzle(0, -0.07, -0.57, 0.045, 0.34);
-    light(-0.17, 0.1, 0.0, new THREE.Color(1, 0.1, 0.1));
-    light(0.17, 0.1, 0.0, new THREE.Color(0.1, 1, 0.2));
-  } else if (cls === 'clipper') {
-    // a slim hull trailing a big golden solar sail
-    box(0.1, 0.1, 0.6, hull, 0, 0, 0.1);
-    nose(0.06, 0.24, 0.52, gold);
-    add(new THREE.CylinderGeometry(0.008 * L, 0.008 * L, 0.7 * L, 6), gold, 0, 0.18 * L, -0.12 * L);
-    const sailMat = shared('sail', () => new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.1, 0.5), transparent: true, opacity: 0.42, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
-    add(new THREE.PlaneGeometry(0.9 * L, 0.62 * L), sailMat, 0, 0.17 * L, -0.22 * L, 0, 0, 0);
-    nozzle(0, 0, -0.22, 0.035, 0.22);
-    light(0, 0.07, 0.3, new THREE.Color(1, 1, 1));
   }
-  return g;
+  return out;
 }
 
 export function animateShip(g, t, dt) {
@@ -188,205 +96,373 @@ export function makeCraftModel(def) {
   } else if (def.model === 'nibship') {
     buildShip(g, 'cruiser', R * 5.2, 'cyan'); // the flagship Solace
   } else if (def.model === 'nibzig') {
-    // the Great Ziggurat: seven glowing tiers, a base ring of lights, a guiding beam and the winged-disc emblem
-    const stone = shared('zig', () => new THREE.MeshStandardMaterial({ color: 0xe8c98c, roughness: 0.8, emissive: 0x7a4a14, emissiveIntensity: 0.9 }));
-    const edge = shared('zigedge', () => new THREE.LineBasicMaterial({ color: new THREE.Color(2, 1.35, 0.6) }));
-    const h = R * 0.26;
-    for (let i = 0; i < 7; i++) {
-      const w = R * 2 * (1 - 0.115 * i);
-      const geo = new THREE.BoxGeometry(w, h, w);
-      const m = add(geo, stone, [0, i * h + h / 2, 0]);
-      const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), edge);
-      e.position.copy(m.position);
-      g.add(e);
-    }
-    const n = 28, lp = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) lp.set([Math.cos((i / n) * 6.2832) * R * 1.4, 0.02, Math.sin((i / n) * 6.2832) * R * 1.4], i * 3);
-    const lg = new THREE.BufferGeometry();
-    lg.setAttribute('position', new THREE.BufferAttribute(lp, 3));
-    const ring = new THREE.Points(lg, new THREE.PointsMaterial({ color: new THREE.Color(2, 1.5, 0.8), size: 2.6, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    ring.frustumCulled = false;
-    g.add(ring);
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.035, R * 0.05, R * 8, 8, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.2, 0.5), transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-    beam.position.y = 7 * h + R * 4;
+    // the Great Ziggurat and its city, a guiding beam and the winged-disc emblem; the ground curves away under it
+    craft(g, 'ziggurat', R, STATIONS.ziggurat(R / 4));
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.025, R * 0.04, R * 8, 8, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.2, 0.5), transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    beam.position.y = R * 5.7;
     g.add(beam);
-    g.userData.anim = { flames: [], blink: [], spin: [], pulse: beam };
-    const em = new THREE.Sprite(new THREE.SpriteMaterial({ map: emblemTexture(), color: new THREE.Color(1.8, 1.4, 0.8), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    em.scale.setScalar(R * 2.6);
-    em.position.y = 7 * h + R * 1.5;
+    g.userData.anim.pulse = beam;
+    const em = new THREE.Sprite(new THREE.SpriteMaterial({ map: emblemTexture(), color: new THREE.Color(1.5, 1.18, 0.68), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    em.scale.setScalar(R * 2);
+    em.position.y = R * 3.1;
     g.add(em);
   } else if (def.model === 'nibyard') {
-    // an open gantry with a half-built cruiser inside, ringed by work lights and sparks
-    const beamM = shared('beam', () => new THREE.MeshStandardMaterial({ color: 0x9aa6d6, metalness: 0.8, roughness: 0.4, emissive: 0x20284e }));
-    const lit = shared('yardlit', () => new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.25, 0.6) }));
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) add(new THREE.BoxGeometry(R * 0.07, R * 0.07, R * 6), beamM, [sx * R * 0.95, sy * R * 0.65, 0]);
-    for (const z of [-2.6, -1.3, 0, 1.3, 2.6]) {
-      add(new THREE.BoxGeometry(R * 1.95, R * 0.05, R * 0.05), beamM, [0, R * 0.65, z * R]);
-      add(new THREE.BoxGeometry(R * 1.95, R * 0.05, R * 0.05), beamM, [0, -R * 0.65, z * R]);
-      add(new THREE.BoxGeometry(R * 0.05, R * 1.35, R * 0.05), beamM, [R * 0.95, 0, z * R]);
-      add(new THREE.BoxGeometry(R * 0.05, R * 1.35, R * 0.05), beamM, [-R * 0.95, 0, z * R]);
-      add(new THREE.SphereGeometry(R * 0.04, 6, 4), lit, [R * 0.95, R * 0.65, z * R]);
-      add(new THREE.SphereGeometry(R * 0.04, 6, 4), lit, [-R * 0.95, -R * 0.65, z * R]);
-    }
+    // an open gantry with a half-built cruiser inside, robot arms at work and sparks flying
     const ship = new THREE.Group();
     buildShip(ship, 'cruiser', R * 3.6, 'gold');
     ship.position.z = -R * 0.3;
+    craft(g, 'yard', R, STATIONS.yard);
     g.add(ship);
     const n = 40, sp = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) sp.set([(Math.random() - 0.5) * R * 1.8, (Math.random() - 0.5) * R * 1.2, (Math.random() - 0.5) * R * 5.2], i * 3);
+    for (let i = 0; i < n; i++) sp.set([(Math.random() - 0.5) * R * 1.4, (Math.random() - 0.5) * R * 1.2, (Math.random() - 0.5) * R * 4.6], i * 3);
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
     const sparks = new THREE.Points(sg, new THREE.PointsMaterial({ color: new THREE.Color(2.2, 1.6, 0.8), size: 2.4, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     sparks.frustumCulled = false;
     g.add(sparks);
-    g.userData.anim = ship.userData.anim;
+    for (const key of ['flames', 'blink', 'spin']) g.userData.anim[key].push(...ship.userData.anim[key]);
     g.userData.anim.spark = sparks;
   } else if (def.model === 'nibgate') {
-    // a ring gate: metal ring with fins, a spinning inner ring, a shimmering throat and blinking lights
-    const metal = shared('gatemetal', () => new THREE.MeshStandardMaterial({ color: 0xc9d4ff, metalness: 0.9, roughness: 0.25, emissive: 0x233a7a, emissiveIntensity: 0.7 }));
-    const goldG = shared('gategold', () => new THREE.MeshStandardMaterial({ color: 0xe6c27a, metalness: 0.9, roughness: 0.3, emissive: 0x4a3410, emissiveIntensity: 0.6 }));
-    const anim = (g.userData.anim = { flames: [], blink: [], spin: [] });
-    add(new THREE.TorusGeometry(R, R * 0.09, 10, 56), metal);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      add(new THREE.BoxGeometry(R * 0.16, R * 0.16, R * 0.34), goldG, [Math.cos(a) * R, Math.sin(a) * R, 0], [0, 0, a]);
-    }
-    const inner = add(new THREE.TorusGeometry(R * 0.8, R * 0.025, 6, 44), goldG);
-    anim.spin.push({ obj: inner, speed: 0.7 });
+    // a ring gate: its machinery, a shimmering throat and the emblem above
+    craft(g, 'gate', R, STATIONS.gate);
     const u = { uTime: { value: 0 }, uC1: { value: new THREE.Color(0.08, 0.25, 0.9) }, uC2: { value: new THREE.Color(0.3, 0.95, 1.0) } };
     const throat = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), portalMaterial(u));
     throat.material.side = THREE.DoubleSide;
     throat.scale.setScalar(R * 0.74 * 1.6);
     g.add(throat);
-    anim.timeU = u.uTime;
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2 + 0.26;
-      const base = new THREE.Color(0.4, 1.4, 1.7);
-      const mat = new THREE.MeshBasicMaterial({ color: base.clone() });
-      add(new THREE.SphereGeometry(R * 0.035, 6, 4), mat, [Math.cos(a) * R * 1.02, Math.sin(a) * R * 1.02, R * 0.1]);
-      anim.blink.push({ mat, base, ph: i * 0.55, rate: 2.2 });
-    }
+    g.userData.anim.timeU = u.uTime;
     const em = new THREE.Sprite(new THREE.SpriteMaterial({ map: emblemTexture(), color: new THREE.Color(1.7, 1.35, 0.8), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     em.scale.setScalar(R * 1.1);
-    em.position.set(0, R * 1.7, 0);
+    em.position.set(0, R * 1.9, 0);
     g.add(em);
   } else if (def.model === 'nibark') {
-    // the Ark: a city on a spine, with a stepped prow, three spinning habitat rings, golden sails and seven engines
-    const hullA = shared('arkhull', () => new THREE.MeshStandardMaterial({ color: 0xd6dcf2, metalness: 0.85, roughness: 0.3, emissive: 0x1c2450, emissiveIntensity: 0.6 }));
-    const goldA = shared('arkgold', () => new THREE.MeshStandardMaterial({ color: 0xe6c27a, metalness: 0.9, roughness: 0.3, emissive: 0x4a3410, emissiveIntensity: 0.6 }));
-    const darkA = shared('arkdark', () => new THREE.MeshStandardMaterial({ color: 0x3a3f66, metalness: 0.7, roughness: 0.45, emissive: 0x121634 }));
-    const flameA = shared('flamecyan', () => new THREE.MeshBasicMaterial({ color: FLAME.cyan, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-    const sailA = shared('sail', () => new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.1, 0.5), transparent: true, opacity: 0.42, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
-    const anim = (g.userData.anim = { flames: [], blink: [], spin: [] });
-    add(new THREE.CylinderGeometry(R * 0.16, R * 0.2, R * 4.6, 16), hullA, [0, 0, 0], [Math.PI / 2, 0, 0]);
-    add(new THREE.BoxGeometry(R * 0.95, R * 0.55, R * 1.3), goldA, [0, 0, R * 1.95]);
-    add(new THREE.BoxGeometry(R * 0.72, R * 0.3, R * 0.95), hullA, [0, R * 0.42, R * 1.95]);
-    add(new THREE.BoxGeometry(R * 0.46, R * 0.3, R * 0.6), goldA, [0, R * 0.72, R * 1.95]);
-    add(new THREE.BoxGeometry(R * 0.24, R * 0.3, R * 0.3), hullA, [0, R * 1.02, R * 1.95]);
-    add(new THREE.ConeGeometry(R * 0.4, R * 0.8, 12), hullA, [0, 0, R * 2.85], [Math.PI / 2, 0, 0]);
+    // the Ark: a travelling city on a spine
+    craft(g, 'ark', R, STATIONS.ark, FLAME.cyan);
     const em = new THREE.Sprite(new THREE.SpriteMaterial({ map: emblemTexture(), color: new THREE.Color(1.7, 1.35, 0.8), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    em.scale.setScalar(R * 1.9);
-    em.position.set(0, R * 1.95, R * 1.95);
+    em.scale.setScalar(R * 1.4);
+    em.position.set(0, R * 2.1, R * 1.95);
     g.add(em);
-    for (const [rad, z, spd] of [[1.15, 0.7, 0.35], [1.45, -0.3, -0.28], [0.95, -1.2, 0.4]]) {
-      const ringG = new THREE.Group();
-      ringG.position.z = z * R;
-      const tor = new THREE.Mesh(new THREE.TorusGeometry(rad * R, R * 0.07, 8, 64), goldA);
-      ringG.add(tor);
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        const strut = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.018, R * 0.018, rad * R, 5), hullA);
-        strut.position.set(Math.cos(a) * rad * R * 0.5, Math.sin(a) * rad * R * 0.5, 0);
-        strut.rotation.z = a + Math.PI / 2;
-        ringG.add(strut);
-      }
-      const n = 90, wp = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) wp.set([Math.cos((i / n) * 6.2832) * rad * R, Math.sin((i / n) * 6.2832) * rad * R, (i % 2 ? 1 : -1) * R * 0.05], i * 3);
-      const wg = new THREE.BufferGeometry();
-      wg.setAttribute('position', new THREE.BufferAttribute(wp, 3));
-      const wins = new THREE.Points(wg, new THREE.PointsMaterial({ color: new THREE.Color(1.6, 1.4, 0.9), size: 2.3, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-      wins.frustumCulled = false;
-      ringG.add(wins);
-      g.add(ringG);
-      anim.spin.push({ obj: ringG, speed: spd });
-    }
-    add(new THREE.BoxGeometry(R * 1.2, R * 1.0, R * 0.8), darkA, [0, 0, -R * 2.2]);
-    const pts = [[0, 0]];
-    for (let i = 0; i < 6; i++) pts.push([Math.cos((i / 6) * 6.2832) * R * 0.36, Math.sin((i / 6) * 6.2832) * R * 0.36]);
-    for (const [x, y] of pts) {
-      add(new THREE.CylinderGeometry(R * 0.13, R * 0.16, R * 0.12, 10), darkA, [x, y, -R * 2.62], [Math.PI / 2, 0, 0]);
-      const fg = new THREE.ConeGeometry(R * 0.15, R * 2.2, 10, 1, true);
-      fg.translate(0, R * 1.1, 0);
-      const f = new THREE.Mesh(fg, flameA);
-      f.position.set(x, y, -R * 2.68);
-      f.rotation.x = -Math.PI / 2;
-      f.userData = { ph: Math.random() * 6, base: 1 };
-      g.add(f);
-      anim.flames.push(f);
-    }
-    for (const s of [-1, 1]) {
-      add(new THREE.CylinderGeometry(R * 0.03, R * 0.03, R * 1.8, 6), goldA, [s * R * 0.9, 0, -R * 0.3], [0, 0, Math.PI / 2]);
-      add(new THREE.PlaneGeometry(R * 2.4, R * 1.5), sailA, [s * R * 2.1, 0, -R * 0.3], [-Math.PI / 2, 0, 0]);
-    }
-    for (const [x, y, z, c] of [[-0.62, 0, 1.95, new THREE.Color(1, 0.1, 0.1)], [0.62, 0, 1.95, new THREE.Color(0.1, 1, 0.2)], [0, 1.15, 1.95, new THREE.Color(1, 1, 1)], [0, 0.55, -2.6, new THREE.Color(1, 1, 1)]]) {
-      const base = c.clone().multiplyScalar(2);
-      const mat = new THREE.MeshBasicMaterial({ color: base.clone() });
-      add(new THREE.SphereGeometry(R * 0.05, 6, 4), mat, [x * R, y * R, z * R]);
-      anim.blink.push({ mat, base, ph: Math.random() * 6, rate: 2.5 });
-    }
   } else if (def.model === 'nibhub') {
-    // a hub on the orbital ring: a lit habitat block with dock arms
-    const body = new THREE.MeshStandardMaterial({ color: 0xcfe6ff, metalness: 0.6, roughness: 0.35, emissive: 0x1a5a7a });
-    const lights = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1.5, 1.7) });
-    add(new THREE.BoxGeometry(R * 1.6, R * 0.5, R * 1.6), body);
-    add(new THREE.CylinderGeometry(R * 0.25, R * 0.25, R * 1.9, 10), body, [0, R * 0.5, 0]);
-    for (const a of [0, 1, 2, 3]) add(new THREE.BoxGeometry(R * 0.12, R * 0.12, R * 1.1), body, [Math.cos(a * 1.571) * R * 1.2, 0, Math.sin(a * 1.571) * R * 1.2], [0, -a * 1.571 + 1.571, 0]);
-    add(new THREE.SphereGeometry(R * 0.2, 10, 8), lights, [0, R * 1.5, 0]);
+    // a docking hub on the orbital ring
+    craft(g, 'hub', R * 0.95, STATIONS.hub, FLAME.cyan);
   } else if (def.model === 'nibtip') {
-    // the elevator's top station: a counterweight sphere with a ring and a launch spar
-    const body = new THREE.MeshStandardMaterial({ color: 0xffe3b8, metalness: 0.6, roughness: 0.35, emissive: 0x7a5a2a });
-    const lights = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.4, 0.8) });
-    add(new THREE.SphereGeometry(R * 0.8, 20, 14), body);
-    add(new THREE.TorusGeometry(R * 1.2, R * 0.1, 8, 36), body, [0, 0, 0], [Math.PI / 2, 0, 0]);
-    add(new THREE.CylinderGeometry(R * 0.06, R * 0.06, R * 3, 6), body, [R * 1.5, 0, 0], [0, 0, Math.PI / 2]);
-    add(new THREE.SphereGeometry(R * 0.18, 8, 6), lights, [R * 3, 0, 0]);
+    // the elevator's upper station and counterweight; the cable runs outwards along x
+    const along = new THREE.Group();
+    along.rotation.y = Math.PI / 2;
+    craft(along, 'tip', R * 0.85, STATIONS.tip);
+    g.add(along);
+    g.userData.anim = along.userData.anim;
   }
   return g;
 }
 
+// the city ring that circles Nibiru, radius across
+export function cityRing(radius) {
+  return craft(new THREE.Group(), 'cityring', 1, STATIONS.cityring(radius));
+}
+
+// noise, stars and the sky on the other side of a wormhole, shared by the mouth and the passage through it
+export const SKY_GLSL = `
+float h(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float n(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
+float fbm(vec3 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * n(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; } return s; }
+// a round star in some of the cells of a grid in space
+float stars(vec3 d, float scale, float rare){
+  vec3 q = d * scale, c = floor(q); float r = h(c);
+  if (r < rare) return 0.0;
+  vec3 o = vec3(h(c + 11.0), h(c + 23.0), h(c + 37.0)) * 0.5 + 0.25;
+  return smoothstep(0.3, 0.03, length(fract(q) - o)) * (0.35 + 0.65 * (r - rare) / (1.0 - rare));
+}
+// the sky on the other side: clouds of gas, a tilted spiral galaxy and many stars
+vec3 sky(vec3 d, vec3 uC1, vec3 uC2, float uTime){
+  vec3 col = vec3(0.004, 0.006, 0.02);
+  float a = fbm(d * 2.3), b = fbm(d * 4.6 + 7.0);
+  col += uC1 * smoothstep(0.4, 0.82, a) * 0.42 + uC2 * smoothstep(0.52, 0.86, b) * 0.22;
+  vec3 g = normalize(vec3(0.16, 0.1, 1.0)), gx = normalize(cross(vec3(0.35, 1.0, 0.0), g)), gy = cross(g, gx);
+  if (dot(d, g) > 0.0) {
+    vec2 q = vec2(dot(d, gx), dot(d, gy) / 0.46);
+    float r = length(q), ang = atan(q.y, q.x + 1e-5);
+    float arms = pow(0.5 + 0.5 * cos(2.0 * ang - 10.0 * log(r + 0.06) - uTime * 0.12), 2.2); // two whole arms
+    col += mix(uC2, uC1 * 1.4, smoothstep(0.08, 0.5, r)) * (0.22 + arms) * exp(-r * 3.4) * (0.45 + 1.1 * fbm(d * 15.0)) * 1.25;
+    col += vec3(1.0, 0.84, 0.56) * (exp(-r * r * 110.0) * 1.35 + exp(-r * 13.0) * 0.3);
+  }
+  col += vec3(0.92, 0.95, 1.0) * stars(d, 34.0, 0.86) * 1.5 + vec3(1.0, 0.9, 0.75) * stars(d, 74.0, 0.9) * 0.8;
+  return col;
+}
+`;
+
+// A wormhole mouth as physics pictures it (James, von Tunzelmann, Franklin and Thorne, 2015): not a flat swirl but a
+// sphere, like a crystal ball, showing the sky on the other side. Light from there is bent: it is squeezed towards the
+// edge into a bright ring, and the stars just outside are smeared into arcs. Everything is worked out from directions,
+// never from an angle that jumps from one end to the other, so there is no seam across it.
 export function portalMaterial(u) {
   return new THREE.ShaderMaterial({
     uniforms: u,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
       varying vec2 vUv; uniform float uTime; uniform vec3 uC1; uniform vec3 uC2;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
+      ${SKY_GLSL}
       void main(){
         vec2 p = vUv * 2.0 - 1.0;
-        float rr = length(p) * 1.6;            // distance in mouth radii; the plane reaches 1.6
+        float len = length(p), rr = len * 1.6;      // distance in mouth radii; the plane reaches 1.6
         if (rr > 1.6) discard;
-        float a = atan(p.y, p.x);
-        vec3 col = vec3(0.0); float alpha = 0.0;
-        if (rr < 1.0) {                        // the throat: a swirling tunnel
-          float d = 0.28 / (rr + 0.04);
-          float sw = a * 0.9 + d * 1.6 - uTime * 0.7;
-          float bands = n(vec2(sw * 2.0, d * 2.2 - uTime * 1.4));
-          float arms = 0.5 + 0.5 * sin(sw * 3.0 + n(vec2(d * 3.0, a * 2.0)) * 4.0);
-          float core = smoothstep(0.7, 0.0, rr);
-          col = mix(uC1, uC2, bands) * (0.06 + 0.5 * arms * bands) + uC2 * core * core * 0.3;
-          vec2 sp = vec2(a * 5.0, d * 4.0 - uTime * 2.2);
-          col += vec3(step(0.982, h(floor(sp * 7.0)))) * (0.4 + core) * 0.9;   // stars streaming past
-          alpha = 1.0;
+        vec2 dir = p / max(len, 1e-4);
+        float near = exp(-pow((rr - 0.982) / 0.02, 2.0));
+        float ring = near * (0.7 + 0.45 * n(vec3(dir * 6.0, uTime * 0.3)));
+        vec3 ringCol = mix(vec3(0.9, 0.96, 1.0), uC2, 0.4);
+        // outside: a soft glow, and background stars drawn out into arcs around the sphere
+        float out1 = max(rr - 1.0, 0.0);
+        float band = out1 * 20.0, k = floor(band), side = mod(k, 2.0) * 2.0 - 1.0;
+        float thin = smoothstep(0.3, 0.0, abs(fract(band) - 0.5));
+        float arcs = thin * smoothstep(0.66, 0.86, n(vec3(dir * (3.0 + k * 0.7), k * 7.3 + uTime * 0.1 * side)))
+                   * smoothstep(1.015, 1.06, rr) * smoothstep(1.55, 1.1, rr);
+        float halo = exp(-out1 * 7.0) * 0.34 * smoothstep(1.6, 1.35, rr);
+        float oa = clamp(halo + arcs * 0.75 + ring, 0.0, 1.0);
+        vec3 outCol = mix(mix(uC1, uC2, 0.7), vec3(0.95, 0.97, 1.0), clamp(arcs * 1.5, 0.0, 1.0)) + ringCol * ring * 0.7;
+        // inside: the other sky, bent more and more towards the edge, where it repeats in thin rings
+        vec3 col = outCol; float alpha = oa;
+        if (rr < 1.008) {
+          float s = min(rr, 0.999);
+          float th = s * 0.95 + 0.17 * s * s * s * s / (1.035 - s);
+          vec3 d = vec3(sin(th) * dir, cos(th));
+          float yaw = 0.2 * sin(uTime * 0.11), pitch = 0.1 * sin(uTime * 0.083);   // the view drifts slowly
+          d.xz = mat2(cos(yaw), -sin(yaw), sin(yaw), cos(yaw)) * d.xz;
+          d.yz = mat2(cos(pitch), -sin(pitch), sin(pitch), cos(pitch)) * d.yz;
+          vec3 inside = sky(d, uC1, uC2, uTime) * (1.0 - 0.45 * smoothstep(0.86, 0.985, s)) + ringCol * (ring * 1.15 + pow(s, 14.0) * 0.12);
+          float m = smoothstep(0.992, 1.008, rr);
+          col = mix(inside, outCol, m); alpha = mix(1.0, oa, m);
         }
-        float rim = exp(-pow((rr - 1.04) / 0.1, 2.0)) * (0.7 + 0.5 * n(vec2(a * 5.0 + uTime * 1.2, uTime * 0.5)));
-        float halo = exp(-max(rr - 1.0, 0.0) * 3.2) * 0.16;
-        col += uC2 * (rim * 1.1 + halo) + uC1 * halo * 0.7;
-        alpha = max(alpha, clamp(rim + halo * 0.9, 0.0, 1.0));
         gl_FragColor = vec4(col, alpha);
       }`,
     transparent: true,
     depthWrite: false,
   });
+}
+
+// The two great wormholes are drawn as a wide, bright cloud that whirls down into a deep hole, with a faint glassy neck
+// fading away below, towards the other galaxy. The colours of the passage are given for the place the wormhole leads to
+// (outer, middle, bright threads and the light at the end, as they should look on screen).
+export const FUNNEL_PALETTES = {
+  nibiru: { outer: [0.07, 0.15, 0.4], middle: [0.2, 0.45, 0.9], thread: [0.5, 0.75, 1.0], glow: [1.35, 1.45, 1.6] },
+  sol: { outer: [0.06, 0.2, 0.38], middle: [0.2, 0.55, 0.85], thread: [0.75, 0.86, 1.0], glow: [1.5, 1.45, 1.4] },
+};
+export const FUNNEL_TILT = 0.62; // how far the rim is tipped towards the viewer, in radians (about 35 degrees)
+
+// the shape of the whirl, from the edge of the hole out to the rim of the cloud: [distance from the axis, depth], in wormhole sizes
+const BOWL = [[0.36, -0.82], [0.46, -0.68], [0.6, -0.52], [0.8, -0.34], [1.05, -0.18], [1.35, -0.07], [1.75, -0.015], [2.3, 0]];
+// the neck that fades away under the hole
+const NECK = [[0.36, -0.82], [0.27, -0.97], [0.23, -1.12], [0.26, -1.28], [0.36, -1.43]];
+const HOLE = BOWL[0], OUTER = BOWL[BOWL.length - 1][0];
+// how the cloud moves: how tightly its arms are wound, and how fast it turns (radians a second)
+const WIND = 3.2, TURN = 0.22;
+
+// seen from far away the shape keeps the look it has from close by
+const SEEN = `
+  vec4 seenFrom(vec3 place){
+    vec4 mv = modelViewMatrix * vec4(place, 1.0), mid = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    float size = length(modelViewMatrix[0].xyz), far = -mid.z / size, close = 6.5; // distances in wormhole sizes
+    if (far > close) {
+      vec3 rel = (mv.xyz - mid.xyz) / size;
+      vec2 seen = mid.xy / -mid.z + rel.xy / (close - rel.z) * (close / far);
+      mv.xy = mix(mv.xy, seen * -mv.z, smoothstep(close, close * 1.3, far));
+    }
+    return mv;
+  }`;
+
+// a surface of rings following a profile: u goes round, v along the profile from its first point to its last
+function turned(profile, round, along) {
+  const curve = new THREE.SplineCurve(profile.map(([r, y]) => new THREE.Vector2(r, y)));
+  const pos = [], t = [], index = [];
+  for (let i = 0; i <= along; i++) {
+    const p = curve.getPointAt(i / along);
+    for (let j = 0; j <= round; j++) { const a = (j / round) * Math.PI * 2; pos.push(Math.cos(a) * p.x, p.y, Math.sin(a) * p.x); t.push(i / along); }
+  }
+  // ring after ring in order, so the cloud is painted from the deepest ring outwards and its near lip covers the hole
+  for (let i = 0; i < along; i++) {
+    for (let j = 0; j < round; j++) { const p = i * (round + 1) + j, q = p + round + 1; index.push(p, p + 1, q, p + 1, q + 1, q); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('aT', new THREE.Float32BufferAttribute(t, 1));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+// the whole wormhole. What is drawn first lies deepest: the neck, then the dark of the hole, the cloud and the sparks
+export function funnelMesh(u, palette) {
+  Object.assign(u, { uElev: { value: FUNNEL_TILT } });
+  const glass = new THREE.ShaderMaterial({
+    uniforms: u,
+    vertexShader: `attribute float aT; varying float vT; varying vec3 vP, vN, vV;
+      ${SEEN}
+      void main(){
+        vT = aT; vP = position;
+        vN = normalize(normalMatrix * normal);
+        vV = -(modelViewMatrix * vec4(position, 1.0)).xyz;
+        gl_Position = projectionMatrix * seenFrom(position);
+      }`,
+    fragmentShader: `
+      uniform float uTime; varying float vT; varying vec3 vP, vN, vV;
+      ${SKY_GLSL}
+      void main(){
+        vec2 dir = vP.xz / max(length(vP.xz), 1e-4);
+        vec3 nn = normalize(vN), v = normalize(vV);
+        float outside = dot(nn, v);
+        if (outside < 0.0) nn = -nn;
+        float edge = pow(clamp(1.0 - abs(outside), 0.001, 1.0), 2.4);
+        vec3 col = vec3(0.03, 0.04, 0.07) * (0.5 + 0.5 * n(vec3(dir * 2.5, vP.y * 3.0 + uTime * 0.25)));
+        col += mix(vec3(0.75, 0.72, 0.9), vec3(0.35, 0.6, 1.0), vT) * edge * 0.4;
+        // light sliding down the neck
+        col += vec3(0.55, 0.7, 1.0) * pow(clamp(sin(vT * 14.0 - uTime * 2.2 + dir.x * 1.5), 0.001, 1.0), 8.0) * 0.12 * (1.0 - edge);
+        col *= smoothstep(0.0, 0.22, vT) * (1.0 - smoothstep(0.22, 1.0, vT));   // it rises out of the dark and melts away again
+        if (outside < 0.0) col *= 0.12;                       // the inside, seen through the glass, is faint
+        // a stray impossible value at a grazing angle would bloom into a white square, so it is held in bounds
+        gl_FragColor = vec4(clamp(col, 0.0, 4.0), 1.0);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  });
+  const mesh = new THREE.Mesh(turned(NECK, 96, 40), glass);
+  mesh.renderOrder = 2;
+  mesh.add(darkHole(u), cloud(u), infall(u), ...beyond(palette));
+  return mesh;
+}
+
+// the wide whirl of cloud: bright arms that turn and drain down into the hole, darker the deeper they go
+function cloud(u) {
+  const whirl = new THREE.Mesh(turned(BOWL, 200, 90), new THREE.ShaderMaterial({
+    uniforms: u,
+    vertexShader: `varying vec3 vP;
+      ${SEEN}
+      void main(){ vP = position; gl_Position = projectionMatrix * seenFrom(position); }`,
+    fragmentShader: `
+      uniform float uTime; varying vec3 vP;
+      ${SKY_GLSL}
+      // one layer of cloud, wound into a spiral, turning and sliding inwards. Only the cosine and sine of the angle are
+      // used, so there is no seam; l is the logarithm of the distance from the axis
+      float layer(float a, float l, float wind, float turn, float drain, float across, float deep){
+        float s = a + wind * l - turn * uTime;
+        vec3 p = vec3(cos(s) * across, sin(s) * across, l * deep + drain * uTime);
+        p.xy += (n(p * 1.6 + 3.1) - 0.5) * 0.7;                 // curls
+        return fbm(p);
+      }
+      float ring(float r, float at, float w){ return exp(-pow((r - at) / w, 2.0)); }
+      void main(){
+        float r = max(length(vP.xz), 0.05), l = log(r);
+        vec2 dir = vP.xz / r;
+        float a = atan(dir.y, dir.x);
+        float wide = layer(a, l, ${WIND.toFixed(2)}, ${TURN.toFixed(2)}, 0.14, 2.1, 1.5);
+        float inner = layer(a + 2.1, l, ${(WIND + 1).toFixed(2)}, ${(TURN * 2.4).toFixed(2)}, 0.34, 2.8, 2.0);   // faster near the hole
+        float fine = layer(a + 4.4, l, ${WIND.toFixed(2)}, ${TURN.toFixed(2)}, 0.3, 7.5, 2.4);
+        float m = mix(wide, inner, smoothstep(1.35, 0.65, r));
+        float arms = 0.5 + 0.5 * cos(3.0 * (a + ${WIND.toFixed(2)} * l - ${TURN.toFixed(2)} * uTime) + (m - 0.5) * 5.0);
+        float thick = clamp(smoothstep(0.24, 0.74, m) * 0.7 + arms * 0.3, 0.0, 1.0);
+        float streak = smoothstep(0.42, 0.78, fine);
+        // the colours from the hole outwards: deep slate, lavender, pearl, warm cream, rose grey, night blue
+        vec3 col = mix(vec3(0.035, 0.04, 0.1), vec3(0.27, 0.31, 0.55), smoothstep(0.46, 0.76, r));
+        col = mix(col, vec3(0.66, 0.66, 0.8), smoothstep(0.72, 1.02, r));
+        col = mix(col, vec3(1.02, 0.82, 0.57), smoothstep(1.0, 1.28, r));
+        col = mix(col, vec3(0.42, 0.33, 0.36), smoothstep(1.34, 1.72, r));
+        col = mix(col, vec3(0.1, 0.15, 0.34), smoothstep(1.66, 2.1, r));
+        // light falls strongest on the far right side, and a little on the near lip
+        float lit = 0.72 + 0.62 * pow(max(dot(dir, vec2(0.62, -0.78)), 0.0), 2.0) + 0.22 * pow(max(dot(dir, vec2(-0.5, 0.87)), 0.0), 3.0);
+        col *= (0.36 + 1.05 * thick) * (0.8 + 0.45 * streak) * lit;
+        // white wisps along the bright part, and thin threads of light winding down into the dark
+        col += vec3(1.0, 0.95, 0.88) * pow(smoothstep(0.44, 0.82, m), 2.0) * ring(r, 1.17, 0.34) * 0.75 * lit;
+        col += vec3(0.7, 0.76, 1.0) * pow(smoothstep(0.52, 0.8, inner), 2.0) * ring(r, 0.74, 0.2) * 0.4;
+        // a breath of blue round the outside, with two fine rings
+        col += vec3(0.04, 0.16, 0.75) * ring(r, 1.86, 0.2) * (0.25 + 0.75 * thick);
+        col += vec3(0.3, 0.6, 1.0) * (ring(r, 1.82, 0.012) * 0.17 + ring(r, 2.03, 0.008) * 0.1) * (0.4 + 0.9 * wide);
+        col *= smoothstep(${(HOLE[0] + 0.02).toFixed(2)}, 0.7, r);                            // swallowed by the dark
+        // solid cloud inside, ragged and thinning at the edge, where the stars show through
+        float fade = smoothstep(${OUTER.toFixed(2)}, 1.45, r + (0.5 - m) * 0.75) * smoothstep(${OUTER.toFixed(2)}, 2.1, r);
+        float solid = fade * mix(0.5 + 0.6 * thick, 1.0, smoothstep(1.5, 1.12, r));
+        col *= fade;
+        if (!gl_FrontFacing) { col *= 0.4; solid *= 0.45; }     // from underneath it is only a veil
+        gl_FragColor = vec4(clamp(col, 0.0, 4.0), clamp(solid, 0.0, 1.0));
+      }`,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  }));
+  whirl.renderOrder = 4;
+  return whirl;
+}
+
+// the dark at the bottom. Looking straight down into it you begin to see the sky of the other side
+function darkHole(u) {
+  const wide = HOLE[0] + 0.03;
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(wide, 96).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    uniforms: u,
+    vertexShader: `varying vec3 vP; varying float vAhead;
+      ${SEEN}
+      void main(){
+        vP = position;
+        vec4 mv = seenFrom(position);
+        vAhead = dot(normalize(normalMatrix * vec3(0.0, 1.0, 0.0)), normalize(-(modelViewMatrix * vec4(position, 1.0)).xyz));
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform float uTime, uElev; uniform vec3 uC1, uC2; varying vec3 vP; varying float vAhead;
+      ${SKY_GLSL}
+      void main(){
+        vec2 p = vP.xz; float r = length(p), rr = min(r / ${wide.toFixed(2)}, 0.999);
+        float tip = max(smoothstep(${FUNNEL_TILT.toFixed(2)}, 1.5, uElev), smoothstep(0.78, 0.99, vAhead));
+        vec3 col = vec3(0.0);
+        if (tip > 0.001) {
+          float th = rr * 0.95 + 0.15 * rr * rr * rr * rr / (1.04 - rr);
+          vec3 d = vec3(sin(th) * p / max(r, 1e-4), cos(th));
+          col = sky(d, uC1, uC2, uTime) * (1.0 - smoothstep(0.55, 1.0, rr)) * tip;
+        }
+        gl_FragColor = vec4(col, 1.0 - smoothstep(0.96, 1.0, rr));
+      }`,
+    transparent: true, // it keeps its depth, so the lights of ships that have gone down into it are hidden
+  }));
+  hole.position.y = HOLE[1] - 0.004;
+  hole.renderOrder = 3;
+  return hole;
+}
+
+// a faint blue haze where the neck fades away, the light of the other side
+function beyond(palette) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+  g.addColorStop(0, 'rgba(255,255,255,0.55)'); g.addColorStop(0.3, 'rgba(255,255,255,0.18)'); g.addColorStop(0.65, 'rgba(255,255,255,0.04)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  const haze = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: new THREE.Color().setRGB(...palette.middle), opacity: 0.14, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  haze.position.set(0, -1.45, 0); haze.scale.setScalar(1.4); haze.renderOrder = 2;
+  return [haze];
+}
+
+// sparks of light that circle in with the cloud, ever faster, and drop into the hole
+function infall(u) {
+  const n = 520, seed = new Float32Array(n * 4);
+  let s = 19;
+  const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  for (let i = 0; i < seed.length; i++) seed[i] = r();
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
+  const points = new THREE.Points(geo, new THREE.ShaderMaterial({
+    uniforms: { uTime: u.uTime, uBowl: { value: BOWL.map(([a, b]) => new THREE.Vector2(a, b)) } },
+    vertexShader: `uniform float uTime; uniform vec2 uBowl[${BOWL.length}]; attribute vec4 aSeed; varying vec3 vC;
+      ${SEEN}
+      void main(){
+        float run = fract(aSeed.x + uTime * (0.02 + 0.035 * aSeed.y));
+        float r = mix(2.2, 0.42, pow(run, 1.1));
+        float y = uBowl[0].y;
+        for (int i = 0; i < ${BOWL.length - 1}; i++) if (r >= uBowl[i].x) y = mix(uBowl[i].y, uBowl[i + 1].y, clamp((r - uBowl[i].x) / (uBowl[i + 1].x - uBowl[i].x), 0.0, 1.0));
+        float a = aSeed.z * 6.2831853 - ${WIND.toFixed(2)} * log(r) + ${TURN.toFixed(2)} * uTime + run * run * run * 6.0;
+        vec4 mv = seenFrom(vec3(cos(a) * r, y + 0.015, sin(a) * r));
+        vC = mix(vec3(1.0, 0.86, 0.66), vec3(0.8, 0.88, 1.0), aSeed.w) * smoothstep(0.0, 0.14, run) * smoothstep(0.45, 0.75, r) * (0.25 + 0.75 * aSeed.y);
+        gl_PointSize = clamp(length(modelViewMatrix[0].xyz) * (8.0 + 16.0 * aSeed.y * aSeed.y) / max(-mv.z, 0.01), 1.0, 4.5);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: 'varying vec3 vC; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vC, smoothstep(1.0, 0.1, d)); }',
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  points.frustumCulled = false;
+  points.renderOrder = 5;
+  return points;
 }

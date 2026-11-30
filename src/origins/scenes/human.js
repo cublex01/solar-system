@@ -1,7 +1,6 @@
 // A human body drawn as one smooth surface: rounded shapes along a skeleton, blended together and ray-marched.
-// It has no skin colour at all: it gathers as dim golden dust and then becomes see-through light with a soft glow
-// around it. It moves between poses
-// without its limbs changing length, walks, and has a man's or a woman's build (long hair covers the woman's chest).
+// It has no skin colour at all: it gathers as dim dust and then becomes see-through light, with no colour, and a soft glow
+// around it. It moves between poses without its limbs changing length, walks, and has a man's or a woman's build (long hair covers the woman's chest).
 import * as THREE from 'three';
 import { clamp, rng } from '../kit.js';
 
@@ -12,30 +11,43 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const LEN = { low: 0.18, mid: 0.22, up: 0.2, neck: 0.2, upper: 0.3, fore: 0.27, hand: 0.09, thigh: 0.43, shin: 0.42, foot: 0.17 };
 const turn = (x, y = 0, z = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
 const facing = turn(0, Math.PI / 2); // upright, looking towards +x (where the light is)
-// lying on the back, head towards -x: the facing body tipped over backwards
-const supine = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2).multiply(facing);
+// a pose written as if lying on the back (head away, chest up), turned into the same upright frame as all the others
+function onBack(pose) {
+  const tip = ([x, y, z]) => [x, z, -y], out = { ...pose, root: facing };
+  for (const key of ['spine', 'chest', 'neck', 'look']) out[key] = tip(pose[key]);
+  for (const key of ['armL', 'armR', 'legL', 'legR']) out[key] = pose[key].map(tip);
+  return out;
+}
 
 export const POSES = {
-  lying: {
-    root: supine, spine: [0, 1, 0], chest: [0, 1, 0], neck: [0, 1, 0.04], look: [0, 0, 1],
+  lying: onBack({
+    spine: [0, 1, 0], chest: [0, 1, 0], neck: [0, 1, 0.04], look: [0, 0, 1],
     armL: [[0.24, -1, 0], [0.1, -1, 0], [0.04, -1, 0]], armR: [[-0.24, -1, 0], [-0.1, -1, 0], [-0.04, -1, 0]],
     legL: [[0.05, -1, 0], [0.02, -1, 0], [0.18, -0.35, 0.92]], legR: [[-0.05, -1, 0], [-0.02, -1, 0], [-0.18, -0.35, 0.92]],
-  },
-  // raised on one elbow, one knee up, the near hand reaching to the light
-  reach: {
-    root: supine, spine: [0, 0.88, 0.47], chest: [0, 0.74, 0.67], neck: [0, 0.8, 0.6], look: [0, -0.5, 0.87],
+  }),
+  // raised on one elbow, one knee up, the near hand reaching to the light (prop: the other hand holds him up)
+  reach: onBack({
+    prop: 1, spine: [0, 0.88, 0.47], chest: [0, 0.74, 0.67], neck: [0, 0.8, 0.6], look: [0, -0.5, 0.87],
     armL: [[0.34, -0.62, -0.71], [0.12, -0.55, -0.82], [0.06, -0.85, -0.52]], armR: [[-0.24, -0.3, 0.92], [-0.02, -0.66, 0.75], [0, -0.92, 0.39]],
     legL: [[0.1, -0.66, 0.74], [0.03, -0.72, -0.69], [0.14, -0.86, 0.48]], legR: [[-0.12, -0.99, 0.06], [-0.03, -1, -0.04], [-0.2, -0.62, 0.76]],
-  },
+  }),
+  // sitting on the ground, knees up, hands resting on them
   sit: {
-    root: facing, spine: [0, 0.99, 0.12], chest: [0, 0.98, 0.18], neck: [0, 1, 0.1], look: [0, 0.14, 1],
-    armL: [[0.22, -0.96, -0.2], [0.04, -0.98, 0.2], [0, -0.75, 0.66]], armR: [[-0.22, -0.9, 0.38], [-0.04, -0.6, 0.8], [0, -0.55, 0.83]],
-    legL: [[0.2, -0.08, 0.98], [0.02, -0.6, 0.8], [0.1, -0.4, 0.9]], legR: [[-0.24, 0.32, 0.92], [-0.04, -0.9, 0.4], [-0.1, -0.15, 1]],
+    root: facing, spine: [0, 0.99, -0.1], chest: [0, 1, -0.02], neck: [0, 1, 0.08], look: [0, 0.04, 1],
+    armL: [[0.2, -0.82, 0.54], [0.02, -0.46, 0.89], [0, -0.4, 0.92]], armR: [[-0.2, -0.82, 0.54], [-0.02, -0.46, 0.89], [0, -0.4, 0.92]],
+    legL: [[0.12, 0.5, 0.86], [0.02, -0.76, 0.65], [0.1, -0.1, 0.99]], legR: [[-0.16, 0.42, 0.89], [-0.04, -0.7, 0.71], [-0.12, -0.1, 0.99]],
   },
-  kneel: {
-    root: facing, spine: [0, 0.86, 0.51], chest: [0, 0.84, 0.54], neck: [0, 0.95, 0.3], look: [0, -0.05, 1],
-    armL: [[0.24, -0.94, 0.22], [0.06, -0.88, 0.47], [0.02, -0.9, 0.43]], armR: [[-0.2, -0.75, 0.62], [-0.04, -0.8, 0.6], [0, -0.85, 0.52]],
-    legL: [[0.12, -0.99, -0.02], [0.02, -0.08, -1], [0.05, -0.55, -0.83]], legR: [[-0.14, -0.16, 0.98], [-0.02, -1, 0.04], [-0.1, -0.2, 0.97]],
+  // leaning back on one arm, on the way down to sleep (or up from it)
+  recline: {
+    prop: 1, root: facing, spine: [0, 0.62, -0.78], chest: [0, 0.52, -0.85], neck: [0, 0.78, -0.62], look: [0, 0.4, 0.92],
+    armL: [[0.34, -0.7, -0.63], [0.12, -0.82, -0.56], [0.06, -0.5, -0.86]], armR: [[-0.24, -0.5, 0.83], [-0.04, -0.34, 0.94], [0, -0.3, 0.95]],
+    legL: [[0.08, 0.26, 0.96], [0.02, -0.34, 0.94], [0.16, 0.2, 0.97]], legR: [[-0.1, 0.16, 0.98], [-0.03, -0.22, 0.97], [-0.18, 0.25, 0.95]],
+  },
+  // a low crouch over flat feet
+  crouch: {
+    root: facing, spine: [0, 0.82, 0.57], chest: [0, 0.8, 0.6], neck: [0, 0.93, 0.37], look: [0, -0.08, 1],
+    armL: [[0.24, -0.82, 0.52], [0.06, -0.74, 0.67], [0.02, -0.8, 0.6]], armR: [[-0.24, -0.82, 0.52], [-0.06, -0.74, 0.67], [-0.02, -0.8, 0.6]],
+    legL: [[0.14, -0.14, 0.98], [0.01, -0.85, -0.53], [0.14, -0.2, 0.97]], legR: [[-0.14, -0.2, 0.97], [-0.01, -0.86, -0.51], [-0.14, -0.2, 0.97]],
   },
   // standing with open hands lifted towards heaven
   praise: {
@@ -64,12 +76,35 @@ export const POSES = {
 // one moment of an easy walk, facing +z before it is turned; phase goes round once for each pair of steps
 export function walking(phase) {
   const side = (s) => {
-    const ph = phase + (s > 0 ? 0 : Math.PI), hip = Math.sin(ph) * 0.4, knee = 0.06 + Math.pow(Math.max(0, Math.cos(ph)), 1.5) * 0.85, swing = -Math.sin(ph) * 0.34;
+    const ph = phase + (s > 0 ? 0 : Math.PI), hip = Math.sin(ph) * 0.4, knee = 0.06 + Math.pow((1 + Math.cos(ph)) / 2, 3) * 0.85, swing = -Math.sin(ph) * 0.34;
     const dir = (a, x) => [x, -Math.cos(a), Math.sin(a)];
     return { leg: [dir(hip, s * 0.025), dir(hip - knee, 0), [s * 0.1, -0.3 + Math.sin(hip - knee) * 0.35, 0.93]], arm: [dir(swing, s * 0.2), dir(swing + 0.28, s * 0.08), dir(swing + 0.36, s * 0.04)] };
   };
   const l = side(1), r = side(-1);
-  return { root: turn(0, 0), spine: [0, 1, 0.05], chest: [0, 1, 0.05], neck: [0, 1, 0.02], look: [0, 0, 1], armL: l.arm, armR: r.arm, legL: l.leg, legR: r.leg };
+  const sway = Math.sin(phase) * 0.028;
+  return { root: turn(0, 0), spine: [sway, 1, 0.05], chest: [-sway * 0.6, 1, 0.05], neck: [0, 1, 0.02], look: [0, 0, 1], armL: l.arm, armR: r.arm, legL: l.leg, legR: r.leg };
+}
+
+// a continuous movement through key poses: motion([[time, name], ...])(p). It passes through each pose without
+// stopping, and eases in and out only where the same pose is held (or at the two ends).
+export function motion(keys) {
+  const F = keys.map(([t, name]) => ({ t, P: POSES[name] }));
+  const still = (i) => i <= 0 || i >= F.length - 1 || F[i - 1].P === F[i].P || F[i + 1].P === F[i].P;
+  return (p) => {
+    let i = 0;
+    while (i < F.length - 2 && p >= F[i + 1].t) i++;
+    const a = F[i], b = F[i + 1], span = b.t - a.t, u = clamp((p - a.t) / span), u2 = u * u, u3 = u2 * u;
+    const h = [2 * u3 - 3 * u2 + 1, u3 - 2 * u2 + u, -2 * u3 + 3 * u2, u3 - u2];
+    const value = (get) => {
+      const slope = (j) => (still(j) ? 0 : (get(F[j + 1].P) - get(F[j - 1].P)) / (F[j + 1].t - F[j - 1].t));
+      return h[0] * get(a.P) + h[1] * span * slope(i) + h[2] * get(b.P) + h[3] * span * slope(i + 1);
+    };
+    const vec = (pick) => [0, 1, 2].map((c) => value((P) => { const v = pick(P), len = Math.hypot(...v); return v[c] / len; }));
+    const out = { root: facing, prop: clamp(value((P) => P.prop || 0)) };
+    for (const key of ['spine', 'chest', 'neck', 'look']) out[key] = vec((P) => P[key]);
+    for (const key of ['armL', 'armR', 'legL', 'legR']) out[key] = [0, 1, 2].map((n) => vec((P) => P[key][n]));
+    return out;
+  };
 }
 
 const mixDir = (a, b, k) => V(...a).normalize().lerp(V(...b).normalize(), k).normalize();
@@ -89,7 +124,7 @@ function skeleton(A, B, k, female) {
   J.hu = neckD.clone().addScaledVector(J.look, -neckD.dot(J.look)).normalize();
   J.hf = J.look.clone();
   J.hr = V(0, 0, 0).crossVectors(J.hu, J.hf).normalize();
-  const side = V(1, 0, 0), front = V(0, 0, 1).addScaledVector(chestD, -chestD.z).normalize();
+  const side = V(1, 0, 0), front = V(0, 0, 0).crossVectors(side, chestD).normalize();
   Object.assign(J, { side, front, spineDir: spine, chestDir: chestD });
   for (const [s, name] of [[1, 'L'], [-1, 'R']]) {
     const sh = J.neck.clone().addScaledVector(chestD, -0.07).addScaledVector(side, s * (female ? 0.152 : 0.18));
@@ -106,7 +141,9 @@ function skeleton(A, B, k, female) {
 function propArm(J, at, ground, weight) {
   const A = J.armL, inv = J.root.clone().invert(), toWorld = (p) => p.clone().applyQuaternion(J.root).add(at), toBody = (p) => p.sub(at).applyQuaternion(inv);
   const sh = toWorld(A.sh), goal = V(sh.x - 0.2, ground + 0.03, sh.z - 0.2);
-  const dir = goal.clone().sub(sh), d = Math.min(dir.length(), LEN.upper + LEN.fore - 0.004);
+  // the arm never quite locks straight: easing towards full stretch keeps the elbow from twitching
+  const dir = goal.clone().sub(sh), most = (LEN.upper + LEN.fore) * 0.955, from = most * 0.82, far = dir.length();
+  const d = far < from ? far : from + (most - from) * Math.tanh((far - from) / (most - from));
   dir.normalize();
   const x = (LEN.upper ** 2 - LEN.fore ** 2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, LEN.upper ** 2 - x * x));
   const bend = V(-0.8, 0.1, -0.6); bend.addScaledVector(dir, -bend.dot(dir)).normalize();
@@ -129,10 +166,11 @@ function shapes(J, female) {
     add(0, at(J.waist, [side, s * waist[0]]), at(J.chest, [side, s * ribs[0]], [front, 0.005]), waist[1], ribs[1], 0.07);
     add(0, at(J.chest, [side, s * ribs[0]]), at(J.neck, [cd, -0.07], [side, s * top[0]]), ribs[1] - 0.001, top[1], 0.06);
     if (f) add(0, at(J.chest, [cd, 0.05], [front, 0.055], [side, s * 0.045]), at(J.chest, [cd, 0.035], [front, 0.072], [side, s * 0.052]), 0.052, 0.04, 0.05);
-    else add(0, at(J.chest, [cd, 0.07], [front, 0.062], [side, s * 0.025]), at(J.chest, [cd, 0.085], [front, 0.045], [side, s * 0.13]), 0.058, 0.045, 0.035); // chest muscle
+    else add(0, at(J.chest, [cd, 0.07], [front, 0.052], [side, s * 0.02]), at(J.chest, [cd, 0.09], [front, 0.04], [side, s * 0.12]), 0.05, 0.038, 0.07); // chest muscle
     add(0, at(J.pelvis, [side, s * 0.068], [front, -0.048], [sd, -0.05]), at(J.pelvis, [side, s * 0.075], [front, -0.04], [sd, -0.02]), f ? 0.09 : 0.082, f ? 0.084 : 0.078, 0.045);
     add(0, at(J.neck, [cd, 0.045], [front, -0.012]), at(J.neck, [cd, -0.055], [side, s * (f ? 0.122 : 0.15)], [front, -0.008]), 0.045 * slim, 0.04 * slim, 0.05); // shoulder slope
   }
+  add(0, at(J.neck, [cd, -0.025], [front, 0.012]), at(J.chest, [cd, 0.08], [front, 0.028]), 0.05, 0.074, 0.075); // breastbone
   add(0, J.neck.clone(), at(J.head, [J.hu, -0.07], [J.hf, -0.01]), f ? 0.047 : 0.058, f ? 0.042 : 0.05, 0.03);
   // 1 head
   const h = (u, fw, r = 0) => at(J.head, [J.hu, u], [J.hf, fw], [J.hr, r]);
@@ -181,7 +219,11 @@ const N = 76, GROUPS = 7;
 const FRAG = `precision highp float;
 uniform vec4 uA[${N}], uB[${N}], uS[${N / 4}]; uniform float uFem; uniform int uFirst[${GROUPS}], uCount[${GROUPS}]; uniform vec4 uBound[${GROUPS}];
 uniform mat4 uMVP; uniform vec3 uCamL,uMin,uMax,uKey,uBack,uUp,uHead,uHU,uHF,uHR; uniform float uForm,uLife,uTime;
+// loop limits the graphics driver cannot see in advance: otherwise it copies the whole body into every pass of a loop
+// and takes seconds to prepare the first time
+uniform int uSteps,uProbes,uGroups;
 varying vec3 vL;
+// a rounded cone between two balls: smooth right round both ends (a simpler shape left creases on the chest and chin)
 float cone(vec3 p, vec3 a, vec3 b, float r1, float r2){
   vec3 ba=b-a; float l2=dot(ba,ba), rr=r1-r2, a2=l2-rr*rr, il2=1./l2; vec3 pa=p-a; float y=dot(pa,ba), z=y-l2; vec3 q=pa*l2-ba*y;
   float x2=dot(q,q), y2=y*y*l2, z2=z*z*l2, k=sign(rr)*rr*rr*x2;
@@ -211,7 +253,7 @@ float locks(vec3 p){
 }
 float map(vec3 p){
   float d=1e3;
-  for(int g=0;g<${GROUPS};g++){
+  for(int g=0;g<uGroups;g++){
     float bound=length(p-uBound[g].xyz)-uBound[g].w;
     if(bound>.12){ d=min(d,bound); continue; }                 // far from this part of the body
     float part=1e3;
@@ -227,33 +269,40 @@ float map(vec3 p){
   return d;
 }
 void main(){
+  if(uForm<=.001) discard;                                     // not formed yet
   vec3 ro=uCamL, rd=normalize(vL-uCamL);
   vec3 inv=1./rd, t0=(uMin-ro)*inv, t1=(uMax-ro)*inv, lo=min(t0,t1), hi=max(t0,t1);
   float t=max(max(max(lo.x,lo.y),lo.z),0.), end=min(min(hi.x,hi.y),hi.z), d=1.;
   vec3 p; bool hit=false;
   float near=1e3, tNear=t;
-  for(int i=0;i<90;i++){ p=ro+rd*t; d=map(p); if(d<.0012){ hit=true; break; } if(d<near){ near=d; tNear=t; } t+=d*.86; if(t>end) break; }
+  for(int i=0;i<uSteps;i++){ p=ro+rd*t; d=map(p); if(d<.0012){ hit=true; break; } if(d<near){ near=d; tNear=t; } t+=d*.86; if(t>end) break; }
   if(!hit){                                                    // just beside the body: its glow
     float g=exp(-near*48.)*.5*uForm*(.2+.8*uLife)*(.92+.08*sin(uTime*2.1));
     if(g<.012) discard;
     vec4 c0=uMVP*vec4(ro+rd*tNear,1.);
     gl_FragDepth=c0.z/c0.w*.5+.5;
-    gl_FragColor=vec4(1.28,.88,.38,g);
+    gl_FragColor=vec4(1.1,1.1,1.1,g);
     return;
   }
   // the body appears out of the dust grain by grain
   float grain=vn(p*17.)*.6+vn(p*55.)*.4;
   float shown=uForm*1.25-grain;
   if(shown<0.) discard;
-  vec2 e=vec2(.0022,-.0022);
-  vec3 n=normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx));
   float life=living(p), dim=1.-life;
+  // eight more samples in one loop: four for the direction of the surface, then four for the soft shade in the folds
+  vec3 n=vec3(0.), probe[4]; probe[0]=vec3(1.,-1.,-1.); probe[1]=vec3(-1.,-1.,1.); probe[2]=vec3(-1.,1.,-1.); probe[3]=vec3(1.,1.,1.);
+  float ao=0., weight=1.;
+  for(int k=0;k<uProbes;k++){
+    if(k==4) n=normalize(n);
+    float h=.016*float(k-3);
+    float v=map(k<4 ? p+probe[k]*.0022 : p+n*h);
+    if(k<4) n+=probe[k]*v; else { ao+=(h-v)*weight; weight*=.65; }
+  }
+  ao=clamp(1.-ao*9.,.25,1.);
   // before the breath the surface is grainy; once alive it is smooth
   float b1=vn(p*34.), b2=vn(p*95.);
   vec3 bump=vec3(vn(p*34.+11.)-b1, vn(p*34.+23.)-b1, vn(p*34.+37.)-b1)*.7*dim+vec3(vn(p*150.+3.)-.5, vn(p*150.+7.)-.5, vn(p*150.+13.)-.5)*.1*dim;
   n=normalize(n+bump);
-  // soft ambient shade in the folds
-  float ao=0., w=1.; for(int i=1;i<=4;i++){ float h=.016*float(i); ao+=(h-map(p+n*h))*w; w*=.65; } ao=clamp(1.-ao*9.,.25,1.);
   // a gentle face and hair, drawn only as darker and brighter light
   vec3 q=p-uHead; float u=dot(q,uHU), f=dot(q,uHF), r=dot(q,uHR), face=step(.04,f)*step(length(q),.17), ar=abs(r);
   float lid=smoothstep(.0045,.0015,abs(u-.004+(ar-.034)*(ar-.034)*3.))*smoothstep(.018,.01,abs(ar-.034));
@@ -265,25 +314,27 @@ void main(){
   float strand=vn(vec3(r*200.,u*mix(60.,26.,uFem),f*mix(60.,200.,uFem)));
   vec3 V=-rd; float nk=dot(n,uKey), nv=max(dot(n,V),0.);
   float diff=clamp((nk+.45)/1.45,0.,1.), edge=pow(1.-nv,2.2);
-  // living light: pale and radiant, brightest along the edges, with the form and face only gently shaded
+  // living light with no colour of its own: it is always brighter than what is behind it, and the shape is told by how
+  // much shows through, clear in the middle and bright along the edges
   float flow=vn(p*9.+vec3(0.,-uTime*.9,uTime*.4))*.65+vn(p*23.+vec3(uTime*.6,-uTime*1.4,0.))*.35;
-  vec3 glowC=mix(vec3(.66,.38,.1),vec3(1.04,.74,.32),diff*(.35+.65*ao));
-  glowC*=.82+flow*.36;
-  glowC+=vec3(1.22,.88,.42)*(edge*1.1+pow(max(dot(n,normalize(uKey+V)),0.),20.)*.18);
-  glowC+=vec3(1.2,.9,.46)*smoothstep(.84,.99,vn(p*70.+vec3(0.,-uTime*1.6,0.)))*.4;
-  glowC*=1.-features*.85;
-  glowC=mix(glowC,glowC*(.68+strand*.66),hair);
-  // gathered dust: a faint ember with bright grains
-  vec3 dustC=mix(vec3(.1,.042,.002),vec3(.42,.22,.022),diff*ao)*(.7+b1*.65)+vec3(1.,.66,.16)*(smoothstep(.78,.97,vn(p*120.+vec3(uTime*.7)))*.8+edge*.3);
+  float rim=pow(1.-nv,2.4), gleam=pow(max(dot(n,normalize(uKey+V)),0.),24.);
+  float speck=smoothstep(.9,.99,vn(p*70.+vec3(0.,-uTime*1.6,0.)));
+  vec3 glowC=vec3(.74+diff*(.1+.2*ao)+rim*.7);        // too bright in the middle and the bloom fills it in
+  glowC*=1.-features*.78;
+  float clear=(.17+.27*diff*(.3+.7*ao))*(.9+flow*.2)+rim*.66+gleam*.14+speck*.16;
+  clear*=1.-features*.5;
+  clear+=features*.55+hair*(.06+strand*.26);                      // the face and the locks stay readable
+  clear=clamp(clear,0.,.97);
+  // gathered dust: dim and grainy, with bright specks
+  vec3 dustC=mix(vec3(.05),vec3(.24),diff*ao)*(.7+b1*.65)+vec3(1.)*(smoothstep(.78,.97,vn(p*120.+vec3(uTime*.7)))*.8+edge*.3);
   vec3 c=mix(dustC,glowC,life);
-  // the wave of life, and the golden dust where the body is still gathering
+  // the wave of life, and the bright edge where the body is still gathering
   float wave=uLife*2.3-length(p-uHead);
-  c+=vec3(1.,.66,.18)*exp(-wave*wave*110.)*smoothstep(.04,.24,uLife)*step(uLife,.995)*.75; // not while it is still only on the face
-  c+=vec3(1.,.6,.24)*smoothstep(.09,0.,shown)*step(uForm,.995)*1.2;
+  c+=vec3(1.)*exp(-wave*wave*110.)*smoothstep(.04,.24,uLife)*step(uLife,.995)*.75; // not while it is still only on the face
+  c+=vec3(1.)*smoothstep(.09,0.,shown)*step(uForm,.995)*.9;
   vec4 clip=uMVP*vec4(p,1.);
   gl_FragDepth=clip.z/clip.w*.5+.5;
-  float solid=clamp(.52+edge*.55+features*.4+hair*.1,0.,.98);
-  gl_FragColor=vec4(c,mix(.9,solid,life));
+  gl_FragColor=vec4(c,mix(.9,clear,life));                   // see-through once it lives
 }`;
 
 export function humanBody({ female = false } = {}) {
@@ -295,7 +346,7 @@ export function humanBody({ female = false } = {}) {
     uMVP: { value: new THREE.Matrix4() }, uCamL: { value: V(0, 0, 3) }, uMin: { value: V(-1, -1, -1) }, uMax: { value: V(1, 1, 1) },
     uKey: { value: V(0, 1, 0) }, uBack: { value: V(0, 0, -1) }, uUp: { value: V(0, 1, 0) },
     uHead: { value: V(0, 0, 0) }, uHU: { value: V(0, 1, 0) }, uHF: { value: V(0, 0, 1) }, uHR: { value: V(1, 0, 0) },
-    uForm: { value: 0 }, uLife: { value: 0 }, uTime: { value: 0 },
+    uForm: { value: 0 }, uLife: { value: 0 }, uTime: { value: 0 }, uSteps: { value: 90 }, uProbes: { value: 8 }, uGroups: { value: GROUPS },
   };
   const mat = new THREE.ShaderMaterial({
     uniforms: U, side: THREE.BackSide, fog: false, transparent: true, depthWrite: false,
@@ -316,16 +367,18 @@ export function humanBody({ female = false } = {}) {
   let J = null, list = [];
   // shape the body between poses a and b (names or pose objects); (x, ground, z) is where the pelvis stands, yaw turns it
   function pose(a, b, k, x, ground, z, yaw = 0) {
-    J = skeleton(POSES[a] || a, POSES[b] || b, clamp(k), female);
+    const A = POSES[a] || a, B = POSES[b] || b;
+    J = skeleton(A, B, clamp(k), female);
     if (yaw) J.root.premultiply(turn(0, yaw));
     list = shapes(J, female);
     mesh.quaternion.copy(J.root);
-    // rest the lowest point of the body on the ground
-    let low = Infinity;
-    const q = V(0, 0, 0);
-    for (const [g, p1, p2, r1, r2] of list) { if (g !== 2 && g !== 3 && g !== 6) low = Math.min(low, q.copy(p1).applyQuaternion(J.root).y - r1, q.copy(p2).applyQuaternion(J.root).y - r2); }
-    mesh.position.set(x, ground - low * size, z);
-    const prop = (a === 'reach' ? 1 - clamp(k) : 0) + (b === 'reach' ? clamp(k) : 0);
+    // rest the body on the ground: a soft minimum of the lowest point of the torso, head and each leg, so the height
+    // never jerks when the weight passes from the feet to the seat
+    const q = V(0, 0, 0), lows = [Infinity, Infinity, Infinity, Infinity], part = { 0: 0, 1: 1, 4: 2, 5: 3 };
+    for (const [g, p1, p2, r1, r2] of list) { const n = part[g]; if (n !== undefined) lows[n] = Math.min(lows[n], q.copy(p1).applyQuaternion(J.root).y - r1, q.copy(p2).applyQuaternion(J.root).y - r2); }
+    const floor = Math.min(...lows), low = floor - Math.log(lows.reduce((s, v) => s + Math.exp(-(v - floor) * 70), 0)) / 70;
+    mesh.position.set(x, ground - (low + 0.008) * size, z);
+    const prop = (A.prop || 0) * (1 - clamp(k)) + (B.prop || 0) * clamp(k);
     if (prop > 0) { propArm(J, mesh.position, ground, prop); list = shapes(J, female); }
     const min = U.uMin.value.set(9, 9, 9), max = U.uMax.value.set(-9, -9, -9);
     const boxes = Array.from({ length: GROUPS }, () => new THREE.Box3());
