@@ -23,8 +23,8 @@ export const RETURN_GATE = {
 };
 
 export const NUB_GALAXY = {
-  id: 'nibiru-galaxy', name: 'Nibiru Galaxy', kind: 'region', color: '#b79cff', radius: 1, view: 5200, galaxy: true, realm: 'nibiru', fictional: true,
-  tagline: 'An imaginary spiral of violet and teal',
+  id: 'nibiru-galaxy', name: 'Nibiru Galaxy', kind: 'region', color: '#b79cff', radius: 1, view: 7600, galaxy: true, realm: 'nibiru', fictional: true,
+  tagline: 'An imaginary spiral of violet and teal, crowned with light',
   stats: [['Type', 'Barred spiral (imaginary)'], ['Stars', 'About 90 billion'], ['Width', '~180,000 light-years'], ['Arms', 'Three'], ['Nibiru system', 'On the outer arm'], ['Real?', 'No, it is fiction']],
   about: 'An imaginary galaxy about as big as the Milky Way, glowing violet and teal. Its three spiral arms wind around a bright golden core, and the Nibiru star system sits on one of the outer arms.',
   fact: 'Real galaxies are mostly empty space. Even when two collide, almost none of their stars hit each other.',

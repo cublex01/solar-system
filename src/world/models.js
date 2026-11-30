@@ -245,8 +245,10 @@ export function portalMaterial(u) {
 // fading away below, towards the other galaxy. The colours of the passage are given for the place the wormhole leads to
 // (outer, middle, bright threads and the light at the end, as they should look on screen).
 export const FUNNEL_PALETTES = {
-  nibiru: { outer: [0.07, 0.15, 0.4], middle: [0.2, 0.45, 0.9], thread: [0.5, 0.75, 1.0], glow: [1.35, 1.45, 1.6] },
-  sol: { outer: [0.06, 0.2, 0.38], middle: [0.2, 0.55, 0.85], thread: [0.75, 0.86, 1.0], glow: [1.5, 1.45, 1.4] },
+  nibiru: { outer: [0.07, 0.15, 0.4], middle: [0.2, 0.45, 0.9], thread: [0.5, 0.75, 1.0], glow: [1.35, 1.45, 1.6],
+    view: { arms: 3, near: [1.0, 0.5, 0.78], far: [0.28, 0.42, 1.0] } }, // the galaxy seen in the hole: Nibiru's three arms
+  sol: { outer: [0.06, 0.2, 0.38], middle: [0.2, 0.55, 0.85], thread: [0.75, 0.86, 1.0], glow: [1.5, 1.45, 1.4],
+    view: { arms: 2, near: [1.0, 0.8, 0.66], far: [0.34, 0.6, 1.0] } }, // and our own Milky Way
 };
 export const FUNNEL_TILT = 0.62; // how far the rim is tipped towards the viewer, in radians (about 35 degrees)
 
@@ -293,7 +295,8 @@ function turned(profile, round, along) {
 
 // the whole wormhole. What is drawn first lies deepest: the neck, then the dark of the hole, the cloud and the sparks
 export function funnelMesh(u, palette) {
-  Object.assign(u, { uElev: { value: FUNNEL_TILT } });
+  const { view } = palette;
+  Object.assign(u, { uElev: { value: FUNNEL_TILT }, uArms: { value: view.arms }, uNear: { value: new THREE.Color().setRGB(...view.near) }, uFarArm: { value: new THREE.Color().setRGB(...view.far) } });
   const glass = new THREE.ShaderMaterial({
     uniforms: u,
     vertexShader: `attribute float aT; varying float vT; varying vec3 vP, vN, vV;
@@ -334,11 +337,11 @@ export function funnelMesh(u, palette) {
 function cloud(u) {
   const whirl = new THREE.Mesh(turned(BOWL, 200, 90), new THREE.ShaderMaterial({
     uniforms: u,
-    vertexShader: `varying vec3 vP;
+    vertexShader: `varying vec3 vP; varying float vAhead;
       ${SEEN}
-      void main(){ vP = position; gl_Position = projectionMatrix * seenFrom(position); }`,
+      void main(){ vP = position; vec4 mv = seenFrom(position); vAhead = ${AHEAD}; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `
-      uniform float uTime; varying vec3 vP;
+      uniform float uTime, uElev; varying vec3 vP; varying float vAhead;
       ${SKY_GLSL}
       // one layer of cloud, wound into a spiral, turning and sliding inwards. Only the cosine and sine of the angle are
       // used, so there is no seam; l is the logarithm of the distance from the axis
@@ -375,11 +378,14 @@ function cloud(u) {
         // a breath of blue round the outside, with two fine rings
         col += vec3(0.04, 0.16, 0.75) * ring(r, 1.86, 0.2) * (0.25 + 0.75 * thick);
         col += vec3(0.3, 0.6, 1.0) * (ring(r, 1.82, 0.012) * 0.17 + ring(r, 2.03, 0.008) * 0.1) * (0.4 + 0.9 * wide);
+        float tip = ${LOOKING(FUNNEL_TILT.toFixed(2))};
         col *= smoothstep(${(HOLE[0] + 0.02).toFixed(2)}, 0.7, r);                            // swallowed by the dark
         // solid cloud inside, ragged and thinning at the edge, where the stars show through
         float fade = smoothstep(${OUTER.toFixed(2)}, 1.45, r + (0.5 - m) * 0.75) * smoothstep(${OUTER.toFixed(2)}, 2.1, r);
         float solid = fade * mix(0.5 + 0.6 * thick, 1.0, smoothstep(1.5, 1.12, r));
         col *= fade;
+        float opening = mix(1.0, smoothstep(0.37, 0.74, r), tip);  // looking in, the dark parts to show what lies beyond
+        col *= opening; solid *= opening;
         if (!gl_FrontFacing) { col *= 0.4; solid *= 0.45; }     // from underneath it is only a veil
         gl_FragColor = vec4(clamp(col, 0.0, 4.0), clamp(solid, 0.0, 1.0));
       }`,
@@ -390,31 +396,87 @@ function cloud(u) {
   return whirl;
 }
 
-// the dark at the bottom. Looking straight down into it you begin to see the sky of the other side
+// how much you are looking into the hole: 0 as it rests, 1 straight down into it
+const LOOKING = (tilt) => `max(smoothstep(${tilt}, 1.5, uElev), smoothstep(0.78, 0.99, vAhead))`;
+const AHEAD = 'dot(normalize(normalMatrix * vec3(0.0, 1.0, 0.0)), normalize(-mv.xyz))';
+
+// the dark at the bottom. Looking down into it you see through to the galaxy on the other side: its spiral of cloud
+// and stars, bent into a ring of light at the edge, as light is bent round a real wormhole
 function darkHole(u) {
-  const wide = HOLE[0] + 0.03;
-  const hole = new THREE.Mesh(new THREE.CircleGeometry(wide, 96).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+  const rest = HOLE[0] + 0.03, open = 0.8; // how wide the dark is as it rests, and when you look right into it
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(open, 120).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     uniforms: u,
-    vertexShader: `varying vec3 vP; varying float vAhead;
+    vertexShader: `varying vec3 vP; varying float vAhead; varying vec2 vLean;
       ${SEEN}
       void main(){
         vP = position;
         vec4 mv = seenFrom(position);
-        vAhead = dot(normalize(normalMatrix * vec3(0.0, 1.0, 0.0)), normalize(-(modelViewMatrix * vec4(position, 1.0)).xyz));
+        vAhead = ${AHEAD};
+        vec3 eye = normalize(transpose(mat3(modelViewMatrix)) * -mv.xyz);   // where the viewer is, as the hole sees it
+        vLean = eye.xz / max(eye.y, 0.4);
         gl_Position = projectionMatrix * mv;
       }`,
-    fragmentShader: `uniform float uTime, uElev; uniform vec3 uC1, uC2; varying vec3 vP; varying float vAhead;
+    fragmentShader: `uniform float uTime, uElev, uArms; uniform vec3 uC1, uC2, uNear, uFarArm; varying vec3 vP; varying float vAhead; varying vec2 vLean;
       ${SKY_GLSL}
+      mat2 spin(float a){ return mat2(cos(a), -sin(a), sin(a), cos(a)); }
+      // a point of the sky behind the hole, deeper layers moving more as you look from the side
+      vec2 through(float depth, float size){
+        vec2 q = (vP.xz - vLean * depth) / size;
+        float r = min(length(vP.xz) / size, 1.0);
+        q *= 1.0 + 0.16 * r * r * r * r / (1.15 - r);                      // bent towards the edge
+        return vec2(q.x, -q.y);
+      }
       void main(){
-        vec2 p = vP.xz; float r = length(p), rr = min(r / ${wide.toFixed(2)}, 0.999);
-        float tip = max(smoothstep(${FUNNEL_TILT.toFixed(2)}, 1.5, uElev), smoothstep(0.78, 0.99, vAhead));
-        vec3 col = vec3(0.0);
-        if (tip > 0.001) {
-          float th = rr * 0.95 + 0.15 * rr * rr * rr * rr / (1.04 - rr);
-          vec3 d = vec3(sin(th) * p / max(r, 1e-4), cos(th));
-          col = sky(d, uC1, uC2, uTime) * (1.0 - smoothstep(0.55, 1.0, rr)) * tip;
-        }
-        gl_FragColor = vec4(col, 1.0 - smoothstep(0.96, 1.0, rr));
+        float tip = ${LOOKING(FUNNEL_TILT.toFixed(2))};
+        float size = mix(${rest.toFixed(2)}, ${open.toFixed(2)}, smoothstep(0.0, 0.8, tip));
+        float rr = length(vP.xz) / size;
+        float alpha = 1.0 - smoothstep(mix(0.94, 0.5, tip), 1.0, rr);
+        if (alpha < 0.01) discard;
+        if (tip < 0.002) { gl_FragColor = vec4(0.0, 0.0, 0.0, alpha); return; }
+
+        // deep space: faint clouds of colour with dark rifts, and stars at two distances
+        vec2 far = through(0.22, size), mid = through(0.1, size);
+        float one = fbm(vec3(far * 1.5, 2.0)), two = fbm(vec3(far * 2.6 + 5.0, uTime * 0.015));
+        vec3 col = vec3(0.004, 0.005, 0.018);
+        col += mix(uC1, uFarArm, 0.35) * smoothstep(0.42, 0.82, one) * 0.2 + mix(uC2, uNear, 0.8) * smoothstep(0.52, 0.86, two) * 0.09;
+        col *= 1.0 - 0.6 * smoothstep(0.5, 0.74, fbm(vec3(far * 3.4 + 11.0, 4.0)));
+        col += vec3(0.85, 0.9, 1.0) * stars(vec3(far * 21.0, 0.37), 1.0, 0.86) * 0.75
+             + vec3(1.0, 0.88, 0.68) * stars(vec3(mid * 11.0, 4.21), 1.0, 0.9) * 1.1;
+
+        // the galaxy: seen at a slant, turning slowly
+        vec2 g = spin(-0.5) * (mid - vec2(0.02, 0.0));
+        g.y /= 0.56;
+        float d = length(g) / 0.82;
+        float s = atan(g.y, g.x + 1e-5) + 3.1 * log(d + 0.07) + uTime * 0.1;
+        vec2 round = vec2(cos(s), sin(s));                                   // so that there is no seam
+        float cloud = fbm(vec3(round * 2.6, d * 6.0));
+        float fine = fbm(vec3(round * 8.0 + 3.0, d * 17.0));
+        float wave = 0.5 + 0.5 * cos(uArms * (s + (cloud - 0.47) * 0.9));
+        float thick = (pow(wave, 3.0) * 0.95 + pow(wave, 1.2) * 0.22) * (0.25 + 1.5 * smoothstep(0.24, 0.74, cloud)) * (0.5 + fine) + 0.08;
+        float disc = exp(-d * 1.7) * smoothstep(1.4, 0.65, d);
+        vec3 arm = mix(vec3(1.0, 0.72, 0.34), mix(uNear, uFarArm, smoothstep(0.3, 0.78, d)), smoothstep(0.1, 0.34, d));
+        vec3 light = arm * thick * disc * 2.5;
+        float lane = pow(0.5 + 0.5 * cos(uArms * s - 1.5), 5.0) * smoothstep(0.34, 0.64, fbm(vec3(round * 5.0, d * 12.0 + 7.0)))
+                   * smoothstep(0.08, 0.22, d) * smoothstep(1.1, 0.7, d);
+        light *= 1.0 - 0.75 * lane;
+        // new stars lighting up pink and teal, and the sparkle of countless suns along the arms
+        float here = pow(wave, 1.5) * smoothstep(0.16, 0.34, d) * smoothstep(1.05, 0.65, d);
+        light += vec3(1.0, 0.32, 0.55) * smoothstep(0.62, 0.82, fbm(vec3(g * 11.0, 2.0))) * here * 0.6
+               + vec3(0.45, 0.8, 1.0) * smoothstep(0.66, 0.86, fbm(vec3(g * 13.0 + 9.0, 6.0))) * here * 0.28;
+        light += vec3(0.95, 0.97, 1.0) * stars(vec3(g * 34.0, 1.9), 1.0, 0.74) * (0.2 + thick) * disc * 1.7;
+        col = col * (1.0 - 0.55 * lane) + light;
+        // its golden heart, with soft rays
+        vec2 out2 = g / max(length(g), 1e-4);
+        float rays = pow(clamp(n(vec3(out2 * 7.0, uTime * 0.12)), 0.001, 1.0), 4.0);
+        col += vec3(1.0, 0.68, 0.24) * (exp(-d * d * 42.0) * 0.95 + exp(-d * 7.0) * 0.5 + rays * exp(-d * 3.4) * smoothstep(0.03, 0.2, d) * 0.75);
+        col += vec3(1.0, 0.9, 0.66) * exp(-d * d * 800.0) * 2.0;
+
+        // towards the edge the light of the other side gathers into a soft golden halo
+        vec2 dir = vP.xz / max(length(vP.xz), 1e-4);
+        float halo = exp(-pow((rr - 0.76) / 0.07, 2.0)) * (0.55 + 0.7 * n(vec3(dir * 3.0, uTime * 0.3)));
+        col += mix(vec3(1.0, 0.82, 0.55), uFarArm, 0.35) * halo * 0.2;
+        col *= 1.0 - 0.75 * smoothstep(0.74, 1.0, rr);
+        gl_FragColor = vec4(clamp(col, 0.0, 4.0) * tip, alpha);
       }`,
     transparent: true, // it keeps its depth, so the lights of ships that have gone down into it are hidden
   }));
@@ -445,8 +507,8 @@ function infall(u) {
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
   geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
   const points = new THREE.Points(geo, new THREE.ShaderMaterial({
-    uniforms: { uTime: u.uTime, uBowl: { value: BOWL.map(([a, b]) => new THREE.Vector2(a, b)) } },
-    vertexShader: `uniform float uTime; uniform vec2 uBowl[${BOWL.length}]; attribute vec4 aSeed; varying vec3 vC;
+    uniforms: { uTime: u.uTime, uElev: u.uElev, uBowl: { value: BOWL.map(([a, b]) => new THREE.Vector2(a, b)) } },
+    vertexShader: `uniform float uTime, uElev; uniform vec2 uBowl[${BOWL.length}]; attribute vec4 aSeed; varying vec3 vC;
       ${SEEN}
       void main(){
         float run = fract(aSeed.x + uTime * (0.02 + 0.035 * aSeed.y));
@@ -455,7 +517,8 @@ function infall(u) {
         for (int i = 0; i < ${BOWL.length - 1}; i++) if (r >= uBowl[i].x) y = mix(uBowl[i].y, uBowl[i + 1].y, clamp((r - uBowl[i].x) / (uBowl[i + 1].x - uBowl[i].x), 0.0, 1.0));
         float a = aSeed.z * 6.2831853 - ${WIND.toFixed(2)} * log(r) + ${TURN.toFixed(2)} * uTime + run * run * run * 6.0;
         vec4 mv = seenFrom(vec3(cos(a) * r, y + 0.015, sin(a) * r));
-        vC = mix(vec3(1.0, 0.86, 0.66), vec3(0.8, 0.88, 1.0), aSeed.w) * smoothstep(0.0, 0.14, run) * smoothstep(0.45, 0.75, r) * (0.25 + 0.75 * aSeed.y);
+        vC = mix(vec3(1.0, 0.86, 0.66), vec3(0.8, 0.88, 1.0), aSeed.w) * smoothstep(0.0, 0.14, run) * smoothstep(0.45, 0.75, r) * (0.25 + 0.75 * aSeed.y)
+          * (1.0 - smoothstep(${FUNNEL_TILT.toFixed(2)}, 1.4, uElev) * (1.0 - smoothstep(0.7, 1.1, r)));
         gl_PointSize = clamp(length(modelViewMatrix[0].xyz) * (8.0 + 16.0 * aSeed.y * aSeed.y) / max(-mv.z, 0.01), 1.0, 4.5);
         gl_Position = projectionMatrix * mv;
       }`,

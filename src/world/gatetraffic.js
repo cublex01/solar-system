@@ -91,7 +91,7 @@ export function createGateTraffic(funnel, dot) {
           const back = e - way * j * 0.019; // long enough to lead the eye down into the hole
           along(s, back, squash, next);
           pos.setXYZ(j, next.x, next.y, next.z);
-          const f = back < 0 || back > 1 ? 0 : Math.pow(1 - j / TRAIL, 1.6) * (s.inward ? 1 - soft(s.p, 0.9, 1) : 1 - soft(s.p, 0.8, 1)) * 0.75;
+          const f = back < 0 || back > 1 ? 0 : Math.pow(1 - j / TRAIL, 1.6) * (s.inward ? 1 - soft(s.p, 0.9, 1) : 1 - soft(s.p, 0.8, 1)) * soft(next.y, -0.62, -0.2) * 0.75;
           col.setXYZ(j, s.color.r * f, s.color.g * f, s.color.b * f);
         }
         pos.needsUpdate = col.needsUpdate = true;

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { TAU, V, lerp, soft, chance, rough, canvasTexture, site, shapes, tower, facade, matte, lamp, BOX, BALL, POST, groundMaterial, terrain, water, trees, palms, traffic, maglev, halo } from './kit.js';
 import { people, greatGod } from './gods.js';
+import { buildCourt, courtFloor, inCourt, ROW, SEATS } from './court.js';
 import { buildShip, animateShip, emblemTexture } from '../models.js';
 import { GALLERY } from '../../data/gallery.js';
 
@@ -104,7 +105,7 @@ const PAVING = `
     // the processional way
     if (abs(p.x) < 15.5 && p.y > 0.0 && p.y < 346.0) {
       vec2 b = gSlab(p, vec2(3.0, 3.0));
-      c = vec3(0.3, 0.235, 0.18) * (0.8 + 0.4 * b.y) * (1.0 - 0.45 * b.x); rough = 0.26;
+      c = vec3(0.3, 0.235, 0.18) * (0.8 + 0.4 * b.y) * (1.0 - 0.45 * b.x); rough = 0.58;
       float line = max(gBand(abs(p.x) - 13.8, 0.24), gBand(p.x, 0.12));
       c = mix(c, gold * 0.75, line); glow = gold * line * (0.12 + 1.5 * lit);
     }
@@ -289,7 +290,7 @@ export function buildCapital({ sky }) {
     walls.round(x, z, 0.6);
   };
   // the picture tablets stand along both sides of the processional way, turned to meet the visitor walking up it
-  const tabletAt = (i) => { const side = i % 2 ? -1 : 1; return { side, x: side * 26, z: 204 - Math.floor(i / 2) * 34 + (side < 0 ? 5 : 0), turn: -side * 0.95 }; };
+  const tabletAt = (i) => { const side = i % 2 ? -1 : 1, first = i < 2; return { side, x: side * (first ? 31 : 29), z: first ? 220 : 204 - Math.floor(i / 2) * 34, turn: -side * (first ? 0.8 : 0.95) }; };
   const tablets = [];
   GALLERY.forEach((item, i) => {
     const t = tabletAt(i), g = new THREE.Group();
@@ -442,8 +443,11 @@ export function buildCapital({ sky }) {
   palms(group, fronds);
   for (const [x, , z] of [...round, ...tall, ...blossom, ...fronds]) walls.round(x, z, 0.55);
 
-  // ---------- the Council of Anu waits on the processional way ----------
-  [['ninhursag', 'Ninhursag', -11.5, 210], ['enlil', 'Enlil', -5.5, 203], ['anu', 'Anu', 0.5, 198], ['enki', 'Enki', 6.8, 203]].forEach(([id, name, x, z]) => greatGod(at, id, name, x, z, Math.atan2(9 - x, 232 - z)));
+  // ---------- the Council of Anu sits in the holy court before the temple ----------
+  buildCourt(at);
+  const [near, far] = SEATS;
+  [['enlil', 'Enlil', -near, []], ['anu', 'Anu', near, []], ['ninhursag', 'Ninhursag', -far, [-1]], ['enki', 'Enki', far, [1]]]
+    .forEach(([id, name, x, sages]) => greatGod(at, id, name, x, ROW, 0, courtFloor(x, ROW), 1.7, sages));
 
   // ---------- life: trains, cabs and the gods in the streets ----------
   ticks.push(maglev(group, put, { r: 302, y: 19, trains: 3 }));
@@ -457,7 +461,7 @@ export function buildCapital({ sky }) {
     ...[1, 3, 5, 7].map((k, i) => { const a = (k / 8) * TAU; return { line: [Math.sin(a) * 210, 74 + i * 22, Math.cos(a) * 210, Math.sin(a) * 1100, 130 + i * 30, Math.cos(a) * 1100], n: 12, speed: i % 2 ? -44 : 44 }; }),
   ]));
   const walks = [];
-  const walk = (x0, z0, x1, z1) => { for (let k = 0; k <= 6; k++) { const x = lerp(x0, x1, k / 6), z = lerp(z0, z1, k / 6); if (walls.hit(x, z) || templeFloor(x, z) > 0.1 || inPool(x, z)) return false; } walks.push([x0, z0, x1, z1, 0.08]); return true; };
+  const walk = (x0, z0, x1, z1) => { for (let k = 0; k <= 6; k++) { const x = lerp(x0, x1, k / 6), z = lerp(z0, z1, k / 6); if (walls.hit(x, z) || templeFloor(x, z) > 0.1 || inPool(x, z) || inCourt(x, z) || (Math.abs(x) < 14 && z > 180 && z < 246)) return false; } walks.push([x0, z0, x1, z1, 0.08]); return true; };
   for (let i = 0; i < 400 && walks.length < 90; i++) { const a = r() * TAU, d = 80 + r() * 66, x = Math.sin(a) * d, z = Math.cos(a) * d, len = 10 + r() * 24; walk(x, z, x + Math.cos(a) * len, z - Math.sin(a) * len); }
   for (let i = 0; i < 80 && walks.length < 122; i++) { const x = -12 + r() * 24, z = 128 + r() * 190; walk(x, z, x + (r() - 0.5) * 3, z + 14 + r() * 26); }
   for (let i = 0; i < 200 && walks.length < 170; i++) { const a = r() * TAU, d = 215 + r() * 4, x = Math.sin(a) * d, z = Math.cos(a) * d; walk(x, z, x + Math.cos(a) * 18, z - Math.sin(a) * 18); }
@@ -494,12 +498,13 @@ export function buildCapital({ sky }) {
 
   return at.done({
     limit: 1450,
-    arrive: { x: 9, z: 232, yaw: 0.04, pitch: 0.2 },
+    // facing the holy court; further back on a tall screen, so that the gods on both sides are in sight
+    arrive: { x: 0, get z() { return innerHeight > innerWidth ? 238 : 216; }, yaw: 0, pitch: 0.22 },
     fog: [450, 3100],
     pickables: tablets,
     floor: (x, z) => {
       if (onBridge(x, z)) return 0.3;
-      return Math.max(templeFloor(x, z), Math.hypot(x, z) > 960 ? landHeight(x, z) : 0);
+      return Math.max(templeFloor(x, z), courtFloor(x, z), Math.hypot(x, z) > 960 ? landHeight(x, z) : 0);
     },
     blocked: (x, z) => (Math.abs(z - riverZ(x)) < 38 && !onBridge(x, z)) || walls.hit(x, z),
     setMood: (mood) => {

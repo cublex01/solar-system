@@ -31,6 +31,7 @@ import { sunGeo, moonGeo, moonNode, moonPhase, earthRotation } from './world/ast
 import { buildConstellations, alignMilkyWay } from './world/sky.js';
 import { initTools, earthClock } from './ui/ui.js';
 import { warpSound, jumpSound } from './ui/audio.js';
+import { createHolyGalaxy } from './world/holygalaxy.js';
 import { emblemTexture, FLAME, buildShip, animateShip, makeCraftModel, funnelMesh, FUNNEL_PALETTES, FUNNEL_TILT, cityRing } from './world/models.js';
 import { createWarp } from './world/warp.js';
 import { createGateTraffic, createEscort } from './world/gatetraffic.js';
@@ -623,7 +624,8 @@ function updateProminences(dt) {
   }
 }
 
-let nibBackdrop, galaxy;
+let nibBackdrop, galaxy, holyGalaxy;
+const galaxyInside = []; // the galaxy as it looks from inside the star system: [material, its full strength]
 const nibGlow = [];
 let travel = null; // the wormhole trip in progress, if any
 
@@ -786,6 +788,11 @@ function focusOn(b, dur = 2.4, fromTour = false, opts = {}) {
       const side = new THREE.Vector3().crossVectors(n, UP).normalize();
       dir = n.multiplyScalar(0.45).addScaledVector(side, 0.85).add(new THREE.Vector3(0, 0.28, 0)).normalize();
     }
+    else if (b.def.galaxy) {
+      // a slanting view of the whole galaxy, in which its pillar of light stands upright
+      const up = UP.clone().applyEuler(galaxy.rotation), down = up.clone().multiplyScalar(up.y).sub(UP).normalize();
+      dir = up.multiplyScalar(Math.cos(1.0)).addScaledVector(down, Math.sin(1.0));
+    }
     else if (b.def.kind === 'region') dir = new THREE.Vector3(0.1, 0.9, 0.45).normalize();
     else {
       dir = tmpV.lengthSq() < 1e-12 ? new THREE.Vector3(0.3, 0.25, 1) : tmpV.clone().normalize().negate();
@@ -813,7 +820,7 @@ function focusOn(b, dur = 2.4, fromTour = false, opts = {}) {
 function updateCamera(dt) {
   const fp = focus ? focus.holder.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
   controls.minDistance = focus ? focus.r * 1.25 : lerpLog(20, 400, kScale);
-  controls.maxDistance = realm === 'nibiru' ? 9500 : lerpLog(1500, 42000, kScale);
+  controls.maxDistance = realm === 'nibiru' ? 18000 : lerpLog(1500, 42000, kScale); // far enough to see the galaxy whole on a tall screen
   if (flight) {
     flight.t += dt / flight.dur;
     const k = ease(flight.t);
@@ -1441,6 +1448,12 @@ const proj = new THREE.Vector3();
 const tanHalf = () => Math.tan((camera.fov * DEG) / 2);
 function updateLabels() {
   const w = innerWidth, h = innerHeight, th = tanHalf();
+  const away = outside() > 0.2;
+  const home = byId['nibiru-star'];
+  if (home.away !== away) {
+    home.away = away;
+    home.label.innerHTML = `<i style="background:${home.def.color};color:${home.def.color}"></i>${away ? 'Nibiru system · home' : home.def.name}`;
+  }
   for (const b of all) {
     if (b.realm !== realm) {
       if (b.label) b.label.classList.remove('on');
@@ -1449,7 +1462,7 @@ function updateLabels() {
     }
     if (b.def.kind === 'region') continue;
     const shown = !b.parent || moonShown(b);
-    if (!b.holder.visible || surface) {
+    if (surface || (away ? b !== home : !b.holder.visible)) {
       if (b.label) b.label.classList.remove('on');
       if (b.marker) b.marker.visible = false;
       continue;
@@ -1741,6 +1754,7 @@ function frame(now) {
   nibBackdrop.position.copy(camera.position);
   backdrop.visible = realm === 'sol';
   nibBackdrop.visible = realm === 'nibiru';
+  if (realm === 'nibiru') updateGalaxy(t0);
   cons.group.visible = showCons && realm === 'sol';
   updateShadows();
   updateLabels();
@@ -1830,6 +1844,7 @@ function buildNibiruRealm() {
   const stars = new THREE.Points(gg, new THREE.PointsMaterial({ size: 1.4, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
   stars.frustumCulled = false;
   galaxy.add(stars);
+  galaxyInside.push([stars.material, stars.material.opacity]);
   // soft glowing gas clouds along the arms, and the core's golden haze
   const soft = makeGlowTexture([[0, 'rgba(255,255,255,1)'], [0.4, 'rgba(255,255,255,0.35)'], [1, 'rgba(255,255,255,0)']]);
   const addGlow = (position, size, color, opacity) => {
@@ -1837,6 +1852,7 @@ function buildNibiruRealm() {
     s.position.copy(position);
     s.scale.setScalar(size);
     galaxy.add(s);
+    galaxyInside.push([s.material, opacity]);
   };
   addGlow(new THREE.Vector3(), 820, new THREE.Color(1, 0.74, 0.42), 0.42);
   const q = new THREE.Vector3();
@@ -1847,7 +1863,10 @@ function buildNibiruRealm() {
   galaxy.rotation.set(0.95, 0, 0.25);
   // put the Nibiru system (the origin of this place) on an outer arm
   const local = new THREE.Vector3(Math.cos(0.55 * TWIST) * R * 0.55, 0, Math.sin(0.55 * TWIST) * R * 0.55);
-  galaxy.position.copy(local.applyEuler(galaxy.rotation)).negate();
+  // seen from far outside it is a grander thing, which takes over as you leave the system
+  holyGalaxy = createHolyGalaxy(R, TWIST, local);
+  galaxy.add(holyGalaxy.root);
+  galaxy.position.copy(local.clone().applyEuler(galaxy.rotation)).negate();
 
   // the galaxy's own sky seen from inside: violet and teal stars and a nebula band
   nibBackdrop = new THREE.Group();
@@ -1867,6 +1886,21 @@ function buildNibiruRealm() {
 
   // the galaxy as a place you can fly out to look at
   byId['nibiru-galaxy'].holder.position.copy(galaxy.position);
+}
+
+// how far out of the star system you are: 0 among the planets, 1 where the galaxy is seen whole
+const outside = () => (realm === 'nibiru' ? THREE.MathUtils.smoothstep(camera.position.length(), 450, 1300) : 0);
+function updateGalaxy(t) {
+  const far = outside();
+  holyGalaxy.update(t, far, camera.position.distanceTo(galaxy.position), innerHeight / (2 * tanHalf()), renderer.getPixelRatio());
+  for (const [m, full] of galaxyInside) { m.opacity = full * (1 - far); m.visible = far < 0.999; }
+  // far out, the whole star system is smaller than a dot: its lights would only pile up into a white blot
+  const tiny = far > 0.2;
+  for (const o of nibRoot.children) {
+    if (o === galaxy || o.isLight) continue;
+    if (tiny) { if (o.userData.wasShown === undefined) o.userData.wasShown = o.visible; o.visible = false; }
+    else if (o.userData.wasShown !== undefined) { o.visible = o.userData.wasShown; delete o.userData.wasShown; }
+  }
 }
 
 // ---------- the Nibiran civilization: ring city, elevator and starship traffic ----------

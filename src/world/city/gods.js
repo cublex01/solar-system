@@ -1,11 +1,12 @@
 // The gods who live in the cities of Nibiru, sculpted the way the art of ancient Mesopotamia shows them: far taller
 // than people, with crowns of stacked horns, long layered and fringed robes, curled beards, big shining eyes, gold and
 // lapis jewellery and a glow around them (the texts call it melammu), and beside them the winged sages, some with an
-// eagle's head, who carry a small bucket and a cone. Each figure is drawn in code, in a fine form for close by and a
-// light one for far off.
+// eagle's head, who carry a small bucket and a cone. The great gods sit enthroned (see thrones.js). Each figure is
+// drawn in code, in a fine form for close by and a light one for far off.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TAU, V, lerp, soft, clamp, chance, once, city, canvasTexture, halo, SMALL } from './kit.js';
+import { buildThrone, DAIS } from './thrones.js';
 
 const UP = V(0, 1, 0), AHEAD = V(0, 0, 1);
 // a look: [colour, roughness, metal, own glow, fringed cloth]
@@ -67,7 +68,9 @@ function maker(fine) {
   };
   const hoop = (at, dir, r, thick, look, part = 0) => add(new THREE.TorusGeometry(r, thick, seg(8, 4), seg(28, 10)).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(AHEAD, V(...dir).normalize())).translate(...at), look, part);
   const rod = (points, radius, look, part = 0, nu = 10, nv = 20) => add(sweep(points, radius, seg(nu, 5), seg(nv, 6)), look, part);
-  return { fine, add, seg, ball, hoop, rod, done: () => mergeGeometries(pieces) };
+  // moves every piece made since the mark
+  const shift = (mark, y, z = 0) => { for (let i = mark; i < pieces.length; i++) pieces[i].translate(0, y, z); };
+  return { fine, add, seg, ball, hoop, rod, shift, mark: () => pieces.length, done: () => mergeGeometries(pieces) };
 }
 
 // ---------- the head ----------
@@ -187,7 +190,7 @@ function frameAt(y) {
   return [1, 2].map((k) => { const m0 = (c[k] - a[k]) * 0.35, m1 = (d[k] - b[k]) * 0.35, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * b[k] + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * c[k] + (t3 - t2) * m1; });
 }
 function robe(m, o) {
-  const hem = o.sage ? 0.62 : 0.1, step = 0.27;
+  const hem = o.seated ? 1.27 : o.sage ? 0.62 : 0.1, step = 0.27;
   m.add(surface(m.seg(92, 22), m.seg(120, 28), (u, v) => {
     const a = (u - 0.5) * TAU;
     let y = hem + v * (2.175 - hem);
@@ -224,7 +227,7 @@ function robe(m, o) {
       m.ball(Math.sin(a) * rx * 0.93, y, Math.cos(a) * rz * 1.04 + (o.female && y < 1.84 ? 0.018 : 0), 0.0145, 0.017, 0.012, (i + row) % 2 ? GOLD : LAPIS);
     }
   }
-  for (const s of [-1, 1]) { // tassels hanging from the belt
+  for (const s of o.seated ? [] : [-1, 1]) { // tassels hanging from the belt
     m.rod([[s * 0.035, 1.45, 0.145], [s * 0.06, 1.2, 0.215], [s * 0.075, 0.96, 0.24]], () => 0.0095, cloth(o.shawl), 0, 6, 14);
     m.add(new THREE.ConeGeometry(0.03, 0.1, m.seg(12, 6), 1, true).translate(s * 0.076, 0.91, 0.242), GOLD);
   }
@@ -234,9 +237,10 @@ const POSES = { // shoulder, elbow, wrist for the right side; the left is its mi
   hang: [[0.285, 1.985, 0], [0.4, 1.57, -0.012], [0.415, 1.17, 0.06]],
   clasp: [[0.285, 1.985, 0], [0.368, 1.57, 0.035], [0.062, 1.47, 0.235]],
   raise: [[0.285, 1.985, 0], [0.41, 1.62, 0.09], [0.37, 1.73, 0.385]],
+  rest: [[0.285, 1.985, 0], [0.37, 1.57, 0.05], [0.18, 1.365, 0.37]], // a seated god's hand laid on the knee
 };
 function arm(m, o, s, pose) {
-  const [sh, el, wr] = POSES[pose].map(([x, y, z]) => [x * s, y, z]), part = pose === 'clasp' ? 0 : s > 0 ? 1 : 2;
+  const [sh, el, wr] = POSES[pose].map(([x, y, z]) => [x * s, y, z]), part = pose === 'clasp' || o.seated ? 0 : s > 0 ? 1 : 2;
   const start = [sh[0] * 0.66, 2.005, 0];
   m.rod([start, sh, el, wr], (t) => (t < 0.62 ? lerp(0.088, 0.057, t / 0.62) : lerp(0.057, 0.036, (t - 0.62) / 0.38) + 0.008 * Math.sin(Math.PI * (t - 0.62) / 0.38)), (x, y, z) => {
     const near = Math.hypot(x - start[0], y - start[1], z - start[2]);
@@ -276,6 +280,30 @@ function feet(m, o) {
   }
 }
 
+// how far a seated god's body comes down from where it would stand
+const SIT = 0.31;
+// the skirt of a seated god: from the waist, over the lap to the knees and down to the footstool: [y, z, half width, half depth]
+const LAP = [[0.975, -0.02, 0.252, 0.172], [0.875, 0.01, 0.305, 0.19], [0.84, 0.24, 0.295, 0.135], [0.83, 0.46, 0.275, 0.132], [0.73, 0.57, 0.262, 0.14], [0.5, 0.58, 0.272, 0.15], [0.265, 0.57, 0.315, 0.185]];
+function lap(m, o) {
+  const path = new THREE.CatmullRomCurve3(LAP.map(([y, z]) => V(0, y, z))), long = path.getLength(), step = 0.2, across = V(1, 0, 0);
+  const nu = m.seg(92, 22), nv = m.seg(110, 26);
+  const sized = (t, k) => { const at = path.getUtoTmapping(t) * (LAP.length - 1), i = Math.min(LAP.length - 2, Math.floor(at)); return lerp(LAP[i][k], LAP[i + 1][k], at - i); };
+  const g = surface(nu, nv, (u, v) => {
+    const t = 1 - v, a = (u - 0.5) * TAU, c = path.getPointAt(t), along = path.getTangentAt(t), out = along.clone().cross(across).normalize();
+    const k = ((1 - t) * long) / step, f = k - Math.floor(k);
+    let r = 1 + 0.025 * t * Math.sin(a * 15);
+    r += 0.09 * (1 - f) ** 1.7;                                   // each layer flares over the one below
+    if (f < 0.2) c.addScaledVector(along, 0.022 * Math.abs(Math.sin(a * 23)) * (1 - f / 0.2));
+    const x = Math.sin(a) * sized(t, 2) * r, d = Math.cos(a) * sized(t, 3) * r;
+    return [c.x + x, c.y + out.y * d, c.z + out.z * d];
+  });
+  m.add(g, (x, y, z, i) => {
+    const t = 1 - Math.floor(i / (nu + 1)) / nv, k = ((1 - t) * long) / step, f = k - Math.floor(k);
+    if (f < 0.09) return GOLD;
+    return cloth(Math.floor(k) % 2 ? o.robe2 : o.robe, 1);
+  });
+}
+
 // a feather lying along +y
 function feather(m, len, wide, tone, tip) {
   return surface(m.seg(4, 2), m.seg(10, 4), (u, v) => {
@@ -308,13 +336,14 @@ function wings(m, o) {
 function sculpt(o, fine) {
   const m = maker(fine);
   const held = {};
+  const upper = m.mark();
   if (o.bird) eagle(m, o);
   else { head(m, o); locks(m, o); if (o.beard) beard(m, o); }
   const top = o.bird ? HEAD.y + 0.14 : crown(m, o);
   if (o.bird) m.hoop([0, HEAD.y + 0.085, -0.004], [0, 1, 0.16], 0.098, 0.013, GOLD);
   robe(m, o);
-  for (const s of [-1, 1]) held[s] = arm(m, o, s, o.arms[s > 0 ? 1 : 0]);
-  feet(m, o);
+  for (const s of [-1, 1]) { const pose = o.arms[s > 0 ? 1 : 0]; held[s] = arm(m, o, s, o.seated && pose === 'hang' ? 'rest' : pose); }
+  if (!o.seated) feet(m, o);
   if (o.sage) { // a long fringed cloak, wings, the bucket and the cone
     m.add(surface(m.seg(40, 10), m.seg(50, 10), (u, v) => {
       const a = Math.PI + (u - 0.5) * 2.5, y = 0.16 + v * 1.86, [rx, rz] = frameAt(y), out = 1.16 + 0.16 * (1 - v) + 0.04 * Math.sin(a * 17) * (1 - v);
@@ -354,6 +383,12 @@ function sculpt(o, fine) {
   }
   if (o.moonCrown) m.rod([[-0.17, top + 0.2, 0.03], [-0.13, top + 0.055, 0.03], [0, top + 0.015, 0.03], [0.13, top + 0.055, 0.03], [0.17, top + 0.2, 0.03]], (t) => 0.028 * Math.sin(Math.PI * (0.04 + t * 0.92)) + 0.001, [0xe8f2ff, 0.2, 0.6, 1.3, 0], 0, 10, 40);
   if (o.starCrown) for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; m.rod([[0, top + 0.14, 0.02], [Math.sin(a) * (i % 2 ? 0.09 : 0.14), top + 0.14 + Math.cos(a) * (i % 2 ? 0.09 : 0.14), 0.02]], (t) => 0.021 * (1 - t) + 0.0008, [0xffe0a0, 0.2, 0.8, 0.9, 0], 0, 6, 6); }
+  if (o.vase) { // the jar that never stops flowing, held before the breast
+    const y = 1.48, z = 0.32;
+    m.add(surface(m.seg(28, 10), m.seg(24, 8), (u, v) => { const r = 0.028 + 0.05 * Math.sin(Math.PI * Math.min(1, v * 1.35)) ** 0.8 * (v < 0.74 ? 1 : 0) + (v > 0.9 ? (v - 0.9) * 0.35 : 0); return [Math.sin(u * TAU) * r, y - 0.07 + v * 0.17, z + Math.cos(u * TAU) * r]; }), GOLD);
+    m.ball(0, y + 0.1, z, 0.03, 0.012, 0.03, [0x8affff, 0.1, 0.2, 1.4, 0]);
+  }
+  if (o.seated) { m.shift(upper, -SIT); lap(m, o); const low = m.mark(); feet(m, o); m.shift(low, 0.2, 0.62); }
   return m.done();
 }
 
@@ -396,8 +431,8 @@ const COMMON = ['god1', 'god2', 'god3', 'goddess1', 'goddess2', 'goddess3', 'sag
 const SHARE = [0.15, 0.14, 0.13, 0.15, 0.14, 0.13, 0.09, 0.07];
 
 // one material for every figure: it moves the limbs and gives each god a soft radiance
-function flesh() {
-  return once('godflesh', () => {
+function flesh(holy = false) {
+  return once('godflesh' + holy, () => {
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, { uTime: city.uTime, uLamps: city.uLamps });
@@ -444,9 +479,12 @@ function flesh() {
           {
             float rim = pow(clamp(1.0 - abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0), 3.2);
             totalEmissiveRadiance = diffuseColor.rgb * (vSurf.z * (0.55 + 0.75 * uLamps) + 0.035) + vec3(1.0, 0.74, 0.36) * rim * (0.2 + 0.42 * uLamps);
+            ${holy ? `// light from above and before them, as from the shrine itself
+            float lit = 0.55 + 0.45 * max(dot(normal, normalize(vec3(0.25, 0.7, 0.65))), 0.0);
+            totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.9, 0.72) * lit * (0.08 + 0.62 * uLamps);` : ''}
           }`);
     };
-    mat.customProgramCacheKey = () => 'city-god';
+    mat.customProgramCacheKey = () => 'city-god' + holy;
     return mat;
   });
 }
@@ -484,6 +522,10 @@ export function people(parent, paths) {
     for (const w of walkers) {
       const s = (w.ph * 2 + (t * w.speed) / w.len) % 2, f = s < 1 ? s : 2 - s, dir = s < 1 ? 1 : -1, step = w.speed ? t * w.speed * 3.5 + w.ph * 20 : w.ph * 20;
       at.set(lerp(w.p[0], w.p[2], f), (w.p[4] || 0) + (w.speed ? Math.abs(Math.cos(step)) * 0.03 : 0), lerp(w.p[1], w.p[3], f));
+      for (const [kx, kz, kr] of parent.userData.keepOut || []) {
+        const dx = at.x - kx, dz = at.z - kz, d = Math.hypot(dx, dz);
+        if (d < kr) { at.x = kx + (dx / Math.max(d, 0.01)) * kr; at.z = kz + (dz / Math.max(d, 0.01)) * kr; }
+      }
       const away = at.distanceTo(city.eye);
       if (away > 280) continue;
       q.setFromAxisAngle(UP, Math.atan2((w.p[2] - w.p[0]) * dir, (w.p[3] - w.p[1]) * dir));
@@ -500,7 +542,7 @@ export function people(parent, paths) {
 const GREAT = {
   anu: { robe: 0xece4d4, robe2: 0xd8c8a0, shawl: 0x1c2f78, horns: 7, beard: 0.56, hair: 0xb8b8c4, hairLit: 0xe8e8f0, rodRing: true, arms: ['raise', 'hang'], cap: cloth(0xf0eadc), glow: 0xfff0c8 },
   enlil: { robe: 0x1f5a9a, robe2: 0x2a76b8, shawl: 0xe0d4b4, horns: 6, beard: 0.54, rodRing: true, arms: ['raise', 'hang'], glow: 0x9ad0ff },
-  enki: { robe: 0x0e6a6a, robe2: 0x148a82, shawl: 0xd8c492, horns: 5, beard: 0.58, arms: ['clasp', 'clasp'], water: true, glow: 0x6af0e0 },
+  enki: { robe: 0x0e6a6a, robe2: 0x148a82, shawl: 0xd8c492, horns: 5, beard: 0.58, arms: ['clasp', 'clasp'], water: true, vase: true, glow: 0x6af0e0 },
   ninhursag: { female: true, robe: 0x2f6a24, robe2: 0x4a8a30, shawl: 0xe4c878, horns: 4, sprigs: true, arms: ['clasp', 'clasp'], iris: 0x2a6a2a, glow: 0xb8ff9a },
   inanna: { female: true, robe: 0xa01c2c, robe2: 0xc8402c, shawl: 0xf0c860, horns: 4, weapons: true, starCrown: true, dates: true, sage: false, winged: true, wing: [0x5a1a5a, 0xb83a6a, 0xffc8a0], arms: ['hang', 'raise'], iris: 0x6a2a8a, glow: 0xff8ac8 },
   utu: { robe: 0xb8601a, robe2: 0xd8882a, shawl: 0x8c2418, horns: 4, beard: 0.52, saw: true, rays: true, arms: ['raise', 'hang'], iris: 0xc87a10, glow: 0xffc45a },
@@ -515,21 +557,31 @@ const label = (name) => canvasTexture(512, (x, n) => {
   x.fillStyle = '#fff'; x.font = '600 36px sans-serif'; x.fillText('tap to meet', n / 2, n / 2 + 48);
 });
 
-// a great god standing in a city: at is the site being built, face the way they look
-export function greatGod(at, id, name, x, z, face, floor = 0, size = 1.85) {
-  const o = { ...base, ...GREAT[id] }, g = new THREE.Group(), ticks = [];
-  g.position.set(x, floor, z); g.rotation.y = face; g.scale.setScalar(size);
+// a great god enthroned in a city: at is the site being built, face the way they look; sages: who stands at each side
+export function greatGod(at, id, name, x, z, face, floor = 0, size = 1.85, sages = [-1, 1]) {
+  const o = { ...base, ...GREAT[id], seated: true }, whole = new THREE.Group(), ticks = [];
+  whole.position.set(x, floor, z); whole.rotation.y = face; whole.scale.setScalar(size);
+  const throne = buildThrone(id, o.glow, sweep);
+  whole.add(throne.group); ticks.push(...throne.ticks);
+  const seat = new THREE.Group(); seat.position.y = DAIS; whole.add(seat);     // the god, feet on the footstool
+  const g = new THREE.Group(); g.position.y = -SIT; seat.add(g);                // what goes with the upper body
   const geo = once('great-' + id, () => {
     const body = sculpt(o, true);
     if (!o.winged) return body;
     const m = maker(true); wings(m, o);
     return mergeGeometries([body, m.done()]);
   });
-  const body = new THREE.Mesh(geo, flesh());
+  const body = new THREE.Mesh(geo, flesh(true));
   body.castShadow = body.receiveShadow = true;
   body.frustumCulled = false;
-  g.add(body);
-  halo(g, 0, 2.3, -0.5, 2.6, o.glow, 0.22);
+  seat.add(body);
+  halo(g, 0, 2.3, -0.5, 2.6, o.glow, 0.2);
+  for (const s of sages) { // winged sages stand in service at the sides
+    const guard = new THREE.Mesh(figure(s < 0 ? 'eagle' : 'sage', 0), flesh(true)); // always the fine form: their wings are seen close
+    guard.position.set(s * 2.05, 0, 0.1); guard.rotation.y = -s * 0.42; guard.scale.setScalar(0.74);
+    guard.castShadow = guard.receiveShadow = true; guard.frustumCulled = false;
+    whole.add(guard);
+  }
   const shine = (color, strength) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(strength), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
   if (o.water) { // two streams pour from the shoulders, with fish swimming in them
     const flow = new THREE.ShaderMaterial({
@@ -538,24 +590,26 @@ export function greatGod(at, id, name, x, z, face, floor = 0, size = 1.85) {
       fragmentShader: 'uniform float uTime; varying vec3 vP; varying float vT; void main(){ float w = sin(vT * 60.0 - uTime * 6.0 + vP.x * 30.0) * 0.5 + 0.5; float w2 = sin(vT * 23.0 - uTime * 3.4 + vP.z * 40.0) * 0.5 + 0.5; vec3 c = mix(vec3(0.02, 0.35, 0.6), vec3(0.6, 1.0, 1.0), w * w2); gl_FragColor = vec4(c * 1.15, (0.42 + 0.4 * w * w2) * smoothstep(1.0, 0.86, vT)); }',
     });
     for (const s of [-1, 1]) {
-      const path = [[s * 0.22, 2.02, -0.02], [s * 0.55, 2.2, 0.06], [s * 0.82, 1.7, 0.16], [s * 0.72, 1.0, 0.22], [s * 0.95, 0.45, 0.3], [s * 0.8, 0.03, 0.4]];
-      const tube = sweep(path, (t) => 0.035 + 0.075 * t, 14, 70), along = new Float32Array(tube.attributes.position.count);
+      const path = [[s * 0.22, 2.02, -0.02], [s * 0.52, 2.19, 0.08], [s * 0.7, 1.75, 0.24], [s * 0.58, 1.2, 0.44], [s * 0.7, 0.76, 0.62], [s * 0.55, SIT + 0.02, 0.8]]; // down into the water round the throne
+      const tube = sweep(path, (t) => 0.03 + 0.055 * t, 14, 70), along = new Float32Array(tube.attributes.position.count);
       for (let i = 0; i < along.length; i++) along[i] = Math.floor(i / 15) / 70;
       tube.setAttribute('aT', new THREE.BufferAttribute(along, 1));
-      g.add(new THREE.Mesh(tube, flow));
+      const stream = new THREE.Mesh(tube, flow);
+      stream.renderOrder = 7; // seen through the clouds
+      g.add(stream);
       const curve = new THREE.CatmullRomCurve3(path.map((p) => V(...p)));
       const fishGeo = once('fish', () => mergeGeometries([new THREE.SphereGeometry(1, 10, 8).scale(0.022, 0.032, 0.085), new THREE.ConeGeometry(0.04, 0.06, 4).scale(0.25, 1, 1).rotateX(Math.PI / 2).translate(0, 0, -0.1)]));
       for (let i = 0; i < 4; i++) {
         const fish = new THREE.Mesh(fishGeo, new THREE.MeshStandardMaterial({ color: 0xd8e8e0, metalness: 0.8, roughness: 0.25, emissive: 0x1a5a5a }));
         g.add(fish);
-        ticks.push((t) => { const k = 1 - ((t * 0.11 + i / 4) % 1); curve.getPointAt(k * 0.92 + 0.03, fish.position); fish.position.z += 0.06 + 0.03 * k; fish.lookAt(fish.getWorldPosition(V(0, 0, 0)).add(curve.getTangentAt(k * 0.92 + 0.03).negate().applyQuaternion(g.quaternion))); });
+        ticks.push((t) => { const k = 1 - ((t * 0.11 + i / 4) % 1); curve.getPointAt(k * 0.92 + 0.03, fish.position); fish.position.z += 0.06 + 0.03 * k; fish.lookAt(fish.getWorldPosition(V(0, 0, 0)).add(curve.getTangentAt(k * 0.92 + 0.03).negate().applyQuaternion(whole.quaternion))); });
       }
     }
   }
   if (o.rays) { // rays of light rising from the shoulders
-    const mat = shine(0xffb03c, 2.4);
+    const mat = shine(0xff9a24, 1.45);
     for (const s of [-1, 1]) for (let k = 0; k < 4; k++) {
-      const a = 0.25 + k * 0.3, pts = Array.from({ length: 9 }, (_, i) => { const d = i * (0.13 - k * 0.006), wig = Math.sin(i * 2.2) * 0.045; return [s * (0.24 + Math.sin(a) * d + Math.cos(a) * wig), 2.02 + Math.cos(a) * d - Math.sin(a) * wig, -0.2]; });
+      const a = 0.25 + k * 0.3, pts = Array.from({ length: 9 }, (_, i) => { const d = i * (0.13 - k * 0.006), wig = Math.sin(i * 2.2) * 0.02; return [s * (0.24 + Math.sin(a) * d + Math.cos(a) * wig), 2.02 + Math.cos(a) * d - Math.sin(a) * wig, -0.2]; });
       const ray = new THREE.Mesh(sweep(pts, (t) => 0.026 * (1 - t) + 0.002, 8, 40), mat);
       g.add(ray);
       ticks.push((t) => ray.scale.setScalar(1 + 0.035 * Math.sin(t * 3 + k * 1.7 + s)));
@@ -571,13 +625,17 @@ export function greatGod(at, id, name, x, z, face, floor = 0, size = 1.85) {
     moon.position.set(0, 2.45, -0.4); moon.rotation.z = -Math.PI * 1.125; g.add(moon);
   }
   const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: label(name), transparent: true, depthWrite: false, fog: false }));
-  tag.scale.set(1.15, 1.15, 1); tag.position.set(0, (o.rays || o.weapons ? 3.35 : 3.12) + 0.2, 0);
-  g.add(tag);
-  const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 3.8, 10).translate(0, 1.9, 0), new THREE.MeshBasicMaterial({ visible: false }));
+  tag.scale.set(0.9, 0.9, 1); tag.position.set(0, o.rays || o.weapons || o.moonCrown ? 3.12 : 2.95, -0.25);
+  tag.renderOrder = 8; // the name is never lost in the clouds
+  seat.add(tag);
+  const hit = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 3.6, 12).rotateY(0.13).translate(0, 1.8, 0.2), new THREE.MeshBasicMaterial({ visible: false }));
   hit.userData.god = id;
-  g.add(hit);
-  at.group.add(g);
-  at.walls.round(x, z, 0.5 * size);
+  whole.add(hit);
+  at.group.add(whole);
+  const wide = (sages.length ? 2.2 : 1.75) * size;
+  // the people in the street walk round the throne and leave the sight of it open
+  (at.group.userData.keepOut ||= []).push([x, z, wide], [x + Math.sin(face) * 2.9 * size, z + Math.cos(face) * 2.9 * size, 1.5 * size]);
+  at.walls.round(x, z, 1.45 * size);
   at.picks.push(hit);
-  at.ticks.push((t) => { g.updateMatrixWorld(); ticks.forEach((f) => f(t)); });
+  at.ticks.push((t) => { whole.updateMatrixWorld(); ticks.forEach((f) => f(t)); });
 }
