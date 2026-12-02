@@ -1,13 +1,13 @@
 // Exoplanets: six scenes. Pictures are artist's impressions; the sizes, orbits and facts are what astronomers have measured.
 import * as THREE from 'three';
-import { clamp, sstep, lerp, ease, rng, col, glow, raySprite, cloud, unitDir, planet } from '../kit.js';
+import { clamp, sstep, lerp, ease, rng, col, glow, raySprite, cloud, unitDir, planet, skin } from '../kit.js';
 import { SCENE_BUILDERS as SCENES } from './science-genesis-quran.js';
 import { gasGiant, starfield } from './missions-apollo-voyager-cassini.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const C = (h) => new THREE.Color(h);
 const zk = (camera, k = 1.7) => (camera.aspect < 1 ? k : 1);
-const star = (rad, base, seed = 5) => { const s = planet(rad, { mode: 1, seed, base }); s.u.uLava.value = 1; s.atm.visible = false; s.sun.set(0, 0, 1); return s; };
+const star = (rad, base, seed = 5) => { const s = planet(rad, { mode: 1, seed, base, photo: 'sun' }); s.u.uLava.value = 1; s.atm.visible = false; s.sun.set(0, 0, 1); return s; };
 const AI = 'Artist’s impression';
 
 SCENES.transit = (c) => {
@@ -69,7 +69,7 @@ SCENES.trappist = (c) => {
   const cols = [0xc89a78, 0xd8b890, 0x7aa0d0, 0x9ac088, 0x8aa8e0, 0xc8d8f0, 0xa89090];
   const rad = [2.8, 3.8, 5.4, 7.0, 9.2, 11.6, 15.5], sz = [0.5, 0.5, 0.42, 0.55, 0.6, 0.65, 0.4];
   const orb = (rr, op) => { const pts = []; for (let i = 0; i <= 120; i++) pts.push(Math.cos(i / 120 * 6.283) * rr, 0, Math.sin(i / 120 * 6.283) * rr); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); return new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x6a80d8, transparent: true, opacity: op, blending: THREE.AdditiveBlending })); };
-  const worlds = rad.map((rr, i) => { scene.add(orb(rr, 0.28)); const m = new THREE.Mesh(new THREE.SphereGeometry(sz[i], 28, 20), new THREE.MeshStandardMaterial({ color: cols[i], roughness: 0.9 })); scene.add(m); return { m, rr, w: 1.1 / Math.pow(rr, 1.5) * 5, a: i * 1.3 }; });
+  const worlds = rad.map((rr, i) => { scene.add(orb(rr, 0.28)); const m = new THREE.Mesh(new THREE.SphereGeometry(sz[i], 28, 20), new THREE.MeshStandardMaterial({ color: cols[i], roughness: 0.9 })); scene.add(m); skin(m, ['moon', 'venus', 'mercury', 'moon', 'venus', 'mercury', 'moon'][i], cols[i], 1.7); return { m, rr, w: 1.1 / Math.pow(rr, 1.5) * 5, a: i * 1.3 }; });
   const merc = orb(20, 0.55); merc.material.color.set(0xffd890); scene.add(merc);
   const mg = glow(0xffd890, 1.2, 0, 1.4); mg.position.set(20, 0, 0); scene.add(mg);
   let sh = false;
@@ -88,7 +88,7 @@ SCENES.kepler452 = (c) => {
   scene.background = C(0x010208); starfield(scene, 1200, 500);
   const L = new THREE.DirectionalLight(0xfff0d8, 3); L.position.set(-20, 6, 12); scene.add(L, new THREE.AmbientLight(0x202838, 0.5));
   const sg = glow(0xffe8b8, 60, 0.6, 1.6); sg.position.set(-40, 6, -30); scene.add(sg);
-  const E = planet(2, { seed: 6 }); E.sun.set(-1, 0.3, 0.5); E.root.position.set(-5, 0, 0); scene.add(E.root);
+  const E = planet(2, { seed: 6, photo: 'earth', lights: true }); E.sun.set(-1, 0.3, 0.5); E.root.position.set(-5, 0, 0); scene.add(E.root);
   const K = planet(3.2, { seed: 17 }); K.u.uOcean.value = 0.35; K.u.uGreen.value = 0.15; K.u.uCloud.value = 0.55; K.sun.set(-1, 0.3, 0.5); K.atm.material.uniforms.uColor.value.set(0.7, 0.8, 1); K.root.position.set(5.5, 0, 0); scene.add(K.root);
   let sh = false;
   return (p, t) => {
@@ -107,7 +107,7 @@ SCENES.hotjupiter = (c) => {
   // 1. a hot Jupiter, glowing on its star-facing side
   const A = new THREE.Group(); A.position.x = -42; scene.add(A);
   const sA = glow(0xfff0d0, 50, 0.7, 1.8); sA.position.set(-14, 2, -8); A.add(sA);
-  const hj = gasGiant(5, ['#e8a070', '#ffd0a0', '#c86a3a', '#f0b080', '#a04a28'], 5); A.add(hj.g); const hglow = glow(0xff6a30, 15, 0.45, 1.6); A.add(hglow);
+  const hj = gasGiant(5, ['#e8a070', '#ffd0a0', '#c86a3a', '#f0b080', '#a04a28'], 5); A.add(hj.g); skin(hj.mesh, 'jupiter', 0xff9a6a, 1.2); const hglow = glow(0xff6a30, 15, 0.45, 1.6); A.add(hglow);
   const dl = new THREE.DirectionalLight(0xfff0d8, 3); dl.position.set(-20, 4, 6); scene.add(dl);
   // 2. a lava world
   const B = new THREE.Group(); B.position.x = 0; scene.add(B);

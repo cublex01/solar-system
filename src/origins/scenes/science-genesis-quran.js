@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import {
   clamp, sstep, lerp, ease, rng, col, glow, raySprite, puff, cloud, unitDir, skyDome, sea, terrain, forest, animal,
-  glowMat, figure, column, planet, fbm2, softBeam,
+  glowMat, figure, column, planet, fbm2, softBeam, skin,
 } from '../kit.js';
 import { genesisSky, genesisSea, leafyForest, meadow, greatTree, river, bird, swimmer, splash, aura, blend, arc } from './genesis-look.js';
 import { spaceSky, heavensVolume, geometricFloor, peak, springs, datePalm, crackedGround, mudPool, nearPath } from './quran-look.js';
@@ -176,6 +176,7 @@ SCENES.solarbirth = (c) => {
   const plan = [];
   [[3.2, 0.22, 0x9a8a7a], [4.8, 0.3, 0xd8b890], [6.5, 0.34, 0x3a7ad0], [8.2, 0.26, 0xc65a3a], [11, 0.75, 0xd8b088], [13.6, 0.6, 0xc8c0a0]].forEach(([rr, s, cc], i) => {
     const m = new THREE.Mesh(new THREE.SphereGeometry(s, 24, 16), new THREE.MeshStandardMaterial({ color: cc, roughness: 0.9 }));
+    skin(m, ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn'][i]);
     scene.add(m); plan.push({ m, rr, th: r() * 6.28, w: 2.2 / Math.pow(rr, 1.5) * 3, at: 0.55 + i * 0.05 });
   });
   scene.add(new THREE.AmbientLight(0x222a40, 0.6));
@@ -485,8 +486,8 @@ SCENES.humans = (c) => {
   const sparks = cloud(120, (i, o) => { o.x = o.y = o.z = 0; }, { size: 0.09, color: 0xffb060 }); G.add(sparks);
   const sd = Array.from({ length: 120 }, () => ({ o: r(), x: (r() - 0.5), z: (r() - 0.5), sp: 0.3 + r() * 0.5 }));
   // Earth from orbit, with the lights of cities
-  const E = planet(2.5, { seed: 6 }); E.u.uCity.value = 1; E.sun.set(-1, 0.3, 0.6); S.add(E.root); S.add(stars(S, 1500, 280));
-  const Mo = planet(0.55, { mode: 1, seed: 2, base: 0x9a9690 }); Mo.atm.visible = false; Mo.sun.set(-1, 0.3, 0.6); Mo.root.position.set(8, 1.2, -4); S.add(Mo.root);
+  const E = planet(2.5, { seed: 6, photo: 'earth', lights: true }); E.sun.set(-1, 0.3, 0.6); S.add(E.root); S.add(stars(S, 1500, 280));
+  const Mo = planet(0.55, { mode: 1, seed: 2, base: 0x9a9690, photo: 'moon' }); Mo.atm.visible = false; Mo.sun.set(-1, 0.3, 0.6); Mo.root.position.set(8, 1.2, -4); S.add(Mo.root);
   scene.fog = null;
   let shimmer = false;
   return (p, t) => {
@@ -667,6 +668,7 @@ SCENES.lightsday = (c) => {
   const sunS = sunSprite(w, scene);
   const moon = glow(0xcfe0ff, 90, 0, 1), moonDisc = new THREE.Mesh(new THREE.SphereGeometry(13, 40, 28), new THREE.MeshBasicMaterial({ color: 0xdde6f2, fog: false }));
   scene.add(moon, moonDisc);
+  skin(moonDisc, 'moon', 0xffffff, 1.5);
   // the stars that stand out, flaring into view as night falls, and now and then a falling one
   const r = rng(71), bright = Array.from({ length: 46 }, () => { const s = raySprite(r() > 0.5 ? 0xcfe0ff : 0xffe6c0, 7 + r() * 12, 0), a = (r() - 0.5) * 2.4; s.position.set(Math.sin(a) * 440, 40 + r() * 240, -Math.cos(a) * 440); s.userData = { o: r() * 6, at: r() }; scene.add(s); return s; });
   const shooter = cloud(60, () => {}, { size: 1.6, color: 0xffffff, op: 0 }); scene.add(shooter);
@@ -827,7 +829,7 @@ SCENES.splitcosmos = (c) => {
   scene.add(shell);
   const orb = glow(0xfff2cc, 5, 1, 2), orb2 = glow(0xfff6e0, 2.4, 1, 3);
   scene.add(orb, orb2);
-  const E = planet(0.9, { seed: 9 }); E.sun.set(-1, 0.3, 0.6); E.u.uCloud.value = 0.5; E.root.visible = false; scene.add(E.root);
+  const E = planet(0.9, { seed: 9, photo: 'earth' }); E.sun.set(-1, 0.3, 0.6); E.u.uCloud.value = 0.5; E.root.visible = false; scene.add(E.root);
   const flash = glow(0xffffff, 60, 0, 2); scene.add(flash);
   const sky = spaceSky(); sky.u.uStars.value = 0.55; scene.add(sky.mesh);
   const nr = rng(117), nebula = Array.from({ length: 46 }, (_, i) => { const v = {}; unitDir(nr, v); const q = puff([0x5a3a9a, 0x2a5aa8, 0xa84a6a, 0xc8804a][i % 4], 1, 0); q.material.blending = THREE.AdditiveBlending; q.userData = { x: v.x, y: v.y * 0.55, z: v.z, far: 7 + nr() * 17, wide: 6 + nr() * 11 }; scene.add(q); return q; });

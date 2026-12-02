@@ -119,3 +119,5 @@ python solar-system/serve.py 8780 --allow-save
 
 Photo-real planet maps live in `textures/` (see `textures/README.md` for credits and licence: CC BY 4.0, Solar System
 Scope). They are optional: any missing file falls back to a painted texture generated in code.
+The Origins animations use the same maps. Worlds nobody has photographed (the young Earth, exoplanets, Pluto) are still
+painted, with the real cloud, crater and Sun maps laid over them for detail.

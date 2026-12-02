@@ -1,7 +1,7 @@
 // More creation stories, pass two: Egyptian, Babylonian and Aboriginal Australian (the Dreaming).
 // Deities and ancestral beings appear only as light, symbols and the shapes of the land.
 import * as THREE from 'three';
-import { clamp, sstep, lerp, ease, rng, col, glow, raySprite, puff, cloud, unitDir, column, fbm2 } from '../kit.js';
+import { clamp, sstep, lerp, ease, rng, col, glow, raySprite, puff, cloud, unitDir, column, fbm2, skin } from '../kit.js';
 import { SCENE_BUILDERS as SCENES, sunSprite, landscape, tick, world } from './science-genesis-quran.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -148,7 +148,8 @@ SCENES.tiamatsky = (c) => {
   const { scene, camera } = c;
   const { w, F } = landscape(c, { mount: 1.0, seed: 8 });
   const sunS = sunSprite(w, scene);
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(5, 24, 16), new THREE.MeshBasicMaterial({ color: 0xe8efff })), mg = glow(0xdfe8ff, 34, 0.5, 1.4); scene.add(moon, mg);
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(5, 24, 16), new THREE.MeshBasicMaterial({ color: 0xe8efff, fog: false })), mg = glow(0xdfe8ff, 34, 0.5, 1.4); scene.add(moon, mg);
+  skin(moon, 'moon', 0xffffff, 2.2);
   const r = rng(47), sky = stars(scene, 800, 400);
   let sh = false;
   return (p, t) => {

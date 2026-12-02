@@ -358,6 +358,25 @@ export function column(color = 0xfff0c0, h = 3, r = 0.3, k = 1) {
   return { root: g, mat: m, core, base, setOp(v) { m.uniforms.uOp.value = v; core.material.opacity = 0.16 * v; base.material.opacity = 0.2 * v; g.visible = v > 0.01; } };
 }
 
+// ---------- the real photo maps (the same ones the 3D solar system uses) ----------
+const PHOTOS = {};
+const PHOTO_SETS = { earth: ['earth.jpg', 'earth_night.jpg', 'earth_clouds.jpg'], moon: ['moon.jpg'], mars: ['mars.jpg'], sun: ['sun.jpg'] };
+// resolves to the texture, or null if the file is missing (the painted version then stays)
+export function photoTex(file) {
+  if (!PHOTOS[file]) {
+    PHOTOS[file] = new Promise((resolve) => new THREE.TextureLoader().load(`textures/${file}`, (t) => {
+      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = THREE.RepeatWrapping; resolve(t);
+    }, undefined, () => resolve(null)));
+  }
+  return PHOTOS[file];
+}
+export function preloadPhotos() { [...Object.values(PHOTO_SETS).flat(), 'mercury.jpg', 'venus.jpg', 'jupiter.jpg', 'saturn.jpg', 'saturn_ring.png'].forEach(photoTex); }
+// lay a photo map over a plain sphere (tint colours it for worlds that have no photo of their own)
+export function skin(mesh, file, tint = 0xffffff, bright = 1) {
+  photoTex(`${file}.jpg`).then((t) => { if (!t) return; mesh.material.map = t; mesh.material.color.set(tint).multiplyScalar(bright); mesh.material.needsUpdate = true; });
+  return mesh;
+}
+
 // ---------- shader planet ----------
 const NOISE = `
 float h13(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
@@ -365,22 +384,64 @@ float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(mix(h13(i),h13(i+vec3(1,0,0)),f.x),mix(h13(i+vec3(0,1,0)),h13(i+vec3(1,1,0)),f.x),f.y),
             mix(mix(h13(i+vec3(0,0,1)),h13(i+vec3(1,0,1)),f.x),mix(h13(i+vec3(0,1,1)),h13(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.03+7.1;a*=.5;}return s;}`;
-export function planet(r = 1, { seed = 1, mode = 0, base = 0x8a8478 } = {}) {
+// photo: 'earth', 'moon' or 'mars' draws the real map ('sun' is a star, coloured by base); lights shows the cities on the night side.
+// Worlds with no photo are painted, with real cloud or crater maps laid over for texture.
+export function planet(r = 1, { seed = 1, mode = 0, base = 0x8a8478, photo = null, lights = false } = {}) {
   const u = {
     uSun: { value: new THREE.Vector3(1, 0.3, 0.6) }, uLava: { value: 0 }, uOcean: { value: 1 }, uGreen: { value: 1 }, uCity: { value: 0 },
-    uDust: { value: 0 }, uCloud: { value: 0.6 }, uTime: { value: 0 }, uMode: { value: mode }, uSeed: { value: seed }, uBase: { value: col(base) },
+    uDust: { value: 0 }, uCloud: { value: 0.6 }, uTime: { value: 0 }, uMode: { value: photo === 'sun' ? 2 : photo && photo !== 'earth' ? 1 : mode }, uSeed: { value: seed }, uBase: { value: col(base) },
+    uPhoto: { value: 0 }, uDay: { value: null }, uNight: { value: null }, uClouds: { value: null },
+    uDetail: { value: 0 }, uDetailMap: { value: null },
   };
+  if (lights) u.uCity.value = 1;
+  if (photo) {
+    Promise.all(PHOTO_SETS[photo].map(photoTex)).then((maps) => {
+      if (maps.some((m) => !m)) return;
+      [u.uDay.value, u.uNight.value, u.uClouds.value] = [maps[0], maps[1] || null, maps[2] || null];
+      u.uPhoto.value = 1;
+    });
+  } else {
+    photoTex(mode > 0.5 ? 'moon.jpg' : 'earth_clouds.jpg').then((t) => { if (t) { u.uDetailMap.value = t; u.uDetail.value = 1; } });
+  }
   const m = new THREE.ShaderMaterial({
     uniforms: u,
-    vertexShader: 'varying vec3 vP,vN; void main(){ vP=position; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `uniform vec3 uSun,uBase; uniform float uLava,uOcean,uGreen,uCity,uDust,uCloud,uTime,uMode,uSeed; varying vec3 vP,vN;
+    vertexShader: 'varying vec3 vP,vN,vW; varying vec2 vU; void main(){ vP=position; vU=uv; vW=(modelMatrix*vec4(position,1.)).xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `uniform vec3 uSun,uBase; uniform float uLava,uOcean,uGreen,uCity,uDust,uCloud,uTime,uMode,uSeed,uPhoto,uDetail; uniform sampler2D uDay,uNight,uClouds,uDetailMap; varying vec3 vP,vN,vW; varying vec2 vU;
 ${NOISE}
 void main(){
   vec3 p=normalize(vP); vec3 N=normalize(vN);
   float dif=max(dot(N,normalize(uSun)),0.); float lit=dif*.95+.04;
+  if(uPhoto>.5 && uMode>1.5){
+    vec3 k=vec3(.3,.6,.1);
+    float a=dot(texture2D(uDay,vec2(vU.x+uTime*.0025,vU.y)).rgb,k), b=dot(texture2D(uDay,vec2(vU.x*2.-uTime*.004,vU.y)).rgb,k);
+    float g=a*.65+b*.35, limb=pow(max(dot(N,normalize(cameraPosition-vW)),0.),.45);
+    gl_FragColor=vec4(uBase*(.22+g*g*5.5)*(.45+.75*limb),1.); return;
+  }
+  if(uPhoto>.5){
+    vec3 L=normalize(uSun); float nd=dot(N,L), soft=smoothstep(-.12,.45,nd)*(.35+.65*max(nd,0.));
+    vec3 day=texture2D(uDay,vU).rgb;
+    if(uMode>.5){ gl_FragColor=vec4(day*(soft*1.25+.03),1.); return; }
+    float water=smoothstep(.004,.035,day.b-max(day.r,day.g));
+    // the far future: seas shrink to bare seabed, green turns to desert
+    float dry=1.-uOcean, nz=fbm(p*5.+3.);
+    float gone=water*smoothstep(nz-.07,nz+.07,dry*1.1);
+    day=mix(day,mix(vec3(.2,.13,.07),vec3(.42,.3,.18),fbm(p*11.)),gone); water*=1.-gone;
+    float lum=dot(day,vec3(.3,.6,.1));
+    day=mix(day,vec3(.4,.25,.12)*(.55+lum*2.4),(1.-water)*(1.-uGreen)*.8);
+    day=mix(day,vec3(.12,.09,.07),uDust*.85);
+    vec3 c=day*(soft*1.3+.015);
+    vec3 V=normalize(cameraPosition-vW);
+    c+=vec3(1.,.95,.85)*pow(max(dot(reflect(-L,N),V),0.),70.)*water*max(nd,0.)*.75;
+    float cl=texture2D(uClouds,vec2(vU.x+uTime*.0012,vU.y)).r*clamp(uCloud*1.5,0.,1.);
+    cl=max(cl,smoothstep(.45,.75,fbm(p*3.+vec3(uTime*.015,0.,0.)))*clamp((uCloud-.62)*2.6,0.,.9));
+    c=mix(c,vec3(1.)*(soft*1.15+.015),clamp(cl,0.,1.));
+    c+=texture2D(uNight,vU).rgb*smoothstep(.1,-.15,nd)*uCity*1.7*(1.-cl*.75)*(1.-uDust);
+    gl_FragColor=vec4(c,1.); return;
+  }
   if(uMode>.5){
     float n=fbm(p*5.+uSeed), c=fbm(p*14.+uSeed*3.);
     vec3 cc=uBase*(.5+.7*n)*(.8+.4*c);
+    if(uDetail>.5) cc*=.3+3.2*texture2D(uDetailMap,vU).g;
     float crack=pow(1.-abs(2.*fbm(p*4.+uSeed+9.)-1.),7.);
     vec3 lav=vec3(.05,.02,.015)+vec3(2.4,.7,.12)*(crack*1.1+.15);
     cc=mix(cc*lit,lav*(.5+.6*lit),uLava);
@@ -398,6 +459,7 @@ void main(){
   surf=mix(surf,vec3(.12,.09,.07),uDust*.85);
   vec3 c=surf*lit;
   float cl=smoothstep(.52,.8,fbm(p*3.+vec3(uTime*.015,0.,0.)));
+  if(uDetail>.5) cl=clamp(texture2D(uDetailMap,vec2(vU.x+uTime*.0012+uSeed*.137,vU.y)).r*1.35,0.,1.);
   c=mix(c,vec3(1.)*(lit*1.05+.03),cl*uCloud);
   float city=smoothstep(.7,.88,fbm(p*30.))*coast*smoothstep(.25,.0,dif)*uCity*(1.-cl*uCloud);
   c+=vec3(1.5,1.0,.5)*city*1.7;
@@ -414,6 +476,7 @@ void main(){
     vertexShader: 'varying vec3 vN,vV; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); vN=normalize(mat3(modelMatrix)*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }',
     fragmentShader: 'uniform vec3 uSun,uColor; uniform float uK; varying vec3 vN,vV; void main(){ vec3 n=normalize(vN); float f=pow(1.-max(dot(normalize(vN),normalize(vV)),0.),3.); float d=smoothstep(-.3,.6,dot(n,normalize(uSun))); gl_FragColor=vec4(uColor*uK*f*(.25+d),f*uK*.9); }',
   }));
+  if (photo === 'earth') atm.material.uniforms.uK.value = 0.72;
   const root = new THREE.Group();
   root.add(mesh, atm);
   return { root, mesh, atm, u, sun: u.uSun.value };

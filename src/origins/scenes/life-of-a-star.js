@@ -32,7 +32,7 @@ SCENES.nebulacollapse = (c) => {
 SCENES.starignites = (c) => {
   const { scene, camera } = c;
   scene.background = C(0x010208); starfield(scene, 1200, 500);
-  const star = planet(1, { mode: 1, seed: 9, base: 0xffd890 }); star.u.uLava.value = 1; star.atm.visible = false; star.sun.set(0, 0, 1); scene.add(star.root);
+  const star = planet(1, { mode: 1, seed: 9, base: 0xffd890, photo: 'sun' }); star.u.uLava.value = 1; star.atm.visible = false; star.sun.set(0, 0, 1); scene.add(star.root);
   const halo = glow(0xfff0d0, 1, 0, 2), rays = raySprite(0xffe8c0, 1, 0), flash = glow(0xffffff, 40, 0, 2.4); scene.add(halo, rays, flash);
   const r = rng(23), N = 3000, base = [];
   const disc = cloud(N, (i, o) => { const rr = 3 + Math.pow(r(), 0.7) * 16, th = r() * 6.283; base.push({ rr, th, y: (r() - 0.5) * 0.4, w: 0.9 / Math.pow(rr, 0.9), v: 0.5 + r() }); o.x = o.y = o.z = 0; o.r = 1; o.g = 0.7; o.b = 0.5; }, { size: 0.3, vc: true, op: 0.7 });
@@ -58,7 +58,7 @@ SCENES.starignites = (c) => {
 SCENES.mainsequence = (c) => {
   const { scene, camera } = c;
   scene.background = C(0x010208); starfield(scene, 1200, 500);
-  const mk = (rad, base, x, tint, size) => { const s = planet(rad, { mode: 1, seed: 5 + x, base }); s.u.uLava.value = 1; s.atm.visible = false; s.sun.set(0, 0, 1); s.root.position.set(x, 0, 0); scene.add(s.root); const g = glow(tint, size, 0.55, 1.4); g.position.set(x, 0, 0); scene.add(g); return { s, g }; };
+  const mk = (rad, base, x, tint, size) => { const s = planet(rad, { mode: 1, seed: 5 + x, base, photo: 'sun' }); s.u.uLava.value = 1; s.atm.visible = false; s.sun.set(0, 0, 1); s.root.position.set(x, 0, 0); scene.add(s.root); const g = glow(tint, size, 0.55, 1.4); g.position.set(x, 0, 0); scene.add(g); return { s, g }; };
   const dwarf = mk(1.2, 0xff6a3a, -18, 0xff5a30, 7), sun = mk(2.6, 0xffd070, 0, 0xffd890, 13), blue = mk(6.5, 0x9ac0ff, 22, 0x8ab8ff, 30);
   const labels = ['Red dwarf: lives for trillions of years', 'Sun-like star: about ten billion years', 'Massive star: only a few million years'];
   let sh = false;
@@ -76,7 +76,7 @@ SCENES.mainsequence = (c) => {
 SCENES.giantstar = (c) => {
   const { scene, camera } = c;
   scene.background = C(0x010104); starfield(scene, 1200, 500);
-  const S = planet(1, { mode: 1, seed: 5, base: 0xff6a30 }); S.u.uLava.value = 1; S.atm.visible = false; S.sun.set(0, 0, 1); scene.add(S.root);
+  const S = planet(1, { mode: 1, seed: 5, base: 0xff6a30, photo: 'sun' }); S.u.uLava.value = 1; S.atm.visible = false; S.sun.set(0, 0, 1); scene.add(S.root);
   const halo = glow(0xff5a20, 1, 0.5, 1.4); scene.add(halo);
   const layers = [[1.0, 0xffe8c0, 'Iron'], [1.5, 0xffb060, 'Silicon and sulphur'], [2.0, 0xff7a40, 'Oxygen and neon'], [2.6, 0xe0445a, 'Carbon'], [3.3, 0xa03a9a, 'Helium'], [4.0, 0x4a5ac8, 'Hydrogen']].map(([rr, cc, name]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(rr, 40, 28), new THREE.MeshBasicMaterial({ color: col(cc, 0.9), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide })); scene.add(m); return { m, name, rr }; });
   const cut = new THREE.Mesh(new THREE.CircleGeometry(4.2, 64), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0 })); cut.position.z = 0.05; scene.add(cut);

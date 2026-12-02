@@ -1,6 +1,6 @@
 // Space missions: Apollo 11, Voyager and Cassini. Stylised, not to scale: the facts are real, the geometry is schematic.
 import * as THREE from 'three';
-import { clamp, sstep, lerp, ease, rng, col, glow, raySprite, puff, cloud, unitDir, skyDome, sea, planet, fbm2, figure } from '../kit.js';
+import { clamp, sstep, lerp, ease, rng, col, glow, raySprite, puff, cloud, unitDir, skyDome, sea, planet, fbm2, figure, photoTex, skin } from '../kit.js';
 import { SCENE_BUILDERS as SCENES } from './science-genesis-quran.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -28,21 +28,23 @@ function bandTexture(stops, seed, spot) {
   if (spot) { const g = x.createRadialGradient(360, 150, 2, 360, 150, 26); g.addColorStop(0, spot); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.beginPath(); x.ellipse(360, 150, 34, 18, 0, 0, 6.3); x.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-function gasGiant(r, stops, seed, spot) {
+function gasGiant(r, stops, seed, spot, photo) {
   const g = new THREE.Group();
   const m = new THREE.Mesh(new THREE.SphereGeometry(r, 64, 48), new THREE.MeshStandardMaterial({ map: bandTexture(stops, seed, spot), roughness: 1, metalness: 0 }));
   g.add(m);
+  if (photo) photoTex(`${photo}.jpg`).then((t) => { if (t) { m.material.map = t; m.material.needsUpdate = true; } });
   const atm = new THREE.Mesh(new THREE.SphereGeometry(r * 1.025, 48, 32), new THREE.ShaderMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, uniforms: { uC: { value: col(0xffe8c0, 0.7) } }, vertexShader: 'varying vec3 vN,vV; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }', fragmentShader: 'uniform vec3 uC; varying vec3 vN,vV; void main(){ float f=pow(1.-max(dot(normalize(vN),normalize(vV)),0.),3.); gl_FragColor=vec4(uC*f,f*.6); }' }));
   g.add(atm);
   return { g, mesh: m };
 }
-function ringMesh(inner, outer) {
+function ringMesh(inner, outer, photo) {
   const m = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 160, 1), new THREE.ShaderMaterial({
-    transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { uRi: { value: inner / outer } },
+    transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { uRi: { value: inner / outer }, uTex: { value: null }, uPhoto: { value: 0 } },
     vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: 'uniform float uRi; varying vec2 vU; void main(){ float r=length(vU-.5)*2.; float t=(r-uRi)/(1.-uRi); float b=.5+.5*sin(t*70.)*sin(t*27.+1.2); float gap=smoothstep(.0,.03,abs(t-.62)-.03); float a=smoothstep(0.,.05,t)*smoothstep(1.,.93,t)*(.35+.6*b)*(.25+.75*gap); vec3 c=mix(vec3(.62,.55,.42),vec3(.9,.82,.66),b); gl_FragColor=vec4(c,a*.85); }',
+    fragmentShader: 'uniform float uRi,uPhoto; uniform sampler2D uTex; varying vec2 vU; void main(){ float r=length(vU-.5)*2.; float t=(r-uRi)/(1.-uRi); if(uPhoto>.5){ if(t<0.||t>1.) discard; vec4 s=texture2D(uTex,vec2(t,.5)); gl_FragColor=vec4(s.rgb*1.1,s.a); return; } float b=.5+.5*sin(t*70.)*sin(t*27.+1.2); float gap=smoothstep(.0,.03,abs(t-.62)-.03); float a=smoothstep(0.,.05,t)*smoothstep(1.,.93,t)*(.35+.6*b)*(.25+.75*gap); vec3 c=mix(vec3(.62,.55,.42),vec3(.9,.82,.66),b); gl_FragColor=vec4(c,a*.85); }',
   }));
   m.rotation.x = -Math.PI / 2;
+  if (photo) photoTex('saturn_ring.png').then((t) => { if (t) { m.material.uniforms.uTex.value = t; m.material.uniforms.uPhoto.value = 1; } });
   return m;
 }
 function probe(scale = 1) {
@@ -121,8 +123,8 @@ SCENES.apolloLaunch = (c) => {
 SCENES.apolloTrans = (c) => {
   const { scene, camera } = c;
   scene.background = C(0x010208); stars(scene); sunLight(scene);
-  const E = planet(3.4, { seed: 6 }); E.sun.set(-1, 0.3, 0.6); E.root.position.set(-15, 0, 0); scene.add(E.root);
-  const M = planet(1.0, { mode: 1, seed: 2, base: 0x9a9690 }); M.atm.visible = false; M.sun.set(-1, 0.3, 0.6); M.root.position.set(17, 1, -3); scene.add(M.root);
+  const E = planet(3.4, { seed: 6, photo: 'earth', lights: true }); E.sun.set(-1, 0.3, 0.6); E.root.position.set(-15, 0, 0); scene.add(E.root);
+  const M = planet(1.0, { mode: 1, seed: 2, base: 0x9a9690, photo: 'moon' }); M.atm.visible = false; M.sun.set(-1, 0.3, 0.6); M.root.position.set(17, 1, -3); scene.add(M.root);
   const curve = new THREE.CatmullRomCurve3([V(-11.5, 0, 0), V(-4, 3.5, 2), V(8, 3, 2), V(17, 3.4, 1), V(20, 0.4, -4), V(14, -3.4, -6), V(2, -3, -2), V(-9, -0.5, 1)]);
   const lp = curve.getPoints(220), line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(lp), new THREE.LineBasicMaterial({ color: 0x9ad8ff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending })); scene.add(line);
   const ship = glow(0xfff0c0, 1.3, 1, 2), trail = cloud(70, () => {}, { size: 0.2, color: 0xffe0a0, op: 0.7 }); scene.add(ship, trail);
@@ -144,7 +146,7 @@ SCENES.apolloLanding = (c) => {
   scene.background = C(0x000000); stars(scene, 1800, 400);
   const d = new THREE.DirectionalLight(0xfff4e0, 3.2); d.position.set(30, 18, 10); scene.add(d, new THREE.AmbientLight(0x303848, 0.35));
   const L = lunarTerrain(4); scene.add(L.mesh);
-  const E = planet(4, { seed: 6 }); E.sun.set(-1, 0.2, 0.8); E.root.position.set(-60, 55, -150); scene.add(E.root);
+  const E = planet(4, { seed: 6, photo: 'earth', lights: true }); E.sun.set(-1, 0.2, 0.8); E.root.position.set(-60, 55, -150); scene.add(E.root);
   const lm = lander(1); scene.add(lm);
   const flame = glow(0xfff0c0, 6, 0, 2), plume = new THREE.Mesh(new THREE.ConeGeometry(0.5, 4, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe8c0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); plume.rotation.x = Math.PI; scene.add(flame, plume);
   const dust = cloud(300, () => {}, { size: 0.35, color: 0xb8b4ac, op: 0.5 }); scene.add(dust);
@@ -172,7 +174,7 @@ SCENES.apolloHome = (c) => {
   A.add(stars(scene, 1500, 400));
   const d = new THREE.DirectionalLight(0xfff4e0, 3.2); d.position.set(26, 14, 14); A.add(d, new THREE.AmbientLight(0x303848, 0.4));
   const L = lunarTerrain(11); A.add(L.mesh);
-  const E = planet(4, { seed: 6 }); E.sun.set(-1, 0.2, 0.8); E.root.position.set(-55, 45, -130); A.add(E.root);
+  const E = planet(4, { seed: 6, photo: 'earth', lights: true }); E.sun.set(-1, 0.2, 0.8); E.root.position.set(-55, 45, -130); A.add(E.root);
   const lm = lander(1); lm.position.set(-6, L.hf(-6, -4), -4); A.add(lm);
   const fy = L.hf(4, 2);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.6, 5), new THREE.MeshStandardMaterial({ color: 0xcccccc })); pole.position.set(4, fy + 1.3, 2); A.add(pole);
@@ -238,10 +240,10 @@ SCENES.voyGiants = (c) => {
   const J = new THREE.Group(), S = new THREE.Group(); scene.add(J, S);
   scene.background = C(0x010208); J.add(stars(scene, 1400, 400));
   sunLight(scene, 3);
-  const jup = gasGiant(8, ['#d9b48a', '#f4e2c4', '#b8825a', '#e9cfa6', '#c89a70', '#8a5a3a'], 3, 'rgba(190,70,40,0.85)'); jup.g.position.set(-3, 0, -6); J.add(jup.g);
-  const io = new THREE.Mesh(new THREE.SphereGeometry(0.9, 32, 24), new THREE.MeshStandardMaterial({ color: 0xe8d078, roughness: 1, emissive: 0x2a2008 })); J.add(io);
+  const jup = gasGiant(8, ['#d9b48a', '#f4e2c4', '#b8825a', '#e9cfa6', '#c89a70', '#8a5a3a'], 3, 'rgba(190,70,40,0.85)', 'jupiter'); jup.g.position.set(-3, 0, -6); J.add(jup.g);
+  const io = new THREE.Mesh(new THREE.SphereGeometry(0.9, 32, 24), new THREE.MeshStandardMaterial({ color: 0xe8d078, roughness: 1, emissive: 0x2a2008 })); J.add(io); skin(io, 'moon', 0xf0d870, 2.4);
   const volc = glow(0xa8c8ff, 1.6, 0, 1.8); J.add(volc);
-  const sat = gasGiant(6.5, ['#e6d29c', '#f2e6c2', '#c8b078', '#d8c48a'], 8); S.add(sat.g); const rg = ringMesh(8.2, 15); rg.rotation.x = -Math.PI / 2 + 0.45; S.add(rg); S.position.set(0, 0, 0);
+  const sat = gasGiant(6.5, ['#e6d29c', '#f2e6c2', '#c8b078', '#d8c48a'], 8, null, 'saturn'); S.add(sat.g); const rg = ringMesh(8.2, 15, true); rg.rotation.x = -Math.PI / 2 + 0.45; S.add(rg); S.position.set(0, 0, 0);
   const ship = probe(0.9); scene.add(ship);
   let sh = false;
   return (p, t) => {
@@ -300,8 +302,8 @@ SCENES.voyInter = (c) => {
 SCENES.casSaturn = (c) => {
   const { scene, camera } = c;
   scene.background = C(0x010208); stars(scene, 1500, 400); sunLight(scene, 3);
-  const sat = gasGiant(8, ['#e6d29c', '#f2e6c2', '#c8b078', '#d8c48a', '#b89c64'], 8); sat.g.rotation.z = 0.45; scene.add(sat.g);
-  const rg = ringMesh(10.5, 19); rg.rotation.x = -Math.PI / 2 + 0.45; scene.add(rg);
+  const sat = gasGiant(8, ['#e6d29c', '#f2e6c2', '#c8b078', '#d8c48a', '#b89c64'], 8, null, 'saturn'); sat.g.rotation.z = 0.45; scene.add(sat.g);
+  const rg = ringMesh(10.5, 19, true); rg.rotation.x = -Math.PI / 2 + 0.45; scene.add(rg);
   const ship = probe(0.8); scene.add(ship);
   const burn = glow(0xaee0ff, 1.8, 0, 2); scene.add(burn);
   const path = new THREE.CatmullRomCurve3([V(-60, 10, 40), V(-30, 6, 24), V(-14, 3, 14), V(-2, 8, 12), V(12, 5, -2), V(4, -3, -14), V(-10, -2, -4), V(-2, 4, 8)]);
@@ -367,8 +369,8 @@ SCENES.casEnceladus = (c) => {
 SCENES.casFinale = (c) => {
   const { scene, camera } = c;
   scene.background = C(0x010208); stars(scene, 1500, 400); sunLight(scene, 3);
-  const sat = gasGiant(12, ['#e6d29c', '#f2e6c2', '#c8b078', '#d8c48a', '#b89c64'], 8); scene.add(sat.g);
-  const rg = ringMesh(15, 29); scene.add(rg);
+  const sat = gasGiant(12, ['#e6d29c', '#f2e6c2', '#c8b078', '#d8c48a', '#b89c64'], 8, null, 'saturn'); scene.add(sat.g);
+  const rg = ringMesh(15, 29, true); scene.add(rg);
   sat.g.rotation.z = 0.0; rg.rotation.x = -Math.PI / 2;
   const ship = probe(0.7); scene.add(ship);
   const heat = glow(0xff8a40, 2.4, 0, 2.2); scene.add(heat);

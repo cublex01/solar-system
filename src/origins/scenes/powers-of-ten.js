@@ -17,8 +17,8 @@ SCENES.scEarth = (c) => {
   const { scene, camera } = c;
   scene.background = C(0x010208); starfield(scene, 1200, 600);
   const d = new THREE.DirectionalLight(0xfff4e0, 3); d.position.set(-30, 10, 20); scene.add(d, new THREE.AmbientLight(0x202838, 0.5));
-  const E = planet(1, { seed: 6 }); E.sun.set(-1, 0.3, 0.6); scene.add(E.root);
-  const Mo = planet(0.27, { mode: 1, seed: 2, base: 0x9a9690 }); Mo.atm.visible = false; Mo.sun.set(-1, 0.3, 0.6); scene.add(Mo.root);
+  const E = planet(1, { seed: 6, photo: 'earth', lights: true }); E.sun.set(-1, 0.3, 0.6); scene.add(E.root);
+  const Mo = planet(0.27, { mode: 1, seed: 2, base: 0x9a9690, photo: 'moon' }); Mo.atm.visible = false; Mo.sun.set(-1, 0.3, 0.6); scene.add(Mo.root);
   const pts = []; for (let i = 0; i <= 200; i++) pts.push(Math.cos(i / 200 * 6.283) * 30, 0, Math.sin(i / 200 * 6.283) * 30);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
   const orbit = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x8aa0ff, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending })); scene.add(orbit);

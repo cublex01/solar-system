@@ -29,7 +29,7 @@ SCENES.marsEntry = (c) => {
   const { scene, camera } = c;
   const A = new THREE.Group(), B = new THREE.Group(); scene.add(A, B);
   scene.background = C(0x010208); A.add(starfield(A, 1400, 400)); sunLight(A, 3);
-  const M = planet(7, { mode: 1, seed: 21, base: MARS }); M.atm.visible = true; M.atm.material.uniforms.uColor.value.set(1, 0.55, 0.3); M.sun.set(-1, 0.4, 0.8); M.root.position.set(0, -6, -20); A.add(M.root);
+  const M = planet(7, { mode: 1, seed: 21, base: MARS, photo: 'mars' }); M.atm.visible = true; M.atm.material.uniforms.uColor.value.set(1, 0.55, 0.3); M.sun.set(-1, 0.4, 0.8); M.root.position.set(0, -6, -20); A.add(M.root);
   const cap = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.1, 16), new THREE.MeshStandardMaterial({ color: 0xb8b8c0, metalness: 0.5, roughness: 0.5 })); A.add(cap);
   const fire = glow(0xff9a40, 4, 0.9, 2.2), trail = cloud(90, () => {}, { size: 0.5, color: 0xff7a30, op: 0.7 }); A.add(fire, trail);
   // ground: the sky crane
@@ -123,9 +123,9 @@ SCENES.marsHeli = (c) => {
 SCENES.nhLaunch = (c) => {
   const { scene, camera } = c;
   scene.background = C(0x010208); starfield(scene, 1500, 400); sunLight(scene, 3);
-  const E = planet(2.6, { seed: 6 }); E.sun.set(-1, 0.3, 0.6); E.root.position.set(-30, 0, 0); scene.add(E.root);
-  const Mo = planet(0.7, { mode: 1, seed: 2, base: 0x9a9690 }); Mo.atm.visible = false; Mo.sun.set(-1, 0.3, 0.6); Mo.root.position.set(-18, 1, -4); scene.add(Mo.root);
-  const J = gasGiant(6, ['#d9b48a', '#f4e2c4', '#b8825a', '#e9cfa6', '#c89a70'], 3, 'rgba(190,70,40,0.85)'); J.g.position.set(8, 0, -6); scene.add(J.g);
+  const E = planet(2.6, { seed: 6, photo: 'earth', lights: true }); E.sun.set(-1, 0.3, 0.6); E.root.position.set(-30, 0, 0); scene.add(E.root);
+  const Mo = planet(0.7, { mode: 1, seed: 2, base: 0x9a9690, photo: 'moon' }); Mo.atm.visible = false; Mo.sun.set(-1, 0.3, 0.6); Mo.root.position.set(-18, 1, -4); scene.add(Mo.root);
+  const J = gasGiant(6, ['#d9b48a', '#f4e2c4', '#b8825a', '#e9cfa6', '#c89a70'], 3, 'rgba(190,70,40,0.85)', 'jupiter'); J.g.position.set(8, 0, -6); scene.add(J.g);
   const P = planet(0.7, { mode: 1, seed: 33, base: 0xc8a888 }); P.atm.visible = false; P.sun.set(-1, 0.3, 0.6); P.root.position.set(34, 2, 2); scene.add(P.root);
   const path = new THREE.CatmullRomCurve3([V(-27, 1, 0), V(-14, 2.4, 2), V(0, 3.6, 3.5), V(10, 6.6, 3.4), V(18, 6.4, 0), V(28, 3.6, 0.5), V(34, 2.2, 1)]);
   const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(path.getPoints(200)), new THREE.LineBasicMaterial({ color: 0xd8c8a8, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending })); scene.add(line);
@@ -202,7 +202,7 @@ function webb() {
 SCENES.jwstUnfold = (c) => {
   const { scene, camera } = c;
   scene.background = C(0x010208); starfield(scene, 1500, 400); sunLight(scene, 3, [0, 30, 10]);
-  const E = planet(5, { seed: 6 }); E.sun.set(0, 1, 0.4); E.root.position.set(-6, -22, -30); scene.add(E.root);
+  const E = planet(5, { seed: 6, photo: 'earth', lights: true }); E.sun.set(0, 1, 0.4); E.root.position.set(-6, -22, -30); scene.add(E.root);
   const w = webb(); scene.add(w);
   const sun = glow(0xffe2b0, 40, 0.7, 1.4); sun.position.set(0, 60, 10); scene.add(sun);
   let sh = false;
@@ -223,8 +223,8 @@ SCENES.jwstL2 = (c) => {
   scene.background = C(0x010208); starfield(scene, 1500, 400);
   const sun = glow(0xffe2b0, 24, 1, 2), sunR = raySprite(0xffe8b0, 60, 0.4); sun.position.set(-50, 0, 0); sunR.position.copy(sun.position); scene.add(sun, sunR);
   sunLight(scene, 3, [-30, 5, 10]);
-  const E = planet(3, { seed: 6 }); E.sun.set(-1, 0, 0.1); E.root.position.set(-12, 0, 0); scene.add(E.root);
-  const Mo = planet(0.8, { mode: 1, seed: 2, base: 0x9a9690 }); Mo.atm.visible = false; Mo.sun.set(-1, 0, 0.1); Mo.root.position.set(-7, 0, 3); scene.add(Mo.root);
+  const E = planet(3, { seed: 6, photo: 'earth', lights: true }); E.sun.set(-1, 0, 0.1); E.root.position.set(-12, 0, 0); scene.add(E.root);
+  const Mo = planet(0.8, { mode: 1, seed: 2, base: 0x9a9690, photo: 'moon' }); Mo.atm.visible = false; Mo.sun.set(-1, 0, 0.1); Mo.root.position.set(-7, 0, 3); scene.add(Mo.root);
   const w = webb(); w.scale.setScalar(0.55); w.rotation.y = -Math.PI / 2; w.position.set(22, 0, 0); scene.add(w);
   const hot = glow(0xffa860, 12, 0.35, 1.4), cold = glow(0x4a8aff, 14, 0.4, 1.4); hot.position.set(19.5, 0, 0); cold.position.set(25, 0, 0); scene.add(hot, cold);
   const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(-50, 0, 0), V(40, 0, 0)]), new THREE.LineBasicMaterial({ color: 0x9ad8ff, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending })); scene.add(line);
@@ -299,8 +299,8 @@ SCENES.artLaunch = (c) => {
 SCENES.artOrion = (c) => {
   const { scene, camera } = c;
   scene.background = C(0x010208); starfield(scene, 1600, 400); sunLight(scene, 3, [-30, 12, 18]);
-  const Mo = planet(5, { mode: 1, seed: 2, base: 0x9a9690 }); Mo.atm.visible = false; Mo.sun.set(-1, 0.3, 0.6); scene.add(Mo.root);
-  const E = planet(2.2, { seed: 6 }); E.sun.set(-1, 0.3, 0.6); E.root.position.set(-40, 6, -50); scene.add(E.root);
+  const Mo = planet(5, { mode: 1, seed: 2, base: 0x9a9690, photo: 'moon' }); Mo.atm.visible = false; Mo.sun.set(-1, 0.3, 0.6); scene.add(Mo.root);
+  const E = planet(2.2, { seed: 6, photo: 'earth', lights: true }); E.sun.set(-1, 0.3, 0.6); E.root.position.set(-40, 6, -50); scene.add(E.root);
   const orion = new THREE.Group();
   const cm = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.6, 16), new THREE.MeshStandardMaterial({ color: 0xd8d8de, metalness: 0.5, roughness: 0.5 })), sm = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.7, 16), new THREE.MeshStandardMaterial({ color: 0x9a9aa4, metalness: 0.6, roughness: 0.4 }));
   cm.position.y = 0.65; sm.position.y = 0; orion.add(cm, sm);
@@ -326,7 +326,7 @@ SCENES.artSouthPole = (c) => {
   scene.background = C(0x000000); starfield(scene, 1800, 400);
   const low = new THREE.DirectionalLight(0xfff0e0, 3.4); low.position.set(40, 3, 8); scene.add(low, new THREE.AmbientLight(0x202838, 0.35));
   const L = lunarTerrain(15, 130); scene.add(L.mesh);
-  const E = planet(3, { seed: 6 }); E.sun.set(-1, 0.1, 0.8); E.root.position.set(-70, 14, -120); scene.add(E.root);
+  const E = planet(3, { seed: 6, photo: 'earth', lights: true }); E.sun.set(-1, 0.1, 0.8); E.root.position.set(-70, 14, -120); scene.add(E.root);
   const hab = new THREE.Group();
   const cyl = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 5, 20), new THREE.MeshStandardMaterial({ color: 0xe0e0e6, metalness: 0.4, roughness: 0.5 })); cyl.rotation.z = Math.PI / 2; cyl.position.y = 1.8; hab.add(cyl);
   for (const sx of [-1, 1]) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 3.8, 1.8), new THREE.MeshStandardMaterial({ color: 0x1a2a6a, emissive: 0x0a1a4a, metalness: 0.6 })); sp.position.set(sx * 3.4, 3.4, 0); hab.add(sp); }

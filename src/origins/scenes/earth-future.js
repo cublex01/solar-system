@@ -1,6 +1,6 @@
 // Earth's future: six scenes of what scientists project for our planet, the Sun and the galaxy.
 import * as THREE from 'three';
-import { clamp, sstep, lerp, ease, rng, col, glow, raySprite, cloud, unitDir, planet } from '../kit.js';
+import { clamp, sstep, lerp, ease, rng, col, glow, raySprite, cloud, unitDir, planet, skin } from '../kit.js';
 import { SCENE_BUILDERS as SCENES, sunSprite, landscape, tick } from './science-genesis-quran.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -22,8 +22,8 @@ function circleLine(rad, color, op, segs = 160) {
 SCENES.moonaway = (c) => {
   const { scene, camera } = c;
   scene.background = C(0x010208); starfield(scene);
-  const E = planet(1.7, { seed: 6 }); E.sun.set(-1, 0.25, 0.7); scene.add(E.root);
-  const M = planet(0.46, { mode: 1, seed: 2, base: 0x9a9690 }); M.atm.visible = false; M.sun.set(-1, 0.25, 0.7); scene.add(M.root);
+  const E = planet(1.7, { seed: 6, photo: 'earth' }); E.sun.set(-1, 0.25, 0.7); scene.add(E.root);
+  const M = planet(0.46, { mode: 1, seed: 2, base: 0x9a9690, photo: 'moon' }); M.atm.visible = false; M.sun.set(-1, 0.25, 0.7); scene.add(M.root);
   const now = circleLine(5, 0x8aa0ff, 0.3), later = circleLine(5, 0xffc98a, 0.5); scene.add(now, later);
   const sun = glow(0xffe2b0, 40, 0.85, 1.4); sun.position.set(-70, 8, 30); scene.add(sun);
   const trail = cloud(60, () => {}, { size: 0.16, color: 0xffc98a, op: 0.6 }); scene.add(trail);
@@ -45,7 +45,7 @@ SCENES.moonaway = (c) => {
 SCENES.warmsun = (c) => {
   const { scene, camera } = c;
   scene.background = C(0x010208); starfield(scene);
-  const E = planet(2.1, { seed: 6 }); E.sun.set(-1, 0.2, 0.6); E.u.uCloud.value = 0.5; scene.add(E.root);
+  const E = planet(2.1, { seed: 6, photo: 'earth' }); E.sun.set(-1, 0.2, 0.6); E.u.uCloud.value = 0.5; scene.add(E.root);
   const sun = glow(0xfff0d0, 60, 1, 1.8), rays = raySprite(0xffe8b0, 150, 0.4); sun.position.set(-55, 6, 25); rays.position.copy(sun.position); scene.add(sun, rays);
   let sh = false;
   return (p, t) => {
@@ -114,10 +114,10 @@ SCENES.andromeda = (c) => {
 SCENES.redgiant = (c) => {
   const { scene, camera } = c;
   scene.background = C(0x010104); starfield(scene);
-  const S = planet(1, { mode: 1, seed: 5, base: 0xff7a30 }); S.u.uLava.value = 1; S.atm.visible = false; S.sun.set(0, 0, 1); scene.add(S.root);
+  const S = planet(1, { mode: 1, seed: 5, base: 0xff7a30, photo: 'sun' }); S.u.uLava.value = 1; S.atm.visible = false; S.sun.set(0, 0, 1); scene.add(S.root);
   const halo = glow(0xff5a20, 1, 0.8, 1.4), corona = glow(0xff9a50, 1, 0.5, 1.2); scene.add(halo, corona);
   const lamp = new THREE.PointLight(0xff8a50, 0, 200, 1.1); scene.add(lamp);
-  const planets = [[6, 0.35, 0x9a8a7a, 0.9], [9, 0.55, 0xd8b890, 0.7], [13, 0.6, 0x3a7ad0, 0.55]].map(([rr, s, cc, w], i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(s, 24, 16), new THREE.MeshStandardMaterial({ color: cc, roughness: 0.9, emissive: 0x000000 })); scene.add(m); const ln = circleLine(rr, 0x8aa0ff, 0.18); scene.add(ln); return { m, rr, w, a: i * 2.1 }; });
+  const planets = [[6, 0.35, 0x9a8a7a, 0.9], [9, 0.55, 0xd8b890, 0.7], [13, 0.6, 0x3a7ad0, 0.55]].map(([rr, s, cc, w], i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(s, 24, 16), new THREE.MeshStandardMaterial({ color: cc, roughness: 0.9, emissive: 0x000000 })); scene.add(m); skin(m, ['mercury', 'venus', 'earth'][i]); const ln = circleLine(rr, 0x8aa0ff, 0.18); scene.add(ln); return { m, rr, w, a: i * 2.1 }; });
   let boomed = false;
   return (p, t) => {
     const R = 1 + 11.2 * Math.pow(ease(sstep(0.08, 0.92, p)), 1.3);

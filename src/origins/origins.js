@@ -16,7 +16,7 @@ import './scenes/missions-mars-pluto-webb-artemis.js';
 import './scenes/powers-of-ten.js';
 import './scenes/life-of-a-star.js';
 import './scenes/exoplanets.js';
-import { disposeScene, sstep } from './kit.js';
+import { disposeScene, sstep, preloadPhotos } from './kit.js';
 import { createAmbient, MOODS, originsSfx, narrator } from '../ui/audio.js';
 
 const DUR = 28; // seconds per chapter (a chapter also waits for its narration to finish)
@@ -184,6 +184,7 @@ export function initOrigins(api) {
   function begin() {
     if (open || (api.planetariumOpen && api.planetariumOpen())) return;
     ensureRenderer();
+    preloadPhotos();
     open = true;
     api.hold = true;
     root.classList.remove('hidden');
