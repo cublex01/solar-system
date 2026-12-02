@@ -136,6 +136,63 @@ export function createAmbient(opts = {}) {
   };
 }
 
+// The sound of the holy garden: a soft choir of "ah" voices on a bright chord, a high shimmer and running water.
+// prime() must be called from a click or key press; then set(level) fades it in and out (0 to 1).
+export function holySound() {
+  let ctx = null, master = null;
+  function init() {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = 0;
+    const delay = ctx.createDelay(2), fb = ctx.createGain(), wet = ctx.createGain();
+    delay.delayTime.value = 0.9; fb.gain.value = 0.5; wet.gain.value = 0.55;
+    delay.connect(fb).connect(delay); delay.connect(wet).connect(master);
+    master.connect(ctx.destination);
+    // the choir: buzzing voices shaped by the formants of an open "ah"
+    const voice = ctx.createGain(); voice.gain.value = 1;
+    const formants = [[730, 0.5], [1090, 0.28], [2440, 0.12]].map(([f, g]) => {
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 9;
+      const gg = ctx.createGain(); gg.gain.value = g; voice.connect(bp).connect(gg); gg.connect(master); gg.connect(delay);
+      return bp;
+    });
+    void formants;
+    const NOTES = [130.81, 196, 261.63, 329.63, 392, 523.25]; // C major, open and bright
+    for (const f of NOTES) for (const detune of [-8, 0, 9]) {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = detune;
+      const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 4.6 + Math.random() * 0.8; vg.gain.value = f * 0.004;
+      vib.connect(vg).connect(o.frequency); vib.start();
+      const g = ctx.createGain(); g.gain.value = 0.012;
+      const swell = ctx.createOscillator(), sg = ctx.createGain(); swell.frequency.value = 0.04 + Math.random() * 0.06; sg.gain.value = 0.008;
+      swell.connect(sg).connect(g.gain); swell.start();
+      o.connect(g).connect(voice); o.start();
+    }
+    // a high shimmer, like small bells far off
+    for (const f of [1046.5, 1318.5, 1568]) {
+      const o = ctx.createOscillator(), g = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
+      o.frequency.value = f; g.gain.value = 0; lfo.frequency.value = 0.07 + Math.random() * 0.08; lg.gain.value = 0.006;
+      lfo.connect(lg).connect(g.gain); lfo.start(); o.connect(g); g.connect(delay); g.connect(master); o.start();
+    }
+    // running water: soft noise, filtered and gently moving
+    const len = ctx.sampleRate * 3, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 0.6;
+    const wg = ctx.createGain(); wg.gain.value = 0.035;
+    const ripple = ctx.createOscillator(), rg = ctx.createGain(); ripple.frequency.value = 0.3; rg.gain.value = 500;
+    ripple.connect(rg).connect(bp.frequency); ripple.start();
+    src.connect(bp).connect(wg).connect(master); src.start();
+  }
+  let level = -1;
+  return {
+    prime() { try { if (!ctx) init(); ctx.resume(); } catch (e) { ctx = null; } },
+    set(v) {
+      if (!ctx || Math.abs(v - level) < 0.01) return;
+      level = v;
+      master.gain.setTargetAtTime(v * 0.6, ctx.currentTime, 0.5);
+    },
+    stop() { if (ctx) { level = 0; master.gain.setTargetAtTime(0, ctx.currentTime, 0.3); } },
+  };
+}
+
 // A short whoosh for the wormhole trip: rushing noise that rises into a sweep, then a deep boom as you emerge.
 // arrive: seconds until you come out at the other end
 export function warpSound(arrive = 4.7) {

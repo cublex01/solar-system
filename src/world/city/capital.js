@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { TAU, V, lerp, soft, chance, rough, canvasTexture, site, shapes, tower, facade, matte, lamp, BOX, BALL, POST, groundMaterial, terrain, water, trees, palms, traffic, maglev, halo } from './kit.js';
 import { people, greatGod } from './gods.js';
 import { buildCourt, courtFloor, inCourt, ROW, SEATS } from './court.js';
+import { buildParadise } from './paradise.js';
 import { buildShip, animateShip, emblemTexture } from '../models.js';
 import { GALLERY } from '../../data/gallery.js';
 
@@ -75,10 +76,13 @@ const PAVING = `
     float sector = floor(mod(a, 6.28318531) / 6.28318531 * 16.0);
     if (band >= 0.0 && mod(band * 5.0 + sector * 3.0, 11.0) < 0.5) { c = grass; rough = 0.95; }
     // the garden ring round the square, with a winding path
+    // the holy garden's meadow: lush, bright grass, with darker and lighter drifts
+    vec3 meadow = mix(vec3(0.07, 0.2, 0.035), vec3(0.2, 0.38, 0.07), grain) * (0.82 + 0.36 * gN(p * 0.06));
+    meadow = mix(meadow, vec3(0.26, 0.4, 0.09), smoothstep(0.62, 0.8, gN(p * 0.021 + 7.0)) * 0.6);
     if (r > 152.0 && r < 197.0) {
-      c = grass; rough = 0.95;
+      c = meadow; rough = 0.95;
       float path = gBand(r - 174.0 - sin(a * 14.0) * 7.0, 2.4);
-      c = mix(c, vec3(0.5, 0.45, 0.37) * (0.9 + 0.2 * grain), path); rough = mix(rough, 0.7, path);
+      c = mix(c, vec3(0.56, 0.5, 0.41) * (0.9 + 0.2 * grain), path); rough = mix(rough, 0.7, path);
     }
     // the great square
     if (r <= 152.0) {
@@ -87,6 +91,16 @@ const PAVING = `
       float inlay = max(max(gBand(r - 78.0, 0.3), gBand(r - 112.0, 0.45)), gBand(r - 150.0, 0.7));
       inlay = max(inlay, gBand(r * sin(a * 8.0) / 8.0, 0.12) * step(78.0, r));
       c = mix(c, gold * 0.7, inlay); rough = mix(rough, 0.25, inlay); glow += gold * inlay * (0.06 + 1.1 * lit);
+      // beyond the paving round the temple the square is meadow, crossed by two stone walks edged in gold
+      float lawn = smoothstep(72.0, 77.0, max(abs(p.x), abs(p.y)));
+      if (lawn > 0.0) {
+        float walk = max(gBand(r - 112.0, 2.6), gBand(r - 150.0, 2.3));
+        float rim = max(gBand(abs(r - 112.0) - 2.7, 0.22), gBand(abs(r - 150.0) - 2.4, 0.22));
+        vec3 m = mix(meadow, vec3(0.56, 0.5, 0.41) * (0.9 + 0.2 * grain), walk);
+        m = mix(m, gold * 0.75, rim);
+        c = mix(c, m, lawn); rough = mix(rough, mix(0.95, 0.65, walk), lawn);
+        glow = mix(glow, gold * rim * (0.06 + 1.1 * lit), lawn);
+      }
     }
     // ring roads and avenues
     float ringD = 1e5;
@@ -409,12 +423,12 @@ export function buildCapital({ sky }) {
   trees(group, roofGardens, 'bush');
 
   // ---------- trees and gardens ----------
-  const round = [], tall = [], blossom = [], fronds = [];
+  const round = [], tall = [], blossom = [], fronds = [], holyRing = [];
   const clear = (x, z) => !walls.hit(x, z) && Math.abs(z - riverZ(x)) > 38 && !onBridge(x, z) && !inPool(x, z);
   for (let i = 0; i < 560; i++) { // the garden ring
     const a = r() * TAU, rad = 154 + r() * 41, x = Math.sin(a) * rad, z = Math.cos(a) * rad;
     if (Math.abs(rad - 174 - Math.sin(a * 14) * 7) < 5 || (z > 0 && Math.abs(x) < 46) || !clear(x, z)) continue;
-    (r() < 0.16 ? blossom : r() < 0.3 ? tall : round).push([x, 0, z, 0.7 + r() * 0.6]);
+    holyRing.push([x, z, r()]); // planted with the trees of the holy garden
   }
   for (let k = 0; k < 8; k++) { // along the avenues
     const a = (k / 8) * TAU;
@@ -445,6 +459,8 @@ export function buildCapital({ sky }) {
 
   // ---------- the Council of Anu sits in the holy court before the temple ----------
   buildCourt(at);
+  // inside the gate: Dilmun, the holy garden
+  const paradise = buildParadise(at, { templeFloor, top, ring: holyRing });
   const [near, far] = SEATS;
   [['enlil', 'Enlil', -near, []], ['anu', 'Anu', near, []], ['ninhursag', 'Ninhursag', -far, [-1]], ['enki', 'Enki', far, [1]]]
     .forEach(([id, name, x, sages]) => greatGod(at, id, name, x, ROW, 0, courtFloor(x, ROW), 1.7, sages));
@@ -507,7 +523,9 @@ export function buildCapital({ sky }) {
       return Math.max(templeFloor(x, z), courtFloor(x, z), Math.hypot(x, z) > 960 ? landHeight(x, z) : 0);
     },
     blocked: (x, z) => (Math.abs(z - riverZ(x)) < 38 && !onBridge(x, z)) || walls.hit(x, z),
+    holy: () => paradise.k,
     setMood: (mood) => {
+      paradise.setMood(mood);
       fallU.uBright.value = 0.12 + 0.88 * (1 - mood.stars * 0.9);
       spray.opacity = 0.34 - 0.2 * mood.stars;
       beam.material.opacity = 0.05 + 0.17 * mood.lamps;

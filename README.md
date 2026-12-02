@@ -37,6 +37,11 @@ Then open <http://localhost:8766/>.
   with glowing engines, running lights and ribbon trails. Also there: the stepped **Great Ziggurat**, an orbital
   **shipyard** with a cruiser under construction, and a **solar swarm** of mirror sails around the star. A
   winged-disc emblem, a real Mesopotamian symbol, marks the gates, ships and the Ziggurat.
+  Walk through the holy gate before the Ziggurat into **Dilmun, the holy garden** (named after the pure land of the
+  Sumerian story of Enki and Ninhursag): a wide flower meadow with pink blossom trees, great old trees,
+  tall cypresses, date palms with golden dates and jewel trees with lapis leaves and carnelian fruit (as in the
+  Epic of Gilgamesh), sunflowers, dahlias and lupins, turquoise brooks with small falls, butterflies, streams and
+  falls of light, lotus pools, white birds, drifting petals, a golden sky and a soft choir. It is our own picture, in an imaginary world.
 - **Gate network and the Ark:** a ring gate orbits every Nibiran world, with a **gate network map** (Tools, or any
   gate's panel) to fold-jump to any gate, the Ark or the Home gate. **The Ark** is a huge slow-sailing city ship
   with a stepped prow, three spinning habitat rings, golden sails and seven engines.

@@ -5,6 +5,7 @@ import { chance, noise } from '../world/city/kit.js';
 import { GALLERY, GALLERY_NOTE } from '../data/gallery.js';
 import { CITIES, HOW_ADVANCED } from '../data/cities.js';
 import { GODS, GODS_NOTE } from '../data/gods.js';
+import { holySound } from './audio.js';
 
 const KEYS = { w: 'forward', arrowup: 'forward', s: 'back', arrowdown: 'back', a: 'left', d: 'right', arrowleft: 'turnL', arrowright: 'turnR', ' ': 'up', e: 'up', c: 'down', q: 'down', shift: 'run' };
 const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html !== undefined) n.innerHTML = html; return n; };
@@ -40,7 +41,15 @@ function drawMap(canvas) {
 
 // onLeave(seeWholePlanet) is called when the visitor goes back into space
 export function createVisit({ renderer, onLeave }) {
-  let world = null, active = false, index = 0, moving = false;
+  let world = null, active = false, index = 0, moving = false, holy = false;
+  const hymn = holySound();
+  // stepping into the holy garden: a wash of white-gold light and its name
+  function enterHoly() {
+    const glow = el('div', 'v-holy'), name = el('div', 'v-holy-name', '<b>Dilmun, the holy garden</b><span>In the Sumerian story of Enki and Ninhursag, Dilmun is a pure, bright land where no one grows old.</span>');
+    document.body.append(glow, name);
+    setTimeout(() => { glow.remove(); }, 3400);
+    setTimeout(() => { name.remove(); }, 7600);
+  }
   const keys = {};
 
   const root = el('div', 'visit hidden');
@@ -232,7 +241,7 @@ export function createVisit({ renderer, onLeave }) {
   addEventListener('blur', release);
 
   function leave(wholePlanet) {
-    active = false; release();
+    active = false; release(); holy = false; hymn.stop();
     root.classList.add('hidden'); gallery.classList.add('hidden'); atlas.classList.add('hidden'); card.classList.add('hidden');
     document.body.classList.remove('visiting');
     onLeave(wholePlanet);
@@ -248,12 +257,16 @@ export function createVisit({ renderer, onLeave }) {
       root.querySelectorAll('[data-time]').forEach((x) => x.classList.toggle('on', x.dataset.time === 'day'));
       root.classList.remove('hidden');
       document.body.classList.add('visiting');
-      active = true;
+      active = true; holy = false;
+      hymn.prime(); // entered with a click, so sound may start
       return world;
     },
     update(dt, t) {
       if (world.camera.aspect !== innerWidth / innerHeight) { world.camera.aspect = innerWidth / innerHeight; world.camera.updateProjectionMatrix(); }
       world.update(dt, t, keys);
+      const h = world.holy;
+      hymn.set(Math.round(h * 50) / 50);
+      if (!holy && h > 0.5) { holy = true; enterHoly(); } else if (holy && h < 0.15) holy = false;
     },
   };
 }

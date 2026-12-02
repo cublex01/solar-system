@@ -125,6 +125,7 @@ export function createGround(renderer) {
     scene, camera, me, update, setTime, go, arrive,
     get flying() { return flying; },
     get placeId() { return placeId; },
+    get holy() { return place?.holy?.() || 0; }, // how far inside a holy place the visitor is, 0 to 1
     fly(on) {
       flying = on;
       if (!on) { // land where you are, or beside whatever is below

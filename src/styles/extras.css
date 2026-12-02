@@ -205,3 +205,12 @@ body.visiting .topbar, body.visiting .bottom, body.visiting .panel, body.visitin
 .v-god p { margin: 0 0 10px; font-size: 14px; line-height: 1.55; }
 .v-god .v-modern { margin: 0; font-size: 12px; color: #b3a798; border-top: 1px solid rgba(255, 222, 170, 0.18); padding-top: 10px; }
 
+
+/* stepping into the holy garden */
+.v-holy { position: fixed; inset: 0; z-index: 80; pointer-events: none; background: radial-gradient(circle at 50% 42%, rgba(255, 252, 240, 0.95), rgba(255, 226, 160, 0.6) 38%, rgba(255, 200, 120, 0) 78%); mix-blend-mode: screen; animation: vHoly 3.4s ease-out forwards; }
+@keyframes vHoly { 0% { opacity: 0; } 16% { opacity: 1; } 100% { opacity: 0; } }
+.v-holy-name { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 81; pointer-events: none; width: min(560px, calc(100% - 32px)); text-align: center; color: #fff3d6; text-shadow: 0 0 18px rgba(255, 190, 90, 0.9), 0 2px 6px rgba(0, 0, 0, 0.6); animation: vHolyName 7.6s ease-in-out forwards; }
+.v-holy-name b { display: block; font: 600 clamp(22px, 4vw, 34px) var(--display); letter-spacing: 0.04em; }
+.v-holy-name span { display: block; margin-top: 8px; font-size: 14px; line-height: 1.45; opacity: 0.92; }
+@keyframes vHolyName { 0%, 8% { opacity: 0; transform: translate(-50%, 8px); } 22%, 78% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -6px); } }
+@media (prefers-reduced-motion: reduce) { .v-holy { animation-duration: 1.2s; } }
