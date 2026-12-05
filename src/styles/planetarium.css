@@ -3,8 +3,8 @@
 .planetarium.hidden { display: none; }
 #pCanvas { position: absolute; inset: 0; display: block; cursor: grab; }
 #pCanvas:active { cursor: grabbing; }
-.p-top { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 12px; padding: 12px clamp(12px, 2.4vw, 26px); background: linear-gradient(rgba(2, 3, 10, 0.78), rgba(2, 3, 10, 0)); pointer-events: none; }
-.p-top > * { pointer-events: auto; }
+.planetarium .p-top { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 12px; padding: 12px clamp(12px, 2.4vw, 26px); background: linear-gradient(rgba(2, 3, 10, 0.78), rgba(2, 3, 10, 0)); pointer-events: none; }
+.planetarium .p-top > * { pointer-events: auto; }
 .p-title b { font: 700 16px var(--display); }
 .p-title span { font: 500 13px var(--font); color: #c9cfe6; }
 .p-time { flex: 1; text-align: center; font: 500 13px var(--font); color: #ffe9bd; }
@@ -42,4 +42,4 @@
 .p-latlon { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; }
 body.in-planetarium .topbar, body.in-planetarium .bottom, body.in-planetarium .panel, body.in-planetarium #labels, body.in-planetarium .hint, body.in-planetarium .tourbar { display: none; }
 @media (max-width: 560px) { .p-bottom { flex-wrap: wrap; justify-content: center; } .p-bottom input[type=range] { order: -1; flex: 1 0 100%; } }
-@media (max-width: 760px) { .p-time { display: none; } .p-title span { display: block; } .p-top { padding-bottom: 20px; } .p-list { top: auto; bottom: 74px; max-height: 42dvh; } .p-hint { display: none; } .p-btn { padding: 7px 10px; font-size: 12px; } }
+@media (max-width: 760px) { .p-time { display: none; } .p-title span { display: block; } .planetarium .p-top { padding-bottom: 20px; } .p-list { top: auto; bottom: 74px; max-height: 42dvh; } .p-hint { display: none; } .p-btn { padding: 7px 10px; font-size: 12px; } }

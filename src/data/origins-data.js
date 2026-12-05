@@ -3,29 +3,6 @@
 // Scripture is paraphrased and attributed ("the book of Genesis says", "the Quran says"); science is described as what scientists estimate.
 
 export const JOURNEYS = {
-  science: {
-    id: 'science', name: 'Science', title: 'The scientific story', color: '#7aa7ff',
-    blurb: 'From the Big Bang to us, as scientists have pieced it together. Eight chapters, about four minutes.',
-    chapters: [
-      { id: 'o-sci-1', short: '13.8 bn yrs', scene: 'bigbang', name: 'The Big Bang', tagline: '13.8 billion years ago', ref: 'Cosmology',
-        about: 'Scientists estimate that everything we can see began about thirteen point eight billion years ago, in an event called the Big Bang. Space itself began to stretch, hot and dense, and it has been expanding ever since. Within minutes, the nuclei of the first atoms were forming.', fact: '' },
-      { id: 'o-sci-2', short: '13.6 bn', scene: 'firststars', name: 'The first stars', tagline: 'About two hundred million years later', ref: 'Cosmic dawn',
-        about: 'For a long time the universe was dark. Then gravity pulled clouds of hydrogen together, and the first stars switched on. They gathered into galaxies, linked by great threads of gas. When those stars died, they scattered carbon, oxygen and iron, the ingredients of planets, and of us.', fact: '' },
-      { id: 'o-sci-3', short: '4.6 bn', scene: 'solarbirth', name: 'Our solar system forms', tagline: '4.6 billion years ago', ref: 'Planet formation',
-        about: 'About four point six billion years ago, a cloud of gas and dust in our galaxy collapsed. At its center, the Sun ignited. Around it, a spinning disc of rock and ice clumped together into planets, as small pieces collided and stuck, over millions of years.', fact: '' },
-      { id: 'o-sci-4', short: '4.5 bn', scene: 'moltenearth', name: 'A molten young Earth', tagline: '4.5 billion years ago', ref: 'The Moon-forming impact',
-        about: 'The young Earth was a ball of molten rock. Soon after it formed, scientists think a planet about the size of Mars crashed into it. The debris gathered into a ring, and then into the Moon. That impact may also have shaped Earth’s tilt, and its seasons.', fact: '' },
-      { id: 'o-sci-5', short: '3.8 bn', scene: 'oceanlife', name: 'Oceans and the first life', tagline: 'About three point eight billion years ago', ref: 'Origin of life',
-        about: 'As Earth cooled, water vapour rained down and filled the first oceans. Somewhere in that water, perhaps near hot vents on the sea floor, life began. The oldest evidence we have is of tiny single cells, about three and a half billion years old, simple, but the start of everything alive.', fact: '' },
-      { id: 'o-sci-6', short: '540 m', scene: 'cambrian', name: 'Oxygen and the explosion of life', tagline: 'Two point four billion to five hundred and forty million years ago', ref: 'Great Oxidation, Cambrian explosion',
-        about: 'Tiny ocean organisms began making oxygen from sunlight, slowly changing the air. Much later, about five hundred and forty million years ago, life exploded in variety: creatures with shells, eyes and spines filled the seas. Plants and animals would soon move onto the land.', fact: '' },
-      { id: 'o-sci-7', short: '66 m', scene: 'asteroid', name: 'Dinosaurs and the asteroid', tagline: 'Two hundred and thirty to sixty six million years ago', ref: 'Mesozoic era',
-        about: 'For about one hundred and sixty million years, dinosaurs ruled the land. Then, sixty six million years ago, an asteroid about ten kilometres wide struck what is now Mexico. Dust darkened the sky, and most species vanished, opening the way for mammals, and for us.', fact: '' },
-      { id: 'o-sci-8', short: '300 k', scene: 'humans', name: 'Humans appear', tagline: 'About three hundred thousand years ago', ref: 'Homo sapiens',
-        about: 'Our species, Homo sapiens, appeared in Africa around three hundred thousand years ago. We learned fire, language and art, farming, and writing. In a blink of cosmic time, we built cities whose lights now glow across the night side of our home planet.', fact: '' },
-    ],
-  },
-
   genesis: {
     id: 'genesis', name: 'Genesis', title: 'The book of Genesis', color: '#ffc46b',
     blurb: 'The creation account in the book of Genesis: the seven days, Adam and Eve, and the Garden of Eden. Eleven chapters.',
@@ -75,6 +52,29 @@ export const JOURNEYS = {
         about: 'Adam and his wife felt regret and asked for forgiveness. Adam received words from his Lord, and God accepted his repentance, for he is the Forgiving and Merciful. They were sent down to earth, where, in the Quran’s account, humanity began with mercy.', fact: '' },
     ],
   },
+  science: {
+    id: 'science', name: 'Science', title: 'The scientific story', color: '#7aa7ff',
+    blurb: 'From the Big Bang to us, as scientists have pieced it together. Eight chapters, about four minutes.',
+    chapters: [
+      { id: 'o-sci-1', short: '13.8 bn yrs', scene: 'bigbang', name: 'The Big Bang', tagline: '13.8 billion years ago', ref: 'Cosmology',
+        about: 'Scientists estimate that everything we can see began about thirteen point eight billion years ago, in an event called the Big Bang. Space itself began to stretch, hot and dense, and it has been expanding ever since. Within minutes, the nuclei of the first atoms were forming.', fact: '' },
+      { id: 'o-sci-2', short: '13.6 bn', scene: 'firststars', name: 'The first stars', tagline: 'About two hundred million years later', ref: 'Cosmic dawn',
+        about: 'For a long time the universe was dark. Then gravity pulled clouds of hydrogen together, and the first stars switched on. They gathered into galaxies, linked by great threads of gas. When those stars died, they scattered carbon, oxygen and iron, the ingredients of planets, and of us.', fact: '' },
+      { id: 'o-sci-3', short: '4.6 bn', scene: 'solarbirth', name: 'Our solar system forms', tagline: '4.6 billion years ago', ref: 'Planet formation',
+        about: 'About four point six billion years ago, a cloud of gas and dust in our galaxy collapsed. At its center, the Sun ignited. Around it, a spinning disc of rock and ice clumped together into planets, as small pieces collided and stuck, over millions of years.', fact: '' },
+      { id: 'o-sci-4', short: '4.5 bn', scene: 'moltenearth', name: 'A molten young Earth', tagline: '4.5 billion years ago', ref: 'The Moon-forming impact',
+        about: 'The young Earth was a ball of molten rock. Soon after it formed, scientists think a planet about the size of Mars crashed into it. The debris gathered into a ring, and then into the Moon. That impact may also have shaped Earth’s tilt, and its seasons.', fact: '' },
+      { id: 'o-sci-5', short: '3.8 bn', scene: 'oceanlife', name: 'Oceans and the first life', tagline: 'About three point eight billion years ago', ref: 'Origin of life',
+        about: 'As Earth cooled, water vapour rained down and filled the first oceans. Somewhere in that water, perhaps near hot vents on the sea floor, life began. The oldest evidence we have is of tiny single cells, about three and a half billion years old, simple, but the start of everything alive.', fact: '' },
+      { id: 'o-sci-6', short: '540 m', scene: 'cambrian', name: 'Oxygen and the explosion of life', tagline: 'Two point four billion to five hundred and forty million years ago', ref: 'Great Oxidation, Cambrian explosion',
+        about: 'Tiny ocean organisms began making oxygen from sunlight, slowly changing the air. Much later, about five hundred and forty million years ago, life exploded in variety: creatures with shells, eyes and spines filled the seas. Plants and animals would soon move onto the land.', fact: '' },
+      { id: 'o-sci-7', short: '66 m', scene: 'asteroid', name: 'Dinosaurs and the asteroid', tagline: 'Two hundred and thirty to sixty six million years ago', ref: 'Mesozoic era',
+        about: 'For about one hundred and sixty million years, dinosaurs ruled the land. Then, sixty six million years ago, an asteroid about ten kilometres wide struck what is now Mexico. Dust darkened the sky, and most species vanished, opening the way for mammals, and for us.', fact: '' },
+      { id: 'o-sci-8', short: '300 k', scene: 'humans', name: 'Humans appear', tagline: 'About three hundred thousand years ago', ref: 'Homo sapiens',
+        about: 'Our species, Homo sapiens, appeared in Africa around three hundred thousand years ago. We learned fire, language and art, farming, and writing. In a blink of cosmic time, we built cities whose lights now glow across the night side of our home planet.', fact: '' },
+    ],
+  },
+
   future: {
     id: 'future', name: 'Earth’s future', title: 'The future of the Earth', color: '#ff9a6b',
     blurb: 'Where our planet is headed over billions of years, as scientists project it. Six chapters, from the Moon drifting away to the Sun’s quiet end.',

@@ -31,7 +31,7 @@ export function initOrigins(api) {
   let J = null, idx = 0, t = 0, paused = false, open = false, raf = 0, last = 0, leaving = null, narrDone = true;
   let sceneVeil = 0, music = null, mainWasOn = false, titleTimer = 0, speakTimer = 0, ended = false, capParts = [];
   let prevSpeaking = null;
-  let pr = 0, prMax = 1.6, prCap = 1.6, dtS = 0.016, warm = 0, perfAcc = 0, perfN = 0;
+  let pr = 0, prMax = 1.6, prCap = 1.6, dtS = 0.016, rate = 1, warm = 0, perfAcc = 0, perfN = 0;
   let muted = false, needVoice = false; // needVoice: narration still to start once playing resumes
 
   root.innerHTML = `
@@ -147,15 +147,18 @@ export function initOrigins(api) {
     let dt = Math.min(dtS, 0.05);
     if (!open || !J || !scene) return;
     if (warm > 0) { warm--; dt = 0; }
+    // pause and play ease the motion to a stop and back up instead of freezing it in one frame
+    rate += ((paused || ended ? 0 : 1) - rate) * Math.min(1, dt * 5);
+    if (rate < 0.002 && (paused || ended)) rate = 0;
+    if (!ended) t += dt * rate;
     if (!paused && !ended) {
-      t += dt;
       if (leaving) { leaving.k += dt / 0.8; if (leaving.k >= 1) loadChapter(leaving.to); }
       else if (t >= DUR && narrDone) go(idx + 1);
       else if (t > DUR + 30) go(idx + 1);
     }
     sceneVeil = 0;
     const p = Math.min(t / DUR, 1);
-    if (upd) { try { upd(p, t, paused ? 0 : dt); } catch (e) { console.error('Origins update', e); upd = null; } }
+    if (upd) { try { upd(p, t, dt * rate); } catch (e) { console.error('Origins update', e); upd = null; } }
     const fadeIn = menuMode ? 0 : 1 - sstep(0, 1.3, t), fadeOut = menuMode ? 0 : leaving ? leaving.k : ended ? 0.92 : 0;
     veilEl.style.opacity = Math.max(menuMode ? 0.35 : sceneVeil, fadeIn, fadeOut).toFixed(3);
     // captions follow the narration
@@ -321,6 +324,7 @@ export function initOrigins(api) {
     if (jid && JOURNEYS[jid]) start(jid, chapter); else showMenu();
   };
   api.originsSeek = (sec) => { t = sec; }; // used for testing
+  api.originsTime = () => t; // used for testing
   api.originsOpen = () => open;
   api.setOriginsCap = (cap) => { prCap = cap; pr = 0; resize(); };
 }

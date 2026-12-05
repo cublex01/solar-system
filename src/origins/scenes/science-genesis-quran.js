@@ -518,7 +518,7 @@ SCENES.humans = (c) => {
 SCENES.deepwaters = (c) => {
   const { scene, camera } = c;
   const w = world(c, { land: false, look: true });
-  w.water.u.uAmp.value = 1.9;
+  w.water.u.uAmp.value = 1.5; w.water.u.uSoft.value = 1; // smooth swells: no square glints when paused
   w.setSun(V(0, -0.4, -1), 0, 0.0);
   w.sky.u.uTop.value.set(0x010206); w.sky.u.uMid.value.set(0x0a1226); w.water.u.uHaze.value.set(0x070d1c); w.water.u.uSky.value.set(0x0b1630); w.water.u.uDeep.value.set(0x01040c);
   w.sky.u.uCloudLit.value.set(0x1c2948); w.sky.u.uCloudDark.value.set(0x02040a); w.sky.u.uCloud.value = 0.62;

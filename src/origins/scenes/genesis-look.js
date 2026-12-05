@@ -98,18 +98,22 @@ export function genesisSea(size = 1600) {
       uTime: { value: 0 }, uAmp: { value: 1 }, uGlow: { value: 0 },
       uDeep: { value: col(0x06223b) }, uSky: { value: col(0x6fa8e0) }, uHaze: { value: col(0x9ac0e8) },
       uSunDir: { value: V(0, 0.3, -1) }, uSunCol: { value: col(0xffd9a0) }, uCam: { value: V(0, 0, 0) },
-      uSplit: { value: -3 },
+      uSplit: { value: -3 }, uSoft: { value: 0 }, // uSoft 1: smooth swells with no square glints, even in a still frame
       uLamp: { value: V(0, 0, 0) }, uLampCol: { value: col(0x000000) }, // a light hovering over the water
     },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
-    fragmentShader: `uniform float uTime,uAmp,uGlow,uSplit; uniform vec3 uDeep,uSky,uHaze,uSunDir,uSunCol,uCam,uLamp,uLampCol; varying vec3 vW;
+    fragmentShader: `uniform float uTime,uAmp,uGlow,uSplit,uSoft; uniform vec3 uDeep,uSky,uHaze,uSunDir,uSunCol,uCam,uLamp,uLampCol; varying vec3 vW;
 ${NOISE}
 float waves(vec2 p){
   float h=vn(p*.16+vec2(uTime*.16,uTime*.09))*1.9;
   h+=vn(mat2(.8,.6,-.6,.8)*p*.43+vec2(-uTime*.27,uTime*.18))*.8;
   h+=vn(mat2(.5,-.87,.87,.5)*p*1.15+vec2(uTime*.5,uTime*.34))*.3;
   h+=vn(p*3.1-vec2(uTime*.8,uTime*.55))*.09;
-  return h;
+  // smooth swells: the broad noise plus slow sine waves in several directions, no fine grid to show
+  float s=vn(p*.16+vec2(uTime*.16,uTime*.09))*1.5+.4;
+  for(int i=0;i<9;i++){ float fi=float(i), a=fi*2.39996+.7, f=.22*pow(1.38,fi);
+    s+=sin(dot(p,vec2(cos(a),sin(a))*f)+uTime*sqrt(f)*1.1+fi*1.7)*.5/pow(1.62,fi); }
+  return mix(h,s,uSoft);
 }
 void main(){
   vec3 V=normalize(uCam-vW); float dist=length(vW-uCam);
@@ -121,7 +125,7 @@ void main(){
   vec3 R=reflect(-V,n); R.y=abs(R.y);
   vec3 refl=mix(uHaze,uSky,pow(R.y,.45));
   vec3 sd=normalize(uSunDir); float sr=max(dot(R,sd),0.);
-  float spark=.35+1.6*smoothstep(.55,.95,vn(vW.xz*5.+uTime*2.));
+  float spark=mix(.35+1.6*smoothstep(.55,.95,vn(vW.xz*5.+uTime*2.)),1.,uSoft);
   vec3 c=mix(uDeep,refl,fr)+uSunCol*(pow(sr,420.)*5.*spark+pow(sr,70.)*.55+pow(sr,11.)*.14);
   c+=uDeep*(h0-1.5)*.35+uSunCol*uGlow*.12;
   vec3 L=uLamp-vW; float ld=length(L); float lr=max(dot(R,L/ld),0.);

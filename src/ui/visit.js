@@ -5,6 +5,7 @@ import { chance, noise } from '../world/city/kit.js';
 import { GALLERY, GALLERY_NOTE } from '../data/gallery.js';
 import { CITIES, HOW_ADVANCED } from '../data/cities.js';
 import { GODS, GODS_NOTE } from '../data/gods.js';
+import { UFOS } from '../data/ufos.js';
 import { holySound } from './audio.js';
 
 const KEYS = { w: 'forward', arrowup: 'forward', s: 'back', arrowdown: 'back', a: 'left', d: 'right', arrowleft: 'turnL', arrowright: 'turnR', ' ': 'up', e: 'up', c: 'down', q: 'down', shift: 'run' };
@@ -105,13 +106,27 @@ export function createVisit({ renderer, onLeave }) {
   const gallery = $('.v-pictures'), atlas = $('.v-atlas'), grid = $('.v-grid'), view = $('.v-view');
   gallery.querySelector('.v-note').textContent = GALLERY_NOTE;
   const card = $('.v-god');
-  card.querySelector('.v-modern').textContent = GODS_NOTE;
+  const UFO_NOTE = 'These craft are shaped from what witnesses, pilots and cameras reported on Earth, and flown here over an imaginary world. None has been shown to be an alien craft.';
+  // a craft from Earth's unexplained skies: what was reported, and what is known
+  function showUfo(id) {
+    const u = UFOS[id];
+    card.querySelector('small').textContent = `Reported on Earth · ${u.when} · ${u.where}`;
+    card.querySelector('h3').textContent = u.name;
+    card.querySelector('.v-art').textContent = `What was seen: ${u.seen}`;
+    card.querySelector('.v-here').textContent = `What is known: ${u.known}`;
+    card.querySelector('.v-modern').textContent = UFO_NOTE;
+    card.setAttribute('aria-label', 'A craft reported on Earth');
+    card.classList.remove('hidden');
+    card.scrollTop = 0;
+  }
   function showGod(id) {
     const g = GODS[id];
     card.querySelector('small').textContent = g.title;
     card.querySelector('h3').textContent = g.name;
     card.querySelector('.v-art').textContent = `In ancient art: ${g.art}`;
     card.querySelector('.v-here').textContent = `Here: ${g.here}`;
+    card.querySelector('.v-modern').textContent = GODS_NOTE;
+    card.setAttribute('aria-label', 'A god of Mesopotamia');
     card.classList.remove('hidden');
     card.scrollTop = 0;
   }
@@ -219,6 +234,7 @@ export function createVisit({ renderer, onLeave }) {
     if (drag && drag.moved < 8) { // a short tap
       const tapped = world.pick(e.clientX, e.clientY);
       if (tapped?.god) { release(); showGod(tapped.god); }
+      else if (tapped?.ufo) { release(); showUfo(tapped.ufo); }
       else if (tapped?.item !== undefined) { release(); showPicture(tapped.item); }
       else card.classList.add('hidden');
     }

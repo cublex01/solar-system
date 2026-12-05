@@ -135,13 +135,13 @@ export function createGround(renderer) {
         me.x = x; me.z = z; me.feet = place.floor(x, z);
       } else me.y += 40;
     },
-    // what can be tapped at a point on the screen: { item } for a picture tablet, { god } for a great god, or nothing
+    // what can be tapped at a point on the screen: { item } for a picture tablet, { god } for a great god, { ufo } for a craft, or nothing
     pick(x, y) {
       if (!place.pickables) return null;
       ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
       ray.setFromCamera(ndc, camera);
       const hit = ray.intersectObjects(place.pickables, false)[0];
-      return hit && hit.distance < 120 ? hit.object.userData : null;
+      return hit && hit.distance < (hit.object.userData.reach || 120) ? hit.object.userData : null; // craft in the sky can be tapped from further
     },
   };
 }

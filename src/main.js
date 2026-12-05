@@ -1059,8 +1059,12 @@ function updateLive() {
 const ICON = {
   speaker: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
   compare: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>',
-  land: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11M7 10l5 5 5-5M4 20h16"/></svg>',
+  land: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2"/><path d="M12 7.5v6M9 10h6M10 18.5l2-5 2 5M3 21c5-3 13-3 18 0"/></svg>',
   eclipse: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M16 5.5a8 8 0 0 0 0 13"/></svg>',
+  // for the big buttons on a card, in place of an arrow
+  ziggurat: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 20v-4h14v4M7.5 16v-4h9v4M10 12V8.5h4V12M12 8.5V4"/></svg>',
+  wormhole: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12a1.6 1.6 0 1 1 1.6 1.6A3.6 3.6 0 1 1 15.2 8a5.8 5.8 0 1 1-8.7 1.4A8 8 0 1 1 4.3 17"/></svg>',
+  sparkle: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c.6 4.3 2.7 6.4 7 7-4.3.6-6.4 2.7-7 7-.6-4.3-2.7-6.4-7-7 4.3-.6 6.4-2.7 7-7zM19 16c.2 1.5 1 2.3 2.5 2.5-1.5.2-2.3 1-2.5 2.5-.2-1.5-1-2.3-2.5-2.5 1.5-.2 2.3-1 2.5-2.5z"/></svg>',
 };
 
 function updateUI() {
@@ -1106,10 +1110,10 @@ function updateUI() {
     </div>
     <h2>${d.name}</h2>
     <p class="tag">${d.tagline}</p>
-    ${focus.id === 'earth' ? '<button class="enter-btn origins-btn" data-act="origins">Origins: how it all began →</button>' : ''}
+    ${focus.id === 'earth' ? `<button class="enter-btn origins-btn" data-act="origins">${ICON.sparkle}Origins: how it all began</button>` : ''}
     ${d.kind === 'gate' ? '<button class="enter-btn" data-act="gates">Open the gate network map</button>' : ''}
-    ${d.id === 'great-ziggurat' || d.id === 'nibiru' ? '<button class="enter-btn" data-act="walk">Land at the Great Ziggurat →</button><div class="enter-note">walk the future city and travel to five more countries</div>' : ''}
-    ${d.kind === 'portal' ? `<button class="enter-btn" data-act="enter">${d.destination === 'nibiru' ? 'Enter the wormhole to Nibiru' : 'Go back through the gate'} →</button><div class="enter-note">or click the ${d.destination === 'nibiru' ? 'wormhole' : 'gate'} itself</div>` : ''}
+    ${d.id === 'great-ziggurat' || d.id === 'nibiru' ? `<button class="enter-btn" data-act="walk">${ICON.ziggurat}Land at the Great Ziggurat</button><div class="enter-note">walk the future city and travel to five more countries</div>` : ''}
+    ${d.kind === 'portal' ? `<button class="enter-btn" data-act="enter">${ICON.wormhole}${d.destination === 'nibiru' ? 'Enter the wormhole to Nibiru' : 'Go back through the gate'}</button><div class="enter-note">or click the ${d.destination === 'nibiru' ? 'wormhole' : 'gate'} itself</div>` : ''}
     <div class="stats">${d.stats.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
     <div id="live" class="live"></div>
     <h3>About</h3>

@@ -6,6 +6,9 @@ import { TAU, V, lerp, soft, chance, rough, canvasTexture, site, shapes, tower, 
 import { people, greatGod } from './gods.js';
 import { buildCourt, courtFloor, inCourt, ROW, SEATS } from './court.js';
 import { buildParadise } from './paradise.js';
+import { sacredWall } from './sacredwall.js';
+import { fallMaterial, buildWaters } from './waterworks.js';
+import { buildUfos } from './ufos.js';
 import { buildShip, animateShip, emblemTexture } from '../models.js';
 import { GALLERY } from '../../data/gallery.js';
 
@@ -186,7 +189,7 @@ export function buildCapital({ sky }) {
   WIDTHS.forEach((w, i) => {
     const base = w * S, topW = (w - HEIGHTS[i] * 0.28) * S, h = HEIGHTS[i] * S;
     half.push(topW / 2);
-    const mesh = new THREE.Mesh(tower({ n: 40, segs: 96, shape: (t) => lerp(1, topW / base, t) }), facade('temple'));
+    const mesh = new THREE.Mesh(tower({ n: 40, segs: 96, shape: (t) => lerp(1, topW / base, t) }), sacredWall('brick'));
     mesh.position.y = level; mesh.scale.set(base, h, base);
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
@@ -242,22 +245,8 @@ export function buildCapital({ sky }) {
     for (let k = 0; k < n; k++) solidMesh(BOX, stair, 0, hFrom * S, zFrom * S - (k + 0.5) * dz, 11.4, ((k + 0.5) / n) * HEIGHTS[i] * S, dz);
     zFrom = zTo - 0.06; hFrom = hTo;
   }
-  // water falling from the first terrace into long pools
-  const fallU = { uTime: { value: 0 }, uBright: { value: 1 } };
-  const fall = new THREE.ShaderMaterial({
-    uniforms: fallU, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uTime, uBright; varying vec2 vUv;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1,0)), f.x), mix(h(i + vec2(0,1)), h(i + vec2(1,1)), f.x), f.y); }
-      void main(){
-        float streak = n(vec2(vUv.x * 46.0, vUv.y * 5.0 + uTime * 2.1)) * 0.6 + n(vec2(vUv.x * 17.0, vUv.y * 11.0 + uTime * 3.4)) * 0.4;
-        float foam = smoothstep(0.22, 0.0, vUv.y);
-        float edge = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
-        vec3 col = mix(vec3(0.16, 0.46, 0.62), vec3(0.9, 0.98, 1.0), clamp(streak * streak * 1.5 + foam, 0.0, 1.0)) * uBright;
-        gl_FragColor = vec4(col, edge * clamp(0.3 + 0.62 * streak + foam * 0.5, 0.0, 1.0));
-      }`,
-  });
+  // water falling from the first terrace into clear pools with koi
+  const falls = fallMaterial(), fall = falls.material, pools = [], sprays = [];
   const foot = (WIDTHS[0] * S) / 2, lip = half[0];
   const sheet = (x0, z0, x1, z1, yaw) => { // a falling sheet from the lip (x1, z1) to the foot (x0, z0)
     const g = new THREE.PlaneGeometry(13, Math.hypot(foot - lip, rise));
@@ -265,25 +254,48 @@ export function buildCapital({ sky }) {
     const m = new THREE.Mesh(g, fall);
     m.position.set((x0 + x1) / 2, rise / 2, (z0 + z1) / 2); m.rotation.y = yaw; group.add(m);
   };
-  const pool = (x, z, w, d) => {
-    water(group, new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(x, 0.32, z), sky, { deep: [0.006, 0.07, 0.09] });
+  const pool = (x, z, w, d, ring = null, koi = 5) => {
+    pools.push({ x, z, w, d, ring, koi });
     for (const s of [-1, 1]) { solidMesh(BOX, ivory, x, 0, z + s * (d / 2 + 0.3), w + 1.2, 0.55, 0.6); solidMesh(BOX, ivory, x + s * (w / 2 + 0.3), 0, z, 0.6, 0.55, d); }
     walls.box(x, z, w / 2 + 0.6, d / 2 + 0.6);
   };
   for (const s of [-1, 1]) {
-    for (const z of [-24, 24]) { sheet(s * (foot + 0.35), z, s * (lip + 0.35), z, s * Math.PI / 2); pool(s * (foot + 6.2), z, 9, 17); }
-    sheet(s * 24, -(foot + 0.35), s * 24, -(lip + 0.35), Math.PI); pool(s * 24, -(foot + 6.2), 17, 9);
+    for (const z of [-24, 24]) {
+      sheet(s * (foot + 0.35), z, s * (lip + 0.35), z, s * Math.PI / 2); pool(s * (foot + 6.2), z, 9, 17, [s * (foot + 1.4), z]);
+      sprays.push([s * (foot + 1.2), z, [0, 1], [s, 0]]);
+    }
+    sheet(s * 24, -(foot + 0.35), s * 24, -(lip + 0.35), Math.PI); pool(s * 24, -(foot + 6.2), 17, 9, [s * 24, -(foot + 1.4)]);
+    sprays.push([s * 24, -(foot + 1.2), [1, 0], [0, -1]]);
   }
   // reflecting pools with fountains before the temple
   const jets = [];
   const spray = new THREE.MeshBasicMaterial({ color: 0xcdeeff, transparent: true, opacity: 0.34, depthWrite: false });
   for (const s of [-1, 1]) {
-    pool(s * 53, 109, 24, 34);
+    pool(s * 53, 109, 24, 34, null, 18);
     for (let i = 0; i < 4; i++) { const j = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.55, 1, 8, 1, true).translate(0, 0.5, 0), spray); j.position.set(s * 53, 0.3, 97 + i * 8); group.add(j); jets.push(j); }
   }
-  // the shrine: a golden crystal holding the city's light
-  const shrine = new THREE.Mesh(tower({ n: 4, rows: 10, segs: 64, shape: (t) => 1 - 0.55 * t * t }), facade('gold'));
-  shrine.position.y = top; shrine.scale.set(21, 17, 17); shrine.castShadow = true;
+  const swimKoi = buildWaters(group, sky, pools, sprays);
+  // the shrine: the house of the god on the summit, glazed lapis blue with golden buttresses, as the old writers
+  // describe the high temple of Babylon; a golden door of light, and the horns of holiness on its corners
+  const shrine = new THREE.Mesh(tower({ n: 40, segs: 96 }), sacredWall('shrine'));
+  shrine.position.y = top; shrine.scale.set(22, 11, 18); shrine.castShadow = shrine.receiveShadow = true;
+  const fineGold = new THREE.MeshStandardMaterial({ color: 0xffc860, metalness: 1, roughness: 0.28, emissive: 0xff9a2a, emissiveIntensity: 0.12 });
+  solidMesh(BOX, fineGold, 0, top + 11, 0, 22.6, 0.7, 18.6); // a golden cornice
+  solidMesh(BOX, fineGold, 0, top + 11.7, 0, 20.4, 0.5, 16.4);
+  const hornGeo = new THREE.ConeGeometry(0.55, 4.2, 12).translate(0, 2.1, 0);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const side of [-1, 1]) {
+    const horn = new THREE.Mesh(hornGeo, fineGold);
+    horn.position.set(sx * 10.3 + side * 0.9 * sx, top + 12.2, sz * 8.3);
+    horn.rotation.z = -sx * side * 0.42; horn.rotation.x = sz * 0.12; horn.castShadow = true; group.add(horn);
+  }
+  // the door: a tall arch of warm light in the front wall, framed in gold
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 6.4), lamp(0xffe2a0, 1.6, 2.6));
+  door.position.set(0, top + 3.2, 9.04); group.add(door);
+  const arch = new THREE.Mesh(new THREE.CircleGeometry(1.8, 24, 0, Math.PI), lamp(0xffe2a0, 1.6, 2.6));
+  arch.position.set(0, top + 6.4, 9.04); group.add(arch);
+  solidMesh(BOX, fineGold, -2.15, top, 9.05, 0.5, 6.6, 0.3); solidMesh(BOX, fineGold, 2.15, top, 9.05, 0.5, 6.6, 0.3);
+  const archFrame = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.25, 8, 24, Math.PI), fineGold);
+  archFrame.position.set(0, top + 6.4, 9.05); group.add(archFrame);
   const core = new THREE.Mesh(new THREE.IcosahedronGeometry(4.2, 2), lamp(0xfff0c8, 1.7, 3.4));
   core.position.y = top + 28;
   const gyro = [7.5, 9.6, 11.8].map((rad, i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.28, 8, 96), i % 2 ? cyan : gold); m.position.y = top + 28; group.add(m); return m; });
@@ -495,10 +507,13 @@ export function buildCapital({ sky }) {
     return { g, rad, height, speed, ph: i * 1.31 };
   });
 
+  buildUfos(at); // famous unidentified craft reported on Earth, flying over the city as a gallery
+
   ticks.push((t, dt) => {
-    fallU.uTime.value = t;
+    swimKoi(t);
     jets.forEach((j, i) => { j.scale.set(1, 3.2 + 1.8 * Math.sin(t * 1.7 + i * 0.9), 1); });
     core.rotation.y = t * 0.4;
+    for (const w of ['brick', 'shrine']) sacredWall(w).userData.u.uHoly.value = paradise.k; // the holy light deepens the gold
     gyro.forEach((m, i) => { m.rotation.set(t * (0.31 + i * 0.12) + i, t * (0.22 - i * 0.05), i * 1.2); });
     halos.forEach((m, i) => { m.rotation.x = Math.PI / 2 + Math.sin(t * 0.21 + i * 2) * 0.07; m.rotation.y = Math.cos(t * 0.17 + i) * 0.07; });
     emblem.position.y = top + 66 + Math.sin(t * 0.7) * 1.6;
@@ -526,7 +541,7 @@ export function buildCapital({ sky }) {
     holy: () => paradise.k,
     setMood: (mood) => {
       paradise.setMood(mood);
-      fallU.uBright.value = 0.12 + 0.88 * (1 - mood.stars * 0.9);
+      falls.u.uBright.value = 0.12 + 0.88 * (1 - mood.stars * 0.9);
       spray.opacity = 0.34 - 0.2 * mood.stars;
       beam.material.opacity = 0.05 + 0.17 * mood.lamps;
       lights.forEach((l) => { l.intensity = 90 * Math.max(0, mood.lamps - 0.2); });

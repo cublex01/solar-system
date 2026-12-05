@@ -38,7 +38,9 @@ export const once = (key, make) => { if (!cached.has(key)) cached.set(key, make(
 export function tower({ n = 7, rows = 1, segs = 48, shape = () => 1, twist = 0 } = {}) {
   const fine = [], run = [0], N = 480;
   for (let k = 0; k <= N; k++) {
-    const a = (k / N) * TAU, c = Math.cos(a), s = Math.sin(a);
+    // round off the tiny leftovers of cos and sin at the quarter turns: raised to a small power they would
+    // otherwise open a notch (on square shapes, a real gap) in the middle of a side
+    const a = (k / N) * TAU, c0 = Math.cos(a), s0 = Math.sin(a), c = Math.abs(c0) < 1e-9 ? 0 : c0, s = Math.abs(s0) < 1e-9 ? 0 : s0;
     fine.push([Math.sign(c) * Math.abs(c) ** (2 / n) / 2, Math.sign(s) * Math.abs(s) ** (2 / n) / 2]);
     if (k) run.push(run[k - 1] + Math.hypot(fine[k][0] - fine[k - 1][0], fine[k][1] - fine[k - 1][1]));
   }

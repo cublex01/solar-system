@@ -41,7 +41,12 @@ Then open <http://localhost:8766/>.
   Sumerian story of Enki and Ninhursag): a wide flower meadow with pink blossom trees, great old trees,
   tall cypresses, date palms with golden dates and jewel trees with lapis leaves and carnelian fruit (as in the
   Epic of Gilgamesh), sunflowers, dahlias and lupins, turquoise brooks with small falls, butterflies, streams and
-  falls of light, lotus pools, white birds, drifting petals, a golden sky and a soft choir. It is our own picture, in an imaginary world.
+  falls of light, clear lotus pools with koi under real-looking waterfalls, white birds, drifting petals, a golden sky and a soft choir. It is our own picture, in an imaginary world.
+  Over the capital flies a gallery of **famous UFOs reported on Earth**, modelled on what witnesses, pilots and cameras
+  described: the Tic Tac (USS Nimitz, 2004), the cube in a sphere, Gimbal and GoFast (US Navy, 2014–2015), the
+  McMinnville saucer (1950), Kenneth Arnold's nine crescents (1947), the Belgian black triangle (1989–1990), the
+  Phoenix Lights (1997), the foo fighters of World War II and the Rendlesham Forest craft (1980). Tap one to read what
+  was seen and what is known, including which have been explained. None has been shown to be an alien craft.
 - **Gate network and the Ark:** a ring gate orbits every Nibiran world, with a **gate network map** (Tools, or any
   gate's panel) to fold-jump to any gate, the Ark or the Home gate. **The Ark** is a huge slow-sailing city ship
   with a stepped prow, three spinning habitat rings, golden sails and seven engines.

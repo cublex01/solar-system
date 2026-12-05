@@ -3,7 +3,8 @@ const moon = (o) => ({ kind: 'moon', e: 0, incl: 0, node: 0, peri: 0, realm: 'ni
 const planet = (o) => ({ kind: 'planet', realm: 'nibiru', fictional: true, e: 0.03, incl: 1, node: 0, peri: 0, tilt: 10, ...o });
 
 export const WORMHOLE = {
-  id: 'wormhole', name: 'Wormhole', kind: 'portal', color: '#8fe3ff', radius: 3.2, view: 15, pos: [150, 8, -95],
+  // its colour is the blue of its whirling cloud
+  id: 'wormhole', name: 'Wormhole', kind: 'portal', color: '#5c98ff', radius: 3.2, view: 15, pos: [150, 8, -95],
   destination: 'nibiru', realm: 'sol', fictional: true,
   colors: { c1: [0.32, 0.1, 0.85], c2: [0.25, 1.0, 0.9] },
   tagline: 'A shortcut to the Nibiru galaxy',
@@ -13,7 +14,7 @@ export const WORMHOLE = {
 };
 
 export const RETURN_GATE = {
-  id: 'returngate', name: 'Return gate', kind: 'portal', color: '#ffe9a8', radius: 3.2, view: 15, pos: [118, 4, 52],
+  id: 'returngate', name: 'Return gate', kind: 'portal', color: '#dfe4f5', radius: 3.2, view: 15, pos: [118, 4, 52],
   destination: 'sol', realm: 'nibiru', fictional: true,
   colors: { c1: [0.1, 0.3, 0.95], c2: [1.0, 0.9, 0.6] },
   tagline: 'The way home to the solar system',
@@ -40,14 +41,14 @@ export const NUB_STAR = {
 
 export const NUB_PLANETS = [
   planet({
-    id: 'embera', name: 'Embera', color: '#ff6a3d', radius: 0.9, a: 17, incl: 2, node: 40, peri: 10, L0: 20, period: 70, rotDays: 20, tex: 'nubLava', glow: true, view: 4.2,
+    id: 'embera', name: 'Embera', color: '#ff8a2a', radius: 0.9, a: 17, incl: 2, node: 40, peri: 10, L0: 20, period: 70, rotDays: 20, tex: 'nubLava', glow: true, view: 4.2,
     tagline: 'A world of living lava',
     stats: [['Diameter', '9,800 km'], ['From star', '41 million km'], ['Day', '20 Earth days'], ['Year', '70 Earth days'], ['Moons', '0'], ['Surface temp', '1,100 °C'], ['Atmosphere', 'Thin, sulfur'], ['Real?', 'Imaginary']],
     about: 'A molten world so close to Nibiru Prime that its surface can never cool. Rivers of glowing lava run through cracks in a black crust, and the whole planet seems to breathe light.',
     fact: 'The lava channels are bright enough that Embera is clearly visible even on its night side.',
   }),
   planet({
-    id: 'nibiru', name: 'Nibiru', color: '#7a8cff', radius: 2.0, a: 30, e: 0.2, incl: 1, node: 120, peri: 80, L0: 200, period: 210, rotDays: 0.9, tilt: 18, tex: 'nubOcean', view: 9.5,
+    id: 'nibiru', name: 'Nibiru', color: '#5a86f0', radius: 2.0, a: 30, e: 0.2, incl: 1, node: 120, peri: 80, L0: 200, period: 210, rotDays: 0.9, tilt: 18, tex: 'nubOcean', view: 9.5,
     atmos: { color: [0.55, 0.5, 1], power: 3, strength: 1.1, scale: 1.06 },
     sky: { day: [124, 112, 236], dusk: [255, 120, 170], alpha: 0.9 },
     tagline: 'The legendary planet, imagined as a violet ocean world',
@@ -55,7 +56,7 @@ export const NUB_PLANETS = [
     about: 'Nibiru is a planet from legend. Astronomers have searched and found no such world in our solar system, so this one is imagined. Here it is the home of the Nibirans, an advanced civilization. Its violet seas and coral reefs glow beside bright cities, a space elevator climbs from the equator, and the Aurora Ring circles above, busy with starships.',
     fact: 'In the stories, Nibiru is a hidden planet on a long orbit. Real searches have turned up nothing. Our imagined version is a place you can actually visit.',
     moons: [
-      { id: 'aurora-ring', name: 'Aurora Ring', kind: 'station', model: 'nibhub', attach: 'tilt', color: '#8ff0ff', radius: 0.3, view: 2.4, realm: 'nibiru', fictional: true,
+      { id: 'aurora-ring', name: 'Aurora Ring', kind: 'station', model: 'nibhub', attach: 'tilt', color: '#f0b070', radius: 0.3, view: 2.4, realm: 'nibiru', fictional: true,
         tagline: 'A city that circles the planet',
         stats: [['Type', 'Orbital ring city (imaginary)'], ['Circumference', '~86,000 km'], ['Residents', '4 million'], ['Docked ships', 'Over 3,000'], ['Altitude', '~4,300 km'], ['Built', '12,000 years ago']],
         about: 'A glittering ring of homes and docks that circles Nibiru above the equator. Thousands of starships arrive and leave every day, in every direction, and a trip between the ring and the surface takes only minutes.',
@@ -75,16 +76,16 @@ export const NUB_PLANETS = [
         stats: [['Type', 'Orbital shipyard (imaginary)'], ['Length', '160 km'], ['Workers', '90,000 people and robots'], ['Ships in progress', '12'], ['Builds', 'Cruisers, freighters, couriers'], ['Orbit', 'Around Nibiru']],
         about: 'A huge open gantry in orbit around Nibiru where fold-drive ships are built, piece by piece, by crews and swarms of robots. A new cruiser takes shape inside the frame, lit by the sparks of construction.',
         fact: 'Building in orbit means ships never have to fight a planet’s gravity, so they can be huge and delicate.' },
-      moon({ id: 'lumen', name: 'Lumen', color: '#bcd0ff', radius: 0.38, a: 4.6, period: 11, tex: 'nubMoon', view: 1.6, L0: 30,
+      moon({ id: 'lumen', name: 'Lumen', color: '#d4e2f0', radius: 0.38, a: 4.6, period: 11, tex: 'nubMoon', view: 1.6, L0: 30,
         tagline: 'The pale blue moon', stats: [['Diameter', '3,900 km'], ['Orbit', '300,000 km from Nibiru'], ['Period', '11 days'], ['Real?', 'Imaginary']],
         about: 'Nibiru’s large pale-blue moon, crossed by shallow seas of ice.', fact: 'Lumen reflects so much starlight that Nibiru’s nights are never fully dark.' }),
-      moon({ id: 'vesper', name: 'Vesper', color: '#c98f7a', radius: 0.26, a: 6.4, period: 29, tex: 'nubMoon2', view: 1.2, L0: 200,
+      moon({ id: 'vesper', name: 'Vesper', color: '#d07a4a', radius: 0.26, a: 6.4, period: 29, tex: 'nubMoon2', view: 1.2, L0: 200,
         tagline: 'The rusty little moon', stats: [['Diameter', '2,500 km'], ['Orbit', '450,000 km from Nibiru'], ['Period', '29 days'], ['Real?', 'Imaginary']],
         about: 'A small copper-coloured moon, rich in iron, that crosses the sky in the evening.', fact: 'Vesper is named for the evening star in an old Nibiru song.' }),
     ],
   }),
   planet({
-    id: 'ossa', name: 'Ossa', color: '#d9c7a0', radius: 1.2, a: 46, incl: 3, node: 200, peri: 140, L0: 300, period: 380, rotDays: 1.3, tilt: 24, tex: 'nubDesert', view: 5.5,
+    id: 'ossa', name: 'Ossa', color: '#e0954e', radius: 1.2, a: 46, incl: 3, node: 200, peri: 140, L0: 300, period: 380, rotDays: 1.3, tilt: 24, tex: 'nubDesert', view: 5.5,
     atmos: { color: [0.95, 0.75, 0.5], power: 3.2, strength: 0.4, scale: 1.04 },
     sky: { day: [232, 176, 120], dusk: [90, 140, 225], alpha: 0.7 },
     tagline: 'The ochre desert world',
@@ -93,7 +94,7 @@ export const NUB_PLANETS = [
     fact: 'Ossa’s dunes are tall enough to be seen from space, rippling like waves frozen in place.',
   }),
   planet({
-    id: 'titanos', name: 'Titanos', color: '#4fe0d0', radius: 4.6, a: 66, incl: 1.5, node: 20, peri: 300, L0: 90, period: 900, rotDays: 0.4, tilt: 22, tex: 'nubGas', view: 30,
+    id: 'titanos', name: 'Titanos', color: '#5ccfae', radius: 4.6, a: 66, incl: 1.5, node: 20, peri: 300, L0: 90, period: 900, rotDays: 0.4, tilt: 22, tex: 'nubGas', view: 30,
     rings: { type: 'titanos', inner: 1.5, outer: 2.5 },
     atmos: { color: [0.4, 0.95, 0.9], power: 3, strength: 0.5, scale: 1.04 },
     tagline: 'The teal giant with bright rings',
@@ -101,7 +102,7 @@ export const NUB_PLANETS = [
     about: 'A teal gas giant wrapped in swirling storms and circled by a broad ring of bright ice. Lightning flashes inside its clouds, tinting them electric green.',
     fact: 'A single storm on Titanos, the Green Eye, is wider than three Earths and has not moved in a thousand years.',
     moons: [
-      moon({ id: 'gala', name: 'Gala', color: '#a7e8d8', radius: 0.42, a: 11.5, period: 3.1, tex: 'nubMoon', view: 1.7, L0: 60,
+      moon({ id: 'gala', name: 'Gala', color: '#cfe6dc', radius: 0.42, a: 11.5, period: 3.1, tex: 'nubMoon', view: 1.7, L0: 60,
         tagline: 'The ice moon', stats: [['Diameter', '4,100 km'], ['Orbit', '1.1 million km from Titanos'], ['Period', '3.1 days'], ['Real?', 'Imaginary']],
         about: 'A glittering ice moon with geysers that feed Titanos’s ring.', fact: 'Gala’s geysers are visible from Titanos as faint blue plumes.' }),
       moon({ id: 'murk', name: 'Murk', color: '#7a6a8a', radius: 0.3, a: 15, period: 8, tex: 'nubMoon2', view: 1.3, L0: 240,
@@ -119,7 +120,7 @@ export const NUB_PLANETS = [
 ];
 
 export const SOLACE = {
-  id: 'solace', name: 'Solace', kind: 'craft', model: 'nibship', color: '#9ad8ff', radius: 0.45, rTrue: 0.45, view: 5.4, hero: true, realm: 'nibiru', fictional: true,
+  id: 'solace', name: 'Solace', kind: 'craft', model: 'nibship', color: '#e0a070', radius: 0.45, rTrue: 0.45, view: 5.4, hero: true, realm: 'nibiru', fictional: true,
   tagline: 'A Nibiran starship you can follow',
   stats: [['Class', 'Fold-drive cruiser (imaginary)'], ['Length', '1.4 km'], ['Crew', '600'], ['Drive', 'Fold drive'], ['Speed', 'Planet to planet in minutes'], ['Home port', 'Aurora Ring']],
   about: 'Solace is a Nibiran deep-space cruiser. Instead of burning fuel to push through space, its fold drive bends space around the ship, so crossing the whole system takes minutes. Follow it as it travels from world to world.',
