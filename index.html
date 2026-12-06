@@ -55,7 +55,7 @@
     <button data-act="quiz"><b>Space quiz</b><small>8 random questions</small></button>
     <button data-act="planetarium"><b>Planetarium</b><small>The real sky from where you are, tonight</small></button>
     <button data-act="settings"><b>Settings</b><small>Graphics, motion, caption size, install</small></button>
-    <button data-act="timeline"><b>Time machine</b><small>Scrub 1957 to 2070, jump to milestones</small></button>
+    <button data-act="timeline"><b>Time machine</b><small>The Big Bang to the far future, and the big events of history</small></button>
     <button data-act="eclipses"><b>Eclipses &amp; moon phases</b><small>Find and watch the next ones</small></button>
     <button data-act="land"><b>Stand on the surface</b><small>Land on the world you are viewing</small></button>
     <button data-act="wormhole"><b>Take the wormhole</b><small>Fly to the imaginary planet Nibiru (and back)</small></button>
@@ -82,11 +82,24 @@
     <button id="hudExit" class="btn">Leave the surface</button>
   </div>
 
-  <div id="timeline" class="timeline hidden">
-    <div class="tl-head"><b>Time machine</b><button id="tlClose" aria-label="Close">×</button></div>
-    <input id="tlRange" type="range" min="1957" max="2070" step="0.005" value="2026" aria-label="Year" />
-    <div class="tl-scale"><span>1957</span><span>1980</span><span>2000</span><span>2020</span><span>2045</span><span>2070</span></div>
-    <div id="tlEvents" class="tl-events"></div>
+  <div id="timeline" class="timeline hidden tm" role="dialog" aria-label="Time machine">
+    <div class="tl-head"><b>Time machine</b><span id="tmNow" class="tm-now"></span><button id="tmMin" aria-label="Make smaller" title="Make smaller">–</button><button id="tlClose" aria-label="Close">×</button></div>
+    <p id="tmStage" class="tm-stage"></p>
+    <div class="tm-go">
+      <input id="tmYear" type="text" inputmode="text" autocomplete="off" placeholder="Type a year: 1914, 44 BC, 66 million years ago, in 5 billion" aria-label="Go to a year" />
+      <button id="tmGo" class="tm-btn tm-primary">Go</button>
+    </div>
+    <div class="tm-steps" id="tmSteps">
+      <button data-step="-1000">−1000 y</button><button data-step="-100">−100 y</button><button data-step="-10">−10 y</button><button data-step="-1">−1 y</button>
+      <button data-step="1">+1 y</button><button data-step="10">+10 y</button><button data-step="100">+100 y</button><button data-step="1000">+1000 y</button>
+    </div>
+    <input id="tlRange" type="range" min="0" max="1000" step="1" value="500" aria-label="Time, from the Big Bang to the far future" />
+    <div class="tl-scale" id="tmScale"></div>
+    <div id="tmJumps" class="tm-chips"></div>
+    <div id="tmTags" class="tm-chips tm-tags"></div>
+    <div id="tmCard" class="tm-card hidden"></div>
+    <div id="tmListHead" class="tm-listhead"></div>
+    <div id="tlEvents" class="tm-list"></div>
   </div>
   <div id="toast" class="toast" role="status"></div>
   <div id="banner" class="banner" role="status"></div>

@@ -44,7 +44,11 @@ if __name__ == "__main__":
     nums = [a for a in sys.argv[1:] if a.isdigit()]
     port = int(nums[0]) if nums else 8766
     os.chdir(ROOT)
-    socketserver.ThreadingTCPServer.allow_reuse_address = True
-    with socketserver.ThreadingTCPServer(("", port), Handler) as srv:
+    class Server(socketserver.ThreadingTCPServer):
+        allow_reuse_address = True
+        daemon_threads = True
+        request_queue_size = 256  # the app loads about a hundred modules at once; the default queue of 5 refuses some
+
+    with Server(("", port), Handler) as srv:
         print(f"Solar system on http://localhost:{port}/" + ("  (clip saving enabled)" if ALLOW_SAVE else ""))
         srv.serve_forever()

@@ -38,11 +38,19 @@ import { createGateTraffic, createEscort } from './world/gatetraffic.js';
 import { dressNibiru } from './world/nibiruplanet.js';
 import { dressWorlds } from './world/nibiruworlds.js';
 import { createVisit } from './ui/visit.js';
+import { epochLabel, ageText } from './data/history.js';
+import { createEpochs } from './world/epochs.js';
 
 const $ = (s) => document.querySelector(s);
 const DEG = Math.PI / 180;
 const J2000 = Date.UTC(2000, 0, 1, 12);
-const SPEEDS = [0.1, 0.5, 1, 2, 5, 10, 30, 100, 365, 1000, 3650];
+// days per second. Negative rates run the clock backwards (the minus button goes back in time); the huge ones cross
+// thousands, millions and billions of years a second, all the way to the Big Bang and the Sun's death
+const FWD = [0.1, 0.5, 1, 2, 5, 10, 30, 100, 365, 1000, 3650, 3.65e4, 3.65e5, 3.65e6, 3.65e7, 3.65e8, 3.65e9, 3.65e10, 3.65e11, 3.65e12];
+const SPEEDS = [...FWD.map((v) => -v).reverse(), ...FWD];
+const DEFAULT_SPEED = 5; // days / second
+const E_MIN = -13.8e9 * 365.2425, E_MAX = 10e9 * 365.2425; // the Big Bang ... a white-dwarf Sun
+const E_SAFE = 3.65e6; // beyond +-10,000 years the planets' formulas are replaced by a looping sky
 const HOME_DIR = new THREE.Vector3(0, 0.46, 0.89).normalize();
 const clamp = THREE.MathUtils.clamp;
 const portalTurn = new THREE.Quaternion(), portalEuler = new THREE.Euler();
@@ -58,10 +66,15 @@ const BELT_TRUE_RATIO = { asteroid: 404 / 44, kuiper: 6000 / 166 };
 const SPIN_MAX = 1.6; // rad/s: where fast spins saturate
 
 // ---------- state ----------
-let speedIdx = 4;
+let speedIdx = SPEEDS.indexOf(DEFAULT_SPEED);
 let paused = false;
 let rate = SPEEDS[speedIdx]; // eased time rate (days per second)
-let T = (Date.now() - J2000) / 864e5; // days since J2000
+let E = (Date.now() - J2000) / 864e5; // the clock: days since J2000, any time from the Big Bang to the far future
+// the days the sky formulas can handle. Far outside them the planets whirl round a looping sky: in the past from a time
+// before any spacecraft existed, in the future from just after today
+const physT = (e) => (Math.abs(e) <= E_SAFE ? e : (e < 0 ? -100000 : 36525) + (((e % 36525) + 36525) % 36525));
+let T = E; // days since J2000 used for the sky
+let epochs = null; // how the Earth looks at the clock's date (world/epochs.js)
 let timeTween = null;
 let focus = null;
 let flight = null;
@@ -1163,8 +1176,9 @@ const playBtn = $('#btnPlay');
 const ICON_PAUSE = '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>';
 const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>';
 function speedText(v) {
-  if (v >= 365) return `${+(v / 365).toFixed(1)} yr${v / 365 > 1 ? 's' : ''} / sec`;
-  return `${v} day${v === 1 ? '' : 's'} / sec`;
+  const a = Math.abs(v), way = v < 0 ? 'Back · ' : '';
+  if (a >= 365) return `${way}${ageText(a / 365.2425).replace(' years', ' yr')} / sec`;
+  return `${way}${a} day${a === 1 ? '' : 's'} / sec`;
 }
 function updateTimeUI() {
   playBtn.innerHTML = paused ? ICON_PLAY : ICON_PAUSE;
@@ -1179,13 +1193,20 @@ function setSpeed(d) {
 $('#btnSlower').onclick = () => setSpeed(-1);
 $('#btnFaster').onclick = () => setSpeed(1);
 playBtn.onclick = () => { paused = !paused; updateTimeUI(); };
-$('#btnNow').onclick = () => tweenTime((Date.now() - J2000) / 864e5, 1.6);
+// Today: back to the present, and back to the usual speed, playing
+function goToday() {
+  api.clearHistory && api.clearHistory();
+  speedIdx = SPEEDS.indexOf(DEFAULT_SPEED); paused = false;
+  tweenTime((Date.now() - J2000) / 864e5, 1.6);
+}
+$('#btnNow').onclick = goToday;
+api.goToday = goToday;
 
 // Smoothly travel to another date (the clock glides, it does not jump)
 function tweenTime(target, dur = 2, onDone) {
-  const span = Math.abs(target - T);
+  const span = Math.abs(target - E);
   const d = clamp(dur * (0.6 + 0.4 * Math.min(1, Math.log10(1 + span) / 3)), 0.6, 4);
-  timeTween = { from: T, to: target, t: 0, dur: d, onDone };
+  timeTween = { from: E, to: clamp(target, E_MIN, E_MAX), t: 0, dur: d, onDone };
   updateTimeUI();
 }
 
@@ -1214,9 +1235,10 @@ api.setToggle = setToggle;
 api.focusOn = focusOn;
 api.getFocus = () => focus;
 api.getT = () => T;
+api.getE = () => E;
 api.getSpeed = () => ({ idx: speedIdx, paused });
 api.tweenTime = tweenTime;
-api.setT = (t) => { timeTween = null; T = t; updateTimeUI(); };
+api.setT = (t) => { timeTween = null; E = clamp(t, E_MIN, E_MAX); T = physT(E); updateTimeUI(); };
 api.setPaused = (v) => { paused = v; updateTimeUI(); };
 api.setSpeedIdx = (i) => { speedIdx = clamp(i, 0, SPEEDS.length - 1); paused = false; updateTimeUI(); };
 api.screenshot = () => { wantShot = true; };
@@ -1228,8 +1250,8 @@ api.viewDir = { solar: (b) => { b.holder.getWorldPosition(tmpV); return tmpV.clo
 
 // share link: #body?t=2027-03-14T10:00&s=5&scale=1
 api.buildShareUrl = () => {
-  const d = new Date(J2000 + T * 864e5);
-  const q = new URLSearchParams({ t: d.toISOString().slice(0, 16), s: String(SPEEDS[speedIdx]) });
+  const q = new URLSearchParams({ s: String(SPEEDS[speedIdx]) });
+  if (Math.abs(E) < 2e6) q.set('t', new Date(J2000 + E * 864e5).toISOString().slice(0, 16)); // only dates a calendar can hold
   if (toggles.scale.v) q.set('scale', '1');
   if (paused) q.set('p', '1');
   return `${location.origin}${location.pathname}#${focus ? focus.id : 'overview'}?${q}`;
@@ -1691,9 +1713,8 @@ function updateShadows() {
 }
 
 function updateDate() {
-  const d = new Date(J2000 + T * 864e5);
-  $('#dateLabel').textContent = isNaN(d) ? '—' : d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-  api.onDate && api.onDate(T);
+  $('#dateLabel').textContent = epochLabel(E, J2000);
+  api.onDate && api.onDate(E);
 }
 
 let last = performance.now();
@@ -1724,15 +1745,17 @@ function frame(now) {
   if (Math.abs(target - rate) < 1e-4) rate = target;
   if (timeTween) {
     timeTween.t += dt / timeTween.dur;
-    T = timeTween.from + (timeTween.to - timeTween.from) * ease(timeTween.t);
+    E = timeTween.from + (timeTween.to - timeTween.from) * ease(timeTween.t);
     if (timeTween.t >= 1) {
-      T = timeTween.to;
+      E = timeTween.to;
       const done = timeTween.onDone;
       timeTween = null;
       updateTimeUI();
       done && done();
     }
-  } else T += rate * dt;
+  } else E = clamp(E + rate * dt, E_MIN, E_MAX);
+  if (E <= E_MIN || E >= E_MAX) { if (!timeTween && rate !== 0 && Math.sign(rate) === Math.sign(E)) { paused = true; rate = 0; updateTimeUI(); } } // the end of time: stop there
+  T = physT(E);
 
   frameStep = dt;
   if (nibSkin) nibSkin.uTime.value = t0;
@@ -1758,6 +1781,7 @@ function frame(now) {
   nibBackdrop.position.copy(camera.position);
   backdrop.visible = realm === 'sol';
   nibBackdrop.visible = realm === 'nibiru';
+  if (epochs) epochs.update(E, dt, t0); // the Earth and the sky as they were (or will be) at this date
   if (realm === 'nibiru') updateGalaxy(t0);
   cons.group.visible = showCons && realm === 'sol';
   updateShadows();
@@ -2419,6 +2443,29 @@ async function boot() {
   buildCivilization();
   buildDock();
   applyScale();
+  epochs = createEpochs({ byId, solRoot, backdrop, labels: $('#labels'), isSol: () => realm === 'sol', camera, dom: renderer.domElement });
+  api.setPins = (p) => epochs.setPins(p);
+  api.setRoutes = (r) => epochs.setRoutes(r);
+  api.setCountry = (c) => epochs.setCountry(c);
+  api.countryAt = (lat, lon) => epochs.countryAt(lat, lon);
+  api.geoReady = epochs.geoReady;
+  // swing the camera round so a place on the Earth faces us; span (degrees) pulls back to fit a long journey
+  api.aimEarth = (lat, lon, span = 0) => {
+    const dir = epochs.worldDir(lat, lon, new THREE.Vector3());
+    let dist = camera.position.distanceTo(controls.target);
+    if (span) dist = Math.max(dist, byId.earth.r * (2.2 + span / 28));
+    camera.position.copy(controls.target).addScaledVector(dir, dist); controls.update();
+  };
+  // a tap (not a drag) on the Earth reports the country under it to the time machine
+  let down = null;
+  renderer.domElement.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (!down || !api.earthClick || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 500) return;
+    const hit = epochs.pick(e);
+    if (hit) api.earthClick(hit);
+  });
+  api.earthStage = () => epochs.stageOf(E);
+  api.body = (id) => byId[id];
   updateTimeUI();
   updateDate();
 
@@ -2433,7 +2480,7 @@ async function boot() {
   const { id: hashId, q } = parseHash();
   if (q.get('t')) {
     const ms = Date.parse(q.get('t') + 'Z');
-    if (!isNaN(ms)) T = (ms - J2000) / 864e5;
+    if (!isNaN(ms)) { E = (ms - J2000) / 864e5; T = physT(E); }
   }
   if (q.get('s')) { const i = SPEEDS.indexOf(Number(q.get('s'))); if (i >= 0) { speedIdx = i; rate = SPEEDS[i]; } }
   if (q.get('p') === '1') { paused = true; rate = 0; }

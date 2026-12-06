@@ -1,6 +1,6 @@
 // Tools: menu, guided tour, compare, weight calculator, quiz, sound, narration and screenshot.
 import { FACTS } from '../data/facts.js';
-import { EVENTS } from '../data/data.js';
+import { initTimeMachine } from './timemachine.js';
 import { findEclipses, moonPhase } from '../world/astro.js';
 import { createAmbient, narrator } from './audio.js';
 import { initOrigins } from '../origins/origins.js';
@@ -425,31 +425,8 @@ export function initTools(api) {
   api.openGates = openGates;
 
   // ---------- time machine ----------
-  const tl = $('#timeline'), tlRange = $('#tlRange');
-  let tlDragging = false;
-  const toYear = (T) => 1970 + (api.J2000 + T * 864e5) / (365.2425 * 864e5);
-  const fromYear = (y) => ((y - 1970) * 365.2425 * 864e5 - api.J2000) / 864e5;
-  const events = [...EVENTS].sort((a, b) => a.t - b.t);
-  $('#tlEvents').innerHTML = events.map((e, i) => {
-    const y = new Date(api.J2000 + e.t * 864e5).getUTCFullYear();
-    return `<button data-e="${i}"><b>${y}</b>${esc(e.title)}</button>`;
-  }).join('');
-  $('#tlEvents').addEventListener('click', (ev) => {
-    const b = ev.target.closest('[data-e]');
-    if (!b) return;
-    const e = events[Number(b.dataset.e)];
-    api.stopTour && api.stopTour();
-    api.tweenTime(e.t, 2.6, () => { if (byId[e.focus]) api.focusOn(byId[e.focus], 2.4, true); });
-  });
-  tlRange.addEventListener('input', () => { tlDragging = true; api.setT(fromYear(Number(tlRange.value))); });
-  tlRange.addEventListener('change', () => { tlDragging = false; });
-  $('#tlClose').onclick = () => tl.classList.add('hidden');
-  function toggleTimeline() { tl.classList.toggle('hidden'); }
-  api.onDate = (T) => {
-    if (tl.classList.contains('hidden') || tlDragging) return;
-    tlRange.value = clampYear(toYear(T));
-  };
-  const clampYear = (y) => Math.min(Math.max(y, Number(tlRange.min)), Number(tlRange.max));
+  const timeMachine = initTimeMachine(api, byId);
+  const toggleTimeline = () => timeMachine.toggle();
 
   // ---------- share ----------
   const toast = $('#toast');
