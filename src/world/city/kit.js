@@ -2,6 +2,7 @@
 // cabs, magnet trains and glass domes. One unit is one metre. Everything is drawn in code.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 export const TAU = Math.PI * 2;
 export const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, soft = THREE.MathUtils.smoothstep;
@@ -446,17 +447,39 @@ function foliage(rx, ry, y, count, size, seed) {
   g.setIndex(index);
   return g;
 }
+// trees modelled in Blender (tools/blender/make_trees.py): real limbs and a crown of leaf sprays; they replace the drawn ones once loaded
+const MODELLED = {};
+for (const kind of ['round', 'tall', 'bush']) {
+  new GLTFLoader().load(`models/tree-${kind}.glb`, (gltf) => {
+    gltf.scene.updateMatrixWorld(true);
+    const bark = [], leaf = [];
+    gltf.scene.traverse((m) => {
+      if (!m.isMesh) return;
+      const g = m.geometry.clone().applyMatrix4(m.matrixWorld);
+      for (const key of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(key)) g.deleteAttribute(key);
+      if (m.name.startsWith('Leaf')) leaf.push(g); else { g.deleteAttribute('uv'); bark.push(g); }
+    });
+    if (!leaf.length) return;
+    const crown = mergeGeometries(leaf), c = new THREE.Vector3(), p = crown.attributes.position, n = crown.attributes.normal;
+    crown.computeBoundingBox(); crown.boundingBox.getCenter(c);
+    for (let i = 0; i < p.count; i++) { // lit as one soft mass, as the drawn crowns are
+      const out = V(p.getX(i) - c.x, p.getY(i) - c.y, p.getZ(i) - c.z).normalize().add(V(0, 0.55, 0)).normalize();
+      n.setXYZ(i, out.x, out.y, out.z);
+    }
+    MODELLED[kind] = { crown, trunk: bark.length ? mergeGeometries(bark) : null };
+  }, undefined, () => {});
+}
 const KINDS = {
-  round: () => ({ crown: foliage(3.3, 2.6, 6.3, 52, 2.7, 3), trunk: new THREE.CylinderGeometry(0.2, 0.36, 5.2, 7).translate(0, 2.6, 0) }),
-  tall: () => ({ crown: foliage(1.5, 4.6, 6.2, 46, 2.1, 5), trunk: new THREE.CylinderGeometry(0.15, 0.26, 3, 7).translate(0, 1.5, 0) }),
-  bush: () => ({ crown: foliage(1.2, 0.75, 0.65, 18, 1.1, 8), trunk: null }),
+  round: () => MODELLED.round || ({ crown: foliage(3.3, 2.6, 6.3, 52, 2.7, 3), trunk: new THREE.CylinderGeometry(0.2, 0.36, 5.2, 7).translate(0, 2.6, 0) }),
+  tall: () => MODELLED.tall || ({ crown: foliage(1.5, 4.6, 6.2, 46, 2.1, 5), trunk: new THREE.CylinderGeometry(0.15, 0.26, 3, 7).translate(0, 1.5, 0) }),
+  bush: () => MODELLED.bush || ({ crown: foliage(1.2, 0.75, 0.65, 18, 1.1, 8), trunk: null }),
 };
 export const LEAVES = [0x5f9a3c, 0x78ac44, 0x4a8446, 0x8cb050];
 // spots: [x, y, z, size]
 export function trees(parent, spots, kind = 'round', colors = LEAVES) {
   if (!spots.length) return;
   const geo = once('tree-' + kind, KINDS[kind]);
-  const leaves = once('leafmat', () => new THREE.MeshStandardMaterial({ map: leafMap(), alphaTest: 0.42, roughness: 0.85, emissive: 0x0b1608 }));
+  const leaves = once('leafmat', () => new THREE.MeshStandardMaterial({ map: leafMap(), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.85, emissive: 0x0b1608 }));
   const put = lots(parent), r = chance(spots.length + kind.length), c = new THREE.Color(), up = V(0, 1, 0);
   for (const [x, y, z, k = 1] of spots) {
     const mx = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(up, r() * TAU), V(k, k * (0.85 + r() * 0.3), k));

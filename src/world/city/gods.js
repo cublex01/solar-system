@@ -5,6 +5,7 @@
 // drawn in code, in a fine form for close by and a light one for far off.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { TAU, V, lerp, soft, clamp, chance, once, city, canvasTexture, halo, SMALL } from './kit.js';
 import { buildThrone, DAIS } from './thrones.js';
 
@@ -518,14 +519,16 @@ const CROWD = ['god1', 'god2', 'god3', 'goddess1', 'goddess2', 'goddess3', 'sage
 const CROWD_SHARE = [0.15, 0.14, 0.13, 0.15, 0.14, 0.13, 0.09, 0.07];
 
 // one material for every figure: it moves the limbs and gives each god a soft radiance
-function flesh(holy = false) {
-  return once('godflesh' + holy, () => {
+function flesh(holy = false, walk = null) {
+  return once('godflesh' + holy + (walk ? 'w' + walk.tex.uuid : ''), () => {
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, { uTime: city.uTime, uLamps: city.uLamps });
+      if (walk) Object.assign(sh.uniforms, { uWalk: { value: walk.tex }, uWalkN: { value: new THREE.Vector2(walk.frames, walk.W) } });
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>
           attribute vec3 aSurf; attribute vec2 aMove; uniform float uTime;
+          ${walk ? 'attribute float aVid; uniform sampler2D uWalk; uniform vec2 uWalkN;' : ''}
           #ifdef USE_INSTANCING
             attribute vec2 aStep; // how far through the step, and how much it is walking
           #endif
@@ -538,7 +541,16 @@ function flesh(holy = false) {
             #ifdef USE_INSTANCING
               gait = aStep;
             #endif
-            float part = aMove.x, ph = gait.x, go = gait.y, s = sin(ph);
+            ${walk ? `
+            // the walk cycle made in Blender: blend between the two nearest frames, and from standing to walking as the stride picks up
+            int N = int(uWalkN.x), W = int(uWalkN.y);
+            float fr = fract(gait.x / 6.2831853) * uWalkN.x, k = fract(fr);
+            int f0 = int(floor(fr)) % N, f1 = (f0 + 1) % N, base = int(aVid + 0.5) * N;
+            int t0 = base + f0, t1 = base + f1;
+            vec3 d0 = texelFetch(uWalk, ivec2(t0 % W, t0 / W), 0).xyz, d1 = texelFetch(uWalk, ivec2(t1 % W, t1 / W), 0).xyz;
+            transformed += mix(d0, d1, k) * gait.y;
+            transformed.z += sin(uTime * 1.4 + gait.x) * 0.004 * smoothstep(1.5, 1.9, transformed.y) * (1.0 - smoothstep(2.1, 2.3, transformed.y)) * (1.0 - gait.y); // breathing when standing
+            ` : `            float part = aMove.x, ph = gait.x, go = gait.y, s = sin(ph);
             if (part > 4.5) { float side = part < 5.5 ? 1.0 : -1.0; vec2 pivot = vec2(side * 0.13, -0.17); transformed.xz = spin(transformed.xz - pivot, side * (0.05 + 0.11 * sin(uTime * 1.1 + ph * 0.2))) + pivot; }
             else if (part > 2.5) { float side = part < 3.5 ? 1.0 : -1.0; transformed.z += s * side * 0.22 * go; transformed.y += max(0.0, cos(ph) * side) * 0.08 * go; }
             else if (part > 0.5) { float side = part < 1.5 ? 1.0 : -1.0; transformed.yz = spin(transformed.yz - vec2(1.99, 0.0), s * side * 0.2 * go + sin(uTime * 0.8 + ph) * 0.016) + vec2(1.99, 0.0); }
@@ -547,7 +559,7 @@ function flesh(holy = false) {
               transformed.z += max(0.0, s * leg) * 0.13 * low * go;
               transformed.x += s * 0.014 * low * go;
               transformed.z += sin(uTime * 1.4 + ph) * 0.004 * smoothstep(1.5, 1.9, transformed.y) * (1.0 - smoothstep(2.1, 2.3, transformed.y)); // breathing
-            }
+            }`}
           }`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
@@ -571,12 +583,59 @@ function flesh(holy = false) {
             totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.9, 0.72) * lit * (0.08 + 0.62 * uLamps);` : ''}
           }`);
     };
-    mat.customProgramCacheKey = () => 'city-god' + holy;
+    mat.customProgramCacheKey = () => 'city-god' + holy + (walk ? 'w' : '');
     return mat;
   });
 }
+// ---------- figures modelled in Blender (tools/blender/make_citizens.py) ----------
+// Each file is joined into one shape carrying the same per-point data the drawn figures carry, so the walking and the glow still work.
+const MODELLED = {};
+function adopt(scene) {
+  scene.updateMatrixWorld(true);
+  const parts = [], walk = [];
+  let total = 0, frames = 0;
+  scene.traverse((m) => {
+    if (!m.isMesh) return;
+    const g = m.geometry.clone().applyMatrix4(m.matrixWorld), n = g.attributes.position.count, mt = Array.isArray(m.material) ? m.material[0] : m.material;
+    const morphs = g.morphAttributes.position || [];
+    if (morphs.length) frames = morphs.length;
+    walk.push({ morphs, n, at: total });
+    g.morphAttributes = {};
+    for (const key of Object.keys(g.attributes)) if (key !== 'position' && key !== 'normal') g.deleteAttribute(key);
+    const col = new Float32Array(n * 3), surf = new Float32Array(n * 3), move = new Float32Array(n * 2), vid = new Float32Array(n);
+    const glow = mt.emissive && mt.emissive.r + mt.emissive.g + mt.emissive.b > 0.01 ? 0.5 : mt.name.startsWith('Skin') ? 0.16 : mt.name.startsWith('Hair') ? 0.1 : 0.05; // skin and hair keep a soft glow so faces never go black at night
+    const tuft = mt.name.startsWith('Wool') ? 0.5 : 0;
+    for (let i = 0; i < n; i++) { col.set([mt.color.r, mt.color.g, mt.color.b], i * 3); surf.set([mt.roughness, mt.metalness, glow], i * 3); move.set([0, tuft], i * 2); vid[i] = total + i; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('aSurf', new THREE.BufferAttribute(surf, 3));
+    g.setAttribute('aMove', new THREE.BufferAttribute(move, 2));
+    g.setAttribute('aVid', new THREE.BufferAttribute(vid, 1));
+    parts.push(g);
+    total += n;
+  });
+  const geo = mergeGeometries(parts);
+  if (frames) { // every vertex of every frame of the walk, as offsets from the standing pose, in one texture: texel (vertex * frames + frame)
+    const W = 2048, H = Math.ceil((total * frames) / W), data = new Uint16Array(W * H * 4);
+    for (const { morphs, n, at } of walk) {
+      morphs.forEach((attr, f) => {
+        for (let i = 0; i < n; i++) {
+          const o = ((at + i) * frames + f) * 4;
+          data[o] = THREE.DataUtils.toHalfFloat(attr.getX(i)); data[o + 1] = THREE.DataUtils.toHalfFloat(attr.getY(i)); data[o + 2] = THREE.DataUtils.toHalfFloat(attr.getZ(i));
+        }
+      });
+    }
+    const tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.HalfFloatType);
+    tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.needsUpdate = true;
+    geo.userData.walk = { tex, frames, W };
+  }
+  return geo;
+}
+for (const name of ['god1', 'god2', 'god3', 'goddess1', 'goddess2', 'goddess3', 'sage', 'eagle']) {
+  new GLTFLoader().load(`models/citizen-${name}.glb`, (gltf) => { try { MODELLED[name] = adopt(gltf.scene); } catch (e) { console.warn('citizen model', name, e); } }, undefined, () => {});
+}
 // level: 0 fine, 1 light, 2 sketch
 const figure = (name, level) => once(`god-${name}-${level}`, () => {
+  if (level < 2 && MODELLED[name]) return MODELLED[name];
   const o = { ...base, ...KINDS[name] };
   if (o.soldier) return level === 2 ? soldierSketch(o) : soldier(o, level === 0);
   return level === 2 ? sketch(o) : sculpt(o, level === 0);
@@ -602,7 +661,7 @@ export function people(parent, paths, COMMON = CROWD, SHARE = CROWD_SHARE) {
       own.setIndex(shape.index);
       const step = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2);
       own.setAttribute('aStep', step);
-      const mesh = new THREE.InstancedMesh(own, mat, n);
+      const walk = shape.userData.walk, mesh = new THREE.InstancedMesh(own, walk ? flesh(false, walk) : mat, n); // figures from Blender carry their own walk
       mesh.frustumCulled = false; mesh.castShadow = level < 2; mesh.receiveShadow = level === 0;
       parent.add(mesh);
       return { mesh, step };
@@ -612,20 +671,36 @@ export function people(parent, paths, COMMON = CROWD, SHARE = CROWD_SHARE) {
   return (t) => {
     for (const u of used) u.fill(0);
     for (const w of walkers) {
-      const s = (w.ph * 2 + (t * w.speed) / w.len) % 2, f = s < 1 ? s : 2 - s, dir = s < 1 ? 1 : -1, step = w.speed ? t * w.speed * 3.5 + w.ph * 20 : w.ph * 20;
-      at.set(lerp(w.p[0], w.p[2], f), (w.p[4] || 0) + (w.speed ? Math.abs(Math.cos(step)) * 0.03 : 0), lerp(w.p[1], w.p[3], f));
+      let step, go = 0, yaw;
+      const dx = w.p[2] - w.p[0], dz = w.p[3] - w.p[1];
+      if (w.speed) {
+        // each leg of the walk eases in and out, so they slow, turn round gradually and set off again; the stride follows the ground covered
+        const s = w.ph * 2 + (t * w.speed) / w.len, n = Math.floor(s), fr = s - n, K = 0.9;
+        const e = fr - (K * Math.sin(TAU * fr)) / TAU, rate = 1 - K * Math.cos(TAU * fr);
+        const f = n % 2 === 0 ? e : 1 - e;
+        go = clamp(rate * 0.8, 0, 1);
+        step = (n + e) * w.len * (TAU / 1.8) + w.ph * 20;
+        const tw = Math.min(0.14, 1.6 / w.len), sm = (x) => x * x * (3 - 2 * x);
+        const turned = fr > 1 - tw ? 0.5 * sm((fr - 1 + tw) / tw) : fr < tw ? -0.5 * (1 - sm(fr / tw)) : 0;
+        yaw = Math.atan2(dx, dz) + n * Math.PI + Math.PI * turned;
+        at.set(lerp(w.p[0], w.p[2], f), (w.p[4] || 0) + 0.015 * (1 - Math.cos(2 * step)) * go, lerp(w.p[1], w.p[3], f));
+      } else { // those who stand: where they were set along the path, facing along it (or back, for some)
+        const s = (w.ph * 2) % 2, f = s < 1 ? s : 2 - s;
+        step = w.ph * 20;
+        yaw = Math.atan2(dx, dz) + (w.p[5] || s < 1 ? 0 : Math.PI);
+        at.set(lerp(w.p[0], w.p[2], f), w.p[4] || 0, lerp(w.p[1], w.p[3], f));
+      }
       for (const [kx, kz, kr] of parent.userData.keepOut || []) {
-        const dx = at.x - kx, dz = at.z - kz, d = Math.hypot(dx, dz);
-        if (d < kr) { at.x = kx + (dx / Math.max(d, 0.01)) * kr; at.z = kz + (dz / Math.max(d, 0.01)) * kr; }
+        const ox = at.x - kx, oz = at.z - kz, d = Math.hypot(ox, oz);
+        if (d < kr) { at.x = kx + (ox / Math.max(d, 0.01)) * kr; at.z = kz + (oz / Math.max(d, 0.01)) * kr; }
       }
       const away = at.distanceTo(city.eye);
       if (away > 280) continue;
-      const face = w.p[5] ? 1 : dir;
-      q.setFromAxisAngle(UP, Math.atan2((w.p[2] - w.p[0]) * face, (w.p[3] - w.p[1]) * face));
+      q.setFromAxisAngle(UP, yaw);
       m.compose(at, q, size.setScalar(w.size));
       const level = away < (SMALL ? 12 : 20) ? 0 : away < (SMALL ? 34 : 55) ? 1 : 2, i = used[w.kind][level]++, copy = sets[w.kind][level];
       copy.mesh.setMatrixAt(i, m);
-      copy.step.setXY(i, step, w.speed ? 1 : 0);
+      copy.step.setXY(i, step, go);
     }
     sets.forEach((set, kind) => set?.forEach((copy, level) => { copy.mesh.count = used[kind][level]; copy.mesh.instanceMatrix.needsUpdate = true; copy.step.needsUpdate = true; }));
   };

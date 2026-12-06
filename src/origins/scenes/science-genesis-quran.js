@@ -73,6 +73,8 @@ const tick = (w, t, cam) => { w.sky.u.uTime.value = t; w.water.u.uTime.value = t
 function lookAt(cam, pos, target) { cam.position.copy(pos); cam.lookAt(target); }
 
 // ---------- ground-level pieces ----------
+
+
 function sunSprite(w, scene) {
   const g = new THREE.Group();
   const rays = raySprite(0xfff0c0, 90, 0);

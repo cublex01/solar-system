@@ -2445,6 +2445,7 @@ async function boot() {
   applyScale();
   epochs = createEpochs({ byId, solRoot, backdrop, labels: $('#labels'), isSol: () => realm === 'sol', camera, dom: renderer.domElement });
   api.setPins = (p) => epochs.setPins(p);
+  api.setLanding = (p) => epochs.setLanding(p);
   api.setRoutes = (r) => epochs.setRoutes(r);
   api.setCountry = (c) => epochs.setCountry(c);
   api.countryAt = (lat, lon) => epochs.countryAt(lat, lon);

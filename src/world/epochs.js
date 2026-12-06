@@ -168,6 +168,32 @@ export function createEpochs({ byId, solRoot, backdrop, labels, isSol, camera, d
       ring.userData.pulse = true; m.add(dot, ring); pins.add(m);
     });
   }
+  // ---------- the time machine's landing: a small copper machine comes down on the spot, in a column of light ----------
+  const landing = new THREE.Group(); earth.mesh.add(landing);
+  let landBorn = -1, landParts = null;
+  function setLanding(pt) {
+    landing.clear(); landParts = null; landBorn = -1;
+    if (!pt) return;
+    const k = earth.r * 0.055, root = new THREE.Group();
+    root.position.copy(place(pt.lat, pt.lon, 1.002));
+    root.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), root.position.clone().normalize());
+    const copper = new THREE.MeshStandardMaterial({ color: 0xc27a45, metalness: 1, roughness: 0.28, emissive: 0x4a2208, emissiveIntensity: 0.9 }), brass = new THREE.MeshStandardMaterial({ color: 0xe0b04a, metalness: 1, roughness: 0.25, emissive: 0x3a2a08, emissiveIntensity: 0.7 });
+    const glass = new THREE.MeshBasicMaterial({ color: 0x8feaff, transparent: true, opacity: 0.55, toneMapped: false });
+    const machine = new THREE.Group(); root.add(machine);
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.36 * k, 0.36 * k, 1.5 * k, 28), glass); drum.rotation.z = Math.PI / 2; drum.position.z = 0.62 * k; machine.add(drum);
+    for (const x of [-0.7, 0, 0.7]) { const band = new THREE.Mesh(new THREE.TorusGeometry(0.37 * k, 0.04 * k, 8, 28), brass); band.rotation.y = Math.PI / 2; band.position.set(x * k, 0, 0.62 * k); machine.add(band); }
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.37 * k, 20, 12), copper); nose.scale.set(0.5, 1, 1); nose.position.set(0.82 * k, 0, 0.62 * k); machine.add(nose);
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.42 * k, 0.3 * k, 0.7 * k, 24), copper); tail.rotation.z = Math.PI / 2; tail.position.set(-1.05 * k, 0, 0.62 * k); machine.add(tail);
+    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.1 * k, 0.13 * k, 0.5 * k, 14), copper); stack.rotation.x = Math.PI / 2; stack.position.set(0.25 * k, 0, 1.1 * k); machine.add(stack);
+    for (const x of [-0.55, 0.55]) { const w = new THREE.Mesh(new THREE.TorusGeometry(0.26 * k, 0.04 * k, 8, 24), copper); w.rotation.x = Math.PI / 2; w.rotation.y = 0; w.position.set(x * k, 0.4 * k, 0.28 * k); machine.add(w); const w2 = w.clone(); w2.position.y = -0.4 * k; machine.add(w2); }
+    const beamGeo = new THREE.CylinderGeometry(0.55 * k, 1.1 * k, 16 * k, 40, 1, true); beamGeo.rotateX(Math.PI / 2); beamGeo.translate(0, 0, 8 * k);
+    const beam = new THREE.Mesh(beamGeo, new THREE.ShaderMaterial({ uniforms: { uK: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      vertexShader: 'varying float vH; void main(){ vH = position.z; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uK; varying float vH; void main(){ float v = clamp(vH / ${(16 * k).toFixed(5)}, 0.0, 1.0); gl_FragColor = vec4(vec3(0.3, 0.85, 1.0) * (1.0 + (1.0 - v)), pow(1.0 - v, 1.6) * 0.5 * uK); }` }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.9 * k, 1.0 * k, 64), new THREE.MeshBasicMaterial({ color: 0x8feaff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+    root.add(beam, ring); landing.add(root);
+    landParts = { machine, beam, ring, k };
+  }
   const aimV = new THREE.Vector3();
   // the direction from the Earth's centre out through a place: the camera swings round to it
   function worldDir(lat, lon, out) { earth.mesh.updateWorldMatrix(true, false); const w = place(lat, lon).applyMatrix4(earth.mesh.matrixWorld); earth.mesh.getWorldPosition(aimV); return out.copy(w).sub(aimV).normalize(); }
@@ -286,7 +312,14 @@ export function createEpochs({ byId, solRoot, backdrop, labels, isSol, camera, d
     updateTrails(yr, t);
     if (key === 'modern') mat.emissiveIntensity = home.emI * Math.min(1, Math.max(0, (yr - 1880) / 90)); // no city lights before electric light
     // pulse the pins
+    if (landParts) { // drop in from above, flare the column when it touches down, then settle into a gentle glow
+      if (landBorn < 0) landBorn = t; const a = t - landBorn, d = Math.min(1, a / 1.4), e = 1 - Math.pow(1 - d, 3), { machine, beam, ring, k } = landParts;
+      machine.position.z = (1 - e) * 9 * k; machine.rotation.x = (1 - e) * 0.6;
+      const hit = Math.max(0, a - 1.4), flare = hit < 1.2 ? Math.exp(-hit * 2.2) : 0;
+      beam.material.uniforms.uK.value = 0.5 + 0.2 * Math.sin(t * 3) + flare * 1.6 + (1 - e) * 0.6;
+      ring.material.opacity = hit > 0 && hit < 1.6 ? 0.9 * (1 - hit / 1.6) : 0; ring.scale.setScalar(1 + hit * 5);
+    }
     pins.children.forEach((m, i) => { const r = m.children[1]; if (r) { const k = (t * 0.9 + i * 0.3) % 1; r.scale.setScalar(1 + k * 2.2); r.material.opacity = 0.9 * (1 - k); } });
   }
-  return { update, setPins, worldDir, pick, setCountry, setRoutes, geoReady, countryAt: (lat, lon) => (geo ? geo.find(lat, lon) : null), stageOf: (E) => stageOf(ago(E)) };
+  return { update, setPins, setLanding, worldDir, pick, setCountry, setRoutes, geoReady, countryAt: (lat, lon) => (geo ? geo.find(lat, lon) : null), stageOf: (E) => stageOf(ago(E)) };
 }

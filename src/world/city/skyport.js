@@ -3,6 +3,7 @@
 // circle the field and land again. Every craft is shaped from what witnesses described (see data/ufos.js); Nibiru and
 // its airport are imaginary, and none of these craft has been shown to be an alien craft.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { TAU, V, soft, chance, rough, site, shapes, matte, lamp, halo, city, once, BOX as BOXG, groundMaterial, terrain, traffic, maglev, dome, SMALL } from './kit.js';
 import { people } from './gods.js';
 import { MODELS, tag, tagText, tapArea } from './ufos.js';
@@ -382,6 +383,7 @@ function photoFigure(src, height) {
 // turnaround sheets: extra views (side and back) cut from one picture, as [x, y, width, height] in its pixels
 const SHEET = 'textures/aliens/reptilian-turnaround.webp';
 const SHEETS = { reptilian: { front: 'textures/aliens/reptilian.webp', side: [SHEET, [421, 4, 112, 530]], back: [SHEET, [686, 4, 204, 530]] } };
+const MODEL_HEIGHT = { grey: 1.47, nordic: 2.1, reptilian: 2.32 };
 function aliens(group, picks, ticks, X, Z) {
   const stage = new THREE.Mesh(new THREE.CylinderGeometry(13, 13.6, 0.5, 80), matte(0x1a2230, 0.3, 0.6)); stage.position.set(X, 0.25, Z); stage.receiveShadow = true; group.add(stage);
   const rim = new THREE.Mesh(new THREE.TorusGeometry(13.1, 0.16, 6, 140).rotateX(Math.PI / 2), lamp(0x9a7aff, 0.9, 2.6)); rim.position.set(X, 0.5, Z); group.add(rim);
@@ -392,7 +394,16 @@ function aliens(group, picks, ticks, X, Z) {
     const x = X + (i - 1) * 7.5, z = Z - 2;
     const base = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.9, 1.0, 48), matte(0xe8edf3, 0.3, 0.4)); base.position.set(x, 1.0, z); group.add(base);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.06, 6, 60).rotateX(Math.PI / 2), lamp(color, 1, 2.8)); ring.position.set(x, 1.5, z); group.add(ring);
-    const fig = photoFigure(SHEETS[file] || `textures/aliens/${file}.webp`, tall); fig.position.set(x, 1.5, z); fig.userData.full = !!SHEETS[file]; group.add(fig); figures.push(fig);
+    // a figure modelled in Blender (tools/blender/make_people.py) when it loads; the picture-built one stays if it cannot
+    const fig = photoFigure(SHEETS[file] || `textures/aliens/${file}.webp`, tall); fig.position.set(x, 1.5, z); group.add(fig); figures.push(fig);
+    fig.userData.full = !!SHEETS[file];
+    new GLTFLoader().load(`models/alien-${file}.glb`, (gltf) => {
+      const solid = new THREE.Group(); solid.position.copy(fig.position); solid.userData.full = true;
+      gltf.scene.scale.setScalar(tall / MODEL_HEIGHT[file]);
+      gltf.scene.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+      solid.add(gltf.scene); group.add(solid);
+      fig.visible = false; figures[figures.indexOf(fig)] = solid;
+    }, undefined, () => {});
     halo(group, x, 1.2, z, 4, color, 0.2);
     const h = tapArea(id, 1.6); h.position.set(x, 1.5 + tall / 2, z); group.add(h); picks.push(h);
     const t = tag(UFOS[id].name); t.position.set(x, 2.3 + tall, z); group.add(t);

@@ -421,10 +421,11 @@ function skyGen(x, y, z, lat, lon, o) {
 const PHOTO = {
   sun: 'sun.jpg', mercury: 'mercury.jpg', venus: 'venus.jpg', moon: 'moon.jpg', mars: 'mars.jpg',
   jupiter: 'jupiter.jpg', saturn: 'saturn.jpg', uranus: 'uranus.jpg', neptune: 'neptune.jpg',
+  pluto: 'pluto.jpg', // NASA New Horizons colour mosaic (public domain); the south, never seen by the probe, is filled in smoothly
 };
 const PHOTO_LABEL = {
   sun: 'the Sun', mercury: 'Mercury', venus: 'Venus', moon: 'the Moon', mars: 'Mars', jupiter: 'Jupiter',
-  saturn: 'Saturn', uranus: 'Uranus', neptune: 'Neptune', earth: 'Earth', earthClouds: 'Earth’s clouds',
+  saturn: 'Saturn', uranus: 'Uranus', neptune: 'Neptune', pluto: 'Pluto', earth: 'Earth', earthClouds: 'Earth’s clouds',
 };
 const BUMPY = new Set(['mercury', 'moon', 'mars']);
 const loadImage = (url) => new Promise((res) => {

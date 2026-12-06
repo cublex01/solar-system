@@ -412,6 +412,62 @@ const WORLDS = {
   murk: { paint: ROCKY, wide: 0.5, seed: rock(83, [0.055, 0.045, 0.07], [0.19, 0.16, 0.21], { maria: 0.6, pits: 0.9 }), bump: 2.4 },
 };
 
+// the maps sculpted in Blender (tools/blender/make_worlds.py) for the rocky worlds: colour in a jpg, height (red) and dust (blue) in a png.
+// They are laid over the painted worlds as soon as they have loaded; a world whose files are missing simply keeps its painted surface.
+const BAKED = ['cinder', 'lumen', 'vesper', 'gala', 'murk', 'ossa'];
+const fetchImage = (url) => new Promise((res) => { const img = new Image(); img.onload = () => res(img); img.onerror = () => res(null); img.src = url; });
+async function upgrade(id, material) {
+  const [color, height] = await Promise.all([fetchImage(`textures/nibiru/${id}_color.jpg`), fetchImage(`textures/nibiru/${id}_height.png`)]);
+  if (!color || !height) return;
+  const w = height.width, h = height.height, canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(height, 0, 0);
+  const px = ctx.getImageData(0, 0, w, h).data, data = new Uint16Array(w * h * 4), zero = THREE.DataUtils.toHalfFloat(0);
+  const half = new Uint16Array(256).map((_, i) => THREE.DataUtils.toHalfFloat(i / 255));
+  for (let r = 0; r < h; r++) {            // the picture starts at the north pole, the texture at the south
+    for (let x = 0; x < w; x++) {
+      const from = (r * w + x) * 4, to = ((h - 1 - r) * w + x) * 4;
+      data[to] = zero; data[to + 1] = zero; data[to + 2] = half[px[from]]; data[to + 3] = half[px[from + 2]];
+    }
+  }
+  const surface = new THREE.Texture(color), extra = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
+  surface.wrapS = extra.wrapS = THREE.RepeatWrapping; surface.anisotropy = 8; surface.needsUpdate = true;
+  extra.minFilter = extra.magFilter = THREE.LinearFilter; extra.needsUpdate = true;
+  const u = material.uniforms, finer = w / (1 / (u.uTexel.value.x / 1.2));   // the painted map was narrower, so the bump is read closer together, and made stronger to match
+  u.uSurface.value.dispose(); u.uExtra.value.dispose();
+  u.uSurface.value = surface; u.uExtra.value = extra;
+  u.uTexel.value.set(1.2 / w, 2.4 / w); u.uBump.value *= finer; u.uShine.value *= 0.45;   // the colour map has no gloss mask, so the gloss is eased
+}
+
+// the maps of the two big worlds baked in Blender (tools/blender/make_giants.py): the cloud bands of Titanos (colour only; the app keeps its own
+// jet streams, haze and lightning) and the crust of Embera with a heat map (R heat, G ash, B height) for the glowing cracks and lakes.
+async function upgradeGiant(id, material) {
+  const heat = id === 'embera';
+  const [color, extraImg] = await Promise.all([fetchImage(`textures/nibiru/${id}_color.jpg`), heat ? fetchImage(`textures/nibiru/${id}_heat.png`) : null]);
+  if (!color || (heat && !extraImg)) return;
+  const u = material.uniforms, surface = new THREE.Texture(color);
+  surface.wrapS = THREE.RepeatWrapping; surface.anisotropy = 8; surface.needsUpdate = true;
+  if (heat) {
+    const w = extraImg.width, h = extraImg.height, canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(extraImg, 0, 0);
+    const px = ctx.getImageData(0, 0, w, h).data, data = new Uint16Array(w * h * 4), half = new Uint16Array(256).map((_, i) => THREE.DataUtils.toHalfFloat(i / 255));
+    for (let r = 0; r < h; r++) {
+      for (let x = 0; x < w; x++) {
+        const from = (r * w + x) * 4, to = ((h - 1 - r) * w + x) * 4;
+        data[to] = half[px[from]]; data[to + 1] = half[px[from + 1]]; data[to + 2] = half[px[from + 2]]; data[to + 3] = half[px[from + 1]];   // red heat, green ash (also the flicker phase), blue height
+      }
+    }
+    const extra = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
+    extra.wrapS = THREE.RepeatWrapping; extra.minFilter = extra.magFilter = THREE.LinearFilter; extra.needsUpdate = true;
+    u.uExtra.value.dispose(); u.uExtra.value = extra;
+    u.uTexel.value.set(1.2 / w, 2.4 / w); u.uBump.value *= w / (innerWidth > 900 ? 2048 : 1024);   // the painted map was narrower on small screens, so the bump is read closer together
+  }
+  u.uSurface.value.dispose(); u.uSurface.value = surface;
+}
+
 // dresses every world of the Nibiru system that is not Nibiru itself; returns the clock their weather runs on
 export function dressWorlds(renderer, byId) {
   const full = Math.min(renderer.capabilities.maxTextureSize, innerWidth > 900 ? 2048 : 1024);
@@ -432,6 +488,8 @@ export function dressWorlds(renderer, byId) {
       vertexShader: VERTEX,
       fragmentShader: SKINNED,
     });
+    if (BAKED.includes(id)) upgrade(id, body.mesh.material).catch((e) => console.warn('baked world', id, e));
+    if (id === 'titanos' || id === 'embera') upgradeGiant(id, body.mesh.material).catch((e) => console.warn('baked giant', id, e));
     if (o.halo) {
       const air = halo(radius, o.halo[0], o.air, o.dusk, o.halo[1]);
       if (body.atmos) { body.atmos.geometry.dispose(); body.atmos.geometry = air.geometry; body.atmos.material = air.material; }

@@ -93,6 +93,7 @@ export const NUB_PLANETS = [
     about: 'A cold desert of ochre dunes and blue ice caps. Dust storms the size of continents sweep across it, and its sunsets turn blue.',
     fact: 'Ossa’s dunes are tall enough to be seen from space, rippling like waves frozen in place.',
   }),
+
   planet({
     id: 'titanos', name: 'Titanos', color: '#5ccfae', radius: 4.6, a: 66, incl: 1.5, node: 20, peri: 300, L0: 90, period: 900, rotDays: 0.4, tilt: 22, tex: 'nubGas', view: 30,
     rings: { type: 'titanos', inner: 1.5, outer: 2.5 },
@@ -110,6 +111,8 @@ export const NUB_PLANETS = [
         about: 'A dark, dusty moon coated in soot-like material.', fact: 'Murk is one of the darkest worlds in the Nibiru system.' }),
     ],
   }),
+
+
   planet({
     id: 'cinder', name: 'Cinder', color: '#8a7a9a', radius: 0.6, a: 88, incl: 6, node: 300, peri: 20, L0: 150, period: 1500, rotDays: 3, tilt: 6, tex: 'nubDark', view: 3,
     tagline: 'The dark outer world',
@@ -181,3 +184,4 @@ export const ARK = {
 
 export const NUB_ROOTS = [NUB_STAR, ...NUB_PLANETS, NIBIRANS, COUNCIL, LEGEND, SOLAR_SWARM, SOLACE, ARK, RETURN_GATE, NUB_GALAXY];
 export const NUB_DOCK = ['nibiru-star', 'embera', 'nibiru', 'ossa', 'titanos', 'cinder', '|', 'nibirans', 'council', 'legend', '|', 'solace', 'ark', 'great-ziggurat', 'shipyard', 'solar-swarm', '|', 'returngate', 'nibiru-galaxy'];
+

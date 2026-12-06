@@ -20,6 +20,9 @@ They were obtained from Wikimedia Commons (files named `Solarsystemscope texture
 | `uranus.jpg` | 2k_uranus |
 | `neptune.jpg` | 2k_neptune |
 
+`pluto.jpg` is the global colour mosaic from NASA's New Horizons mission (NASA/JHUAPL/SwRI, public domain, via Wikimedia Commons, `Pluto color mapmosaic.jpg`), resized to 2k.
+The probe never saw Pluto's far south, so that black band was filled in smoothly from the nearby colours (it is not real surface data).
+
 Every file is optional: if one is missing, the app paints that world procedurally instead
 (Pluto, the other dwarf planets and all the small moons are always painted in code).
 

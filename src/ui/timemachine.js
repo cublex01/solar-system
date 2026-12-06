@@ -2,6 +2,7 @@
 // The clock itself lives in main.js (it can run backward, to the Big Bang, or forward to the Sun's end).
 import { HISTORY, JUMPS, TAGS, yearToDays, daysToYear, ageText } from '../data/history.js';
 import { EVENTS as SPACE } from '../data/data.js';
+import { createChamber } from './timechamber.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -181,8 +182,8 @@ export function initTimeMachine(api, byId) {
       api.setPaused(true);
       showCard(e);
       clearTimeout(aimTimer);
-      const c = !e.focus && api.aimEarth ? centroid(e) : null;
-      if (c && !(e.at && e.at[0] && e.at[0][0] === 0 && e.at[0][1] === 0)) aimTimer = setTimeout(() => api.aimEarth(c.lat, c.lon, c.span), 900);
+      const c = !e.focus && api.aimEarth ? placeOf(e) : null;
+      if (c) land(c, false);
     });
   }
   function showCard(e) {
@@ -222,9 +223,54 @@ export function initTimeMachine(api, byId) {
     $('#tmStage').textContent = (STAGE[stage] || '') + (stage === 'modern' || stage === 'ice' ? ' Tap a country on the Earth to see its events.' : '');
     if (key !== lastKey) { lastKey = key; render(); }
   };
-  api.clearHistory = () => { hideCardOnly(); openId = null; tag = 'all'; listAll = false; $('#tmTags').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.tag === 'all')); lastKey = ''; api.setPins && api.setPins([]); api.setRoutes && api.setRoutes([]); countryMode = null; api.setCountry && api.setCountry(null); if (!panel.classList.contains('hidden')) render(); };
+  api.clearHistory = () => { api.setLanding && api.setLanding(null); hideCardOnly(); openId = null; tag = 'all'; listAll = false; $('#tmTags').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.tag === 'all')); lastKey = ''; api.setPins && api.setPins([]); api.setRoutes && api.setRoutes([]); countryMode = null; api.setCountry && api.setCountry(null); if (!panel.classList.contains('hidden')) render(); };
+
+  // ----- where on Earth the time machine lands: the place of the event, or of the nearest recorded one to that date
+  const placeOf = (e) => { const a = e.route ? null : (e.at || []).find(([la, lo]) => !(la === 0 && lo === 0)); if (a) return { lat: a[0], lon: a[1], span: 0 }; const c = centroid(e); return c && !(c.lat === 0 && c.lon === 0) ? { lat: c.lat, lon: c.lon, span: c.span } : null; };
+  function placeFor(y) {
+    if (y < -12000 || y > 2300) return null;   // before people and in the far future there is no place to name
+    const tol = Math.max(40, Math.abs(y - NOW) * 0.12); let best = null, bd = 1e18;
+    ALL.forEach((e) => { if (e.focus) return; const p = placeOf(e); if (!p) return; const d = Math.abs(e.year - y); if (d < bd) { bd = d; best = { e, ...p }; } });
+    return best && bd <= tol ? best : null;
+  }
+  function land(spot, withCard) {
+    api.setLanding && api.setLanding({ lat: spot.lat, lon: spot.lon });
+    clearTimeout(aimTimer); aimTimer = setTimeout(() => api.aimEarth && api.aimEarth(spot.lat, spot.lon, spot.span || 0), 700);
+    if (!withCard || !spot.e) return;
+    card.innerHTML = `<button class="tm-x" aria-label="Close">×</button>
+      <div class="tm-when">${esc(yearText(yearNow()))}</div><h3>The machine has landed</h3>
+      <p>Near where, closest to this date, <b>${esc(spot.e.title)}</b> (${esc(rangeText(spot.e))}) happened.</p>
+      <div class="tm-acts"><button class="tm-btn tm-primary" data-read>Read about it</button></div>`;
+    card.classList.remove('hidden');
+    card.querySelector('.tm-x').onclick = hideCard;
+    card.querySelector('[data-read]').onclick = () => openEvent(spot.e);
+  }
+
+  // ----- the time machine room: a 3D machine to choose the time on, with pictures
+  const showPanel = () => { panel.classList.remove('hidden'); lastKey = ''; api.onDate(api.getE()); };
+  const chamber = createChamber({
+    ALL, JUMPS, NOW, MIN_Y, MAX_Y, posOf, yearOf, parseYear, yearText, rangeText,
+    onTravel(y, ev) {
+      showPanel();
+      api.setLanding && api.setLanding(null);
+      if (ev) { openEvent(ev); return; }
+      const spot = placeFor(y);   // no event on this exact date: land where the nearest recorded one happened
+      hideCard(); earthView(); api.setPaused(false);
+      travel(y, () => { api.setPaused(true); if (spot) land(spot, true); });
+    },
+    onToday() { showPanel(); if (api.setLanding) api.setLanding(null); api.goToday(); },
+    onList(y) { showPanel(); hideCard(); earthView(); api.setPaused(true); travel(y); },
+  });
+  const room = document.createElement('button');
+  room.id = 'tmRoom'; room.textContent = '⚙'; room.title = 'Back to the time machine room'; room.setAttribute('aria-label', 'Open the time machine room');
+  $('#tmMin').before(room);
+  room.onclick = () => { panel.classList.add('hidden'); chamber.open(yearNow()); };
 
   return {
-    toggle() { panel.classList.toggle('hidden'); if (!panel.classList.contains('hidden')) { lastKey = ''; api.onDate(api.getE()); } },
+    toggle() {
+      if (chamber.isOpen()) { chamber.close(); return; }
+      panel.classList.add('hidden');
+      chamber.open(yearNow());
+    },
   };
 }

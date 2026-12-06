@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>model viewer</title>
+<style>html,body{margin:0;height:100%;background:#2a2d36;overflow:hidden}#t{position:fixed;left:8px;top:6px;color:#fff;font:12px monospace}</style>
+<div id="t"></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// Look at a model from models/: tools/viewer.html?m=citizen-god1&frame=3&view=front|side|face|hands  (frame = walk-cycle frame)
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search), name = q.get('m') || 'citizen-god1', frame = +(q.get('frame') || -1), view = q.get('view') || 'three';
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color(0x2a2d36);
+s.add(new THREE.HemisphereLight(0xffffff, 0x445066, 1.4)); const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(2, 4, 3); s.add(d);
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.01, 100);
+new GLTFLoader().load(`../models/${name}.glb`, (g) => {
+  s.add(g.scene); let n = 0;
+  g.scene.traverse((m) => { if (m.isMesh) { n += m.geometry.attributes.position.count; if (m.morphTargetInfluences && frame >= 0) m.morphTargetInfluences.fill(0), (m.morphTargetInfluences[frame] = 1); } });
+  const b = new THREE.Box3().setFromObject(g.scene), c = b.getCenter(new THREE.Vector3()), h = b.max.y - b.min.y;
+  const V = { front: [0, 0, 1], side: [1, 0, 0], three: [0.7, 0.2, 1], back: [0, 0, -1], face: [0, 0.02, 1], hands: [0, -0.1, 1] }[view];
+  let target = c.clone(), dist = h * 2.2;
+  if (view === 'face') { target.set(0, 2.38, 0); dist = 0.8; } if (view === 'hands') { target.set(0, 1.4, 0.15); dist = 1.2; }
+  cam.position.copy(target).add(new THREE.Vector3(...V).normalize().multiplyScalar(dist)); cam.lookAt(target);
+  r.render(s, cam); document.getElementById('t').textContent = `${name} ${n} verts, ${h.toFixed(2)} tall, frame ${frame}`;
+  document.title = 'ready';
+});
+</script>

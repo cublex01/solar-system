@@ -5,6 +5,7 @@
 // costs very little to draw.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ---------- surfaces ----------
 // hull plating painted in code: uneven panels, dark seams, rivets, vents and streaks of wear
@@ -366,6 +367,18 @@ const SHAPES = {
   },
 };
 
+// hulls built in Blender (tools/blender/make_ships.py); ships made before one arrives keep the hull drawn in code
+const MODELS = {};
+export function loadShipModels() {
+  const loader = new GLTFLoader();
+  for (const key of ['cruiser', 'shuttle', 'courier', 'freighter', 'clipper']) {
+    loader.load(`models/ship-${key}.glb`, (gltf) => { MODELS[key] = gltf.scene; }, undefined, () => {});
+  }
+  for (const key of ['hub', 'tip', 'yard', 'ark', 'gate', 'ziggurat']) { // the stations (tools/blender/make_stations.py)
+    loader.load(`models/station-${key}.glb`, (gltf) => { MODELS[key] = gltf.scene; }, undefined, () => {});
+  }
+}
+
 const built = {};
 function shape(key, draw) {
   if (built[key]) return built[key];
@@ -383,8 +396,16 @@ export function craft(g, key, L, draw, flameColor) {
   hull.scale.setScalar(L);
   g.add(hull);
   const anim = (g.userData.anim ||= { flames: [], blink: [], spin: [] });
-  for (const [mat, geo] of S.body) hull.add(new THREE.Mesh(geo, M[mat]));
-  for (const s of S.spinners) {
+  const model = MODELS[key]; // a hull modelled in Blender replaces the one drawn in code; the flames and lamps stay
+  if (model) {
+    const part = model.clone(true);
+    hull.add(part);
+    part.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = false; });
+    const wheel = part.getObjectByName('SpinWheel');
+    if (wheel) anim.spin.push({ obj: wheel, speed: S.spinners[0]?.speed || 0.5 });
+    S.spinners.forEach((sp, i) => { const w = part.getObjectByName('SpinWheel' + i); if (w) anim.spin.push({ obj: w, speed: sp.speed }); });
+  } else for (const [mat, geo] of S.body) hull.add(new THREE.Mesh(geo, M[mat]));
+  if (!model) for (const s of S.spinners) {
     const wheel = new THREE.Group();
     wheel.position.z = s.z;
     for (const [mat, geo] of s.meshes) wheel.add(new THREE.Mesh(geo, M[mat]));
@@ -423,3 +444,5 @@ export function buildShip(g, cls, L, flameColor) {
   g.userData.anim = { flames: [], blink: [], spin: [] };
   return craft(g, cls, L, SHAPES[cls], flameColor);
 }
+
+loadShipModels();
