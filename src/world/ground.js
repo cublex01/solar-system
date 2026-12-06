@@ -5,8 +5,9 @@ import { V, clamp, city, SMALL } from './city/kit.js';
 import { skyDome, HOURS, MOON_DIR } from './city/sky.js';
 import { buildCapital } from './city/capital.js';
 import { LANDS } from './city/lands.js';
+import { buildSkyport } from './city/skyport.js';
 
-const BUILD = { anu: buildCapital, ...LANDS };
+const BUILD = { anu: buildCapital, ...LANDS, skyport: buildSkyport };
 const EYE = 2.3;
 
 export function createGround(renderer) {

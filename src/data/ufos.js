@@ -52,4 +52,51 @@ export const UFOS = {
     seen: 'US airmen from RAF Woodbridge followed lights into the forest. Sgt. Jim Penniston said he touched a small triangular craft, about 2 m high, smooth like black glass, with coloured lights and symbols on its side, warm to the touch.',
     known: 'Disputed. Skeptics point to the beam of the nearby Orford Ness lighthouse and a bright meteor; the witnesses stand by their accounts. Often called "Britain\'s Roswell".',
   },
+  adamski: {
+    name: 'Adamski’s scout ship', when: '13 December 1952', where: 'Palomar Gardens, California',
+    seen: 'George Adamski photographed a bell-shaped craft with a row of portholes under a domed top and three balls underneath. He said he had met a man from Venus who travelled in such ships.',
+    known: 'Widely judged a hoax. Investigators suggested the "craft" was a model made from household parts, such as the top of a lamp or a chicken brooder; and Venus, at over 460 °C, cannot support life as we know it.',
+  },
+  ohare: {
+    name: 'The O’Hare airport disc', when: '7 November 2006', where: 'O’Hare International Airport, Chicago',
+    seen: 'United Airlines staff and pilots reported a dark grey, metallic-looking disc hovering low over gate C-17 for several minutes. Then it shot straight up through the clouds, which some said left a clear hole behind it.',
+    known: 'Unexplained. Nothing showed on the airport’s radar; the US aviation agency (FAA) called it most likely a weather phenomenon, and some suggested a hole-punch cloud or lights. No photo or proof was confirmed.',
+  },
+  hessdalen: {
+    name: 'The Hessdalen lights', when: 'Since the 1930s, most often 1981–1984', where: 'Hessdalen valley, Norway',
+    seen: 'Balls of white, yellow or red light float over the valley, sometimes hovering for more than an hour, sometimes racing along it. They are still seen several times a year.',
+    known: 'A real but unexplained natural light, studied by scientists: an automatic station has measured them since 1998. Ideas include glowing plasma or charged dust from the valley’s rocks; none is proven.',
+  },
+  // the crash stories: bodies that people said were recovered. claim: the card says "What was claimed".
+  roswell: {
+    claim: true, name: 'The Roswell bodies', when: 'July 1947 (the stories from 1978 on)', where: 'Near Roswell, New Mexico',
+    seen: 'Debris was found on a ranch, and the army base briefly announced a "flying disc" before saying it was a weather balloon. Decades later some witnesses said small bodies with large heads had also been recovered.',
+    known: 'The US Air Force said in 1994 the debris came from Project Mogul, a secret balloon train for detecting Soviet nuclear tests; its 1997 report said the "bodies" were probably memories of crash-test dummies dropped in the 1950s, mixed with other events. No body has ever been shown.',
+  },
+  autopsy: {
+    claim: true, name: 'The "alien autopsy" film', when: '1995', where: 'Shown on television around the world',
+    seen: 'Black-and-white film said to show doctors in 1947 cutting open a body from the Roswell crash: pale, hairless, with a big head and six fingers.',
+    known: 'A fake. In 2006 the man who released it, Ray Santilli, admitted it was a staged "reconstruction" made in a London flat, with a dummy filled with sheep brains, chicken guts and jelly. He claimed it copied real film he had once seen, which has never been produced.',
+  },
+  area51: {
+    claim: true, name: 'Area 51', when: 'Since 1955 (the alien stories from 1989)', where: 'Nevada Test and Training Range, Nevada',
+    seen: 'A secret air base in the desert. In 1989 Bob Lazar said he had worked near it studying alien craft, and many stories say craft and bodies are kept there.',
+    known: 'The base is real: in 2013 the CIA confirmed it was built to test the U-2 spy plane, and later secret planes were flown there, which explains many sightings. No evidence of alien craft or bodies has been found, and Lazar’s claims about his education and work have not been confirmed.',
+  },
+  // the three kinds of alien that appear most in the stories
+  greys: {
+    claim: true, name: 'The Greys', when: 'Since the 1960s', where: 'Abduction stories around the world',
+    seen: 'Small grey beings about 1 to 1.2 m tall, with big bald heads, large black eyes, tiny mouths and thin limbs. They are the most common figure in abduction stories, and became famous through books and films such as Close Encounters of the Third Kind (1977) and Communion (1987).',
+    known: 'No body or physical evidence has been confirmed. Researchers note how the image spread through films, books and TV, and link many abduction memories to sleep paralysis and to suggestion under hypnosis.',
+  },
+  nordic: {
+    claim: true, name: 'The Nordics', when: 'Since the 1950s', where: 'Contactee stories, mostly in the USA and Europe',
+    seen: 'Tall, fair, human-looking beings with long blond hair and blue eyes, said to be peaceful and to warn people about nuclear war. George Adamski said in 1952 that he met one, called Orthon, who came from Venus.',
+    known: 'No evidence. Venus is far too hot for life, and none of the 1950s contactee claims has been supported; the look reflects the ideas and worries of that time.',
+  },
+  reptilian: {
+    claim: true, name: 'The Reptilians', when: 'Since the 1990s', where: 'Conspiracy stories, mostly online',
+    seen: 'Tall, scaly, lizard-like humanoids with slit eyes, claws and tails, said to hide among people by changing their shape.',
+    known: 'There is no evidence for them. Scientists and fact-checkers reject the idea, and it has been widely criticised, including for echoing old prejudices against groups of people.',
+  },
 };

@@ -414,6 +414,89 @@ function sketch(o) {
   return m.done();
 }
 
+// ---------- the guards of the Skyport ----------
+// A soldier in armour of the future: a helmet with a crest and a glowing visor, plated chest and shoulders, a short
+// skirt of plates, armoured legs and boots, and a tall staff of light (or, for an officer, a long cape).
+function soldier(o, fine) {
+  const m = maker(fine), A = [o.armor, 0.24, 0.6, 0, 0], T = GOLD, S = [o.suit, 0.6, 0.25, 0, 0], VIS = [o.visor, 0.08, 0.3, 1.7, 0], BOOT = [0x15181e, 0.35, 0.55, 0, 0];
+  // the helmet
+  m.ball(0, 2.39, -0.005, 0.15, 0.175, 0.162, A);
+  m.ball(0, 2.375, 0.075, 0.128, 0.052, 0.098, VIS);                    // the visor
+  m.ball(0, 2.275, 0.055, 0.105, 0.06, 0.095, A);                        // the chin guard
+  m.rod([[0, 2.47, 0.15], [0, 2.6, 0.02], [0, 2.56, -0.12], [0, 2.43, -0.19]], (t) => 0.028 * (1 - 0.4 * t), T, 0, 8, 18); // the crest
+  for (const s of [-1, 1]) m.ball(s * 0.148, 2.38, 0, 0.022, 0.05, 0.05, VIS);  // lights at the ears
+  m.rod([[0, 2.1, 0], [0, 2.26, 0.01]], () => 0.065, S, 0, 10, 4);          // the neck
+  // the chest and back: armour plates over the suit, with a gold belt and a chevron of light
+  m.add(surface(m.seg(64, 18), m.seg(48, 14), (u, v) => {
+    const a = (u - 0.5) * TAU, y = 1.26 + v * (2.13 - 1.26), [rx, rz] = frameAt(y);
+    const plate = y > 1.52 ? 1.09 + 0.05 * Math.max(0, Math.cos(a)) * soft(y, 1.6, 1.85) : 1.03 + 0.03 * (Math.abs(Math.sin((y - 1.26) * 38)) > 0.85 ? 1 : 0);
+    return [Math.sin(a) * rx * plate * (o.broad || 1), y, Math.cos(a) * rz * plate];
+  }), (x, y, z) => {
+    if (y > 1.43 && y < 1.52) return T;                                            // the belt
+    if (y < 1.43) return Math.abs(Math.sin((y - 1.26) * 38)) > 0.85 ? T : S;         // plates over the belly
+    if (z > 0 && y > 1.58 && y < 1.92 && Math.abs(Math.abs(x) * 0.9 - (y - 1.6)) < 0.016) return VIS; // the chevron
+    if (y > 2.07) return T;                                                         // the gorget
+    return Math.abs(x) < 0.012 && z > 0 ? T : A;
+  });
+  // the skirt of plates over the hips
+  m.add(surface(m.seg(48, 12), m.seg(10, 4), (u, v) => {
+    const a = (u - 0.5) * TAU, y = 1.02 + v * 0.3, [rx, rz] = frameAt(y), out = 1.12 + 0.12 * (1 - v);
+    return [Math.sin(a) * rx * out, y, Math.cos(a) * rz * out];
+  }), (x, y, z) => (y < 1.06 ? T : Math.abs(Math.sin(Math.atan2(x, z) * 6)) < 0.08 ? S : A));
+  // the legs, in armour, with knee guards and boots
+  for (const s of [-1, 1]) {
+    const x = s * 0.128;
+    m.rod([[x * 0.9, 1.18, 0], [x, 0.64, 0.015], [x, 0.14, 0]], (t) => lerp(0.105, 0.062, t), S, 0, 12, 18);
+    m.ball(x * 1.05, 0.93, 0.025, 0.1, 0.19, 0.1, A);                       // the thigh plate
+    m.ball(x, 0.63, 0.075, 0.068, 0.075, 0.055, T);                         // the knee guard
+    m.rod([[x, 0.56, 0.055], [x, 0.36, 0.06], [x, 0.19, 0.05]], (t) => 0.058 - 0.01 * t, A, 0, 10, 8); // the shin guard
+    m.ball(x, 0.075, 0.045, 0.078, 0.075, 0.155, BOOT);                     // the boot
+    m.ball(x, 0.02, 0.05, 0.082, 0.02, 0.16, T);                            // its gold sole
+  }
+  // the shoulders and arms
+  const held = {};
+  for (const s of [-1, 1]) {
+    m.ball(s * 0.3, 2.0, -0.005, 0.135, 0.095, 0.135, A);
+    m.hoop([s * 0.3, 1.94, -0.005], [0, 1, 0], 0.125, 0.012, T);
+    const staffArm = o.staff && s > 0;
+    const [sh, el, wr] = (staffArm ? [[0.285, 1.985, 0], [0.37, 1.6, 0.1], [0.3, 1.43, 0.3]] : POSES.hang).map(([x, y, z]) => [x * s, y, z]);
+    const part = staffArm ? 0 : s > 0 ? 1 : 2;
+    m.rod([[sh[0] * 0.66, 2.005, 0], sh, el, wr], (t) => lerp(0.082, 0.048, t), S, part, 12, 24);
+    m.rod([[sh[0] * 1.02, sh[1] - 0.06, sh[2]], [lerp(sh[0], el[0], 0.85), lerp(sh[1], el[1], 0.85), lerp(sh[2], el[2], 0.85)]], (t) => 0.078 - 0.016 * t, A, part, 10, 6); // the upper-arm plate
+    m.ball(el[0], el[1], el[2] + 0.01, 0.06, 0.055, 0.06, T, part); // the elbow guard
+    const fore = V(wr[0] - el[0], wr[1] - el[1], wr[2] - el[2]);
+    m.rod([el, [el[0] + fore.x * 0.85, el[1] + fore.y * 0.85, el[2] + fore.z * 0.85]], (t) => 0.06 - 0.008 * t, A, part, 10, 6); // the vambrace
+    const hand = V(...wr).addScaledVector(fore.normalize(), 0.05);
+    m.ball(hand.x, hand.y, hand.z, 0.045, 0.06, 0.05, BOOT, part);       // the glove
+    held[s] = hand;
+  }
+  if (o.staff) { // a tall staff with a blade of light
+    const h = held[1];
+    m.rod([[h.x, 0.04, h.z], [h.x, 3.05, h.z]], () => 0.02, [0x2a2f3a, 0.3, 0.8, 0, 0], 0, 8, 6);
+    m.hoop([h.x, 2.9, h.z], [0, 1, 0], 0.045, 0.014, T);
+    m.add(new THREE.ConeGeometry(0.05, 0.42, m.seg(12, 6)).scale(1, 1, 0.35).translate(h.x, 3.26, h.z), VIS);
+  }
+  if (o.cape) m.add(surface(m.seg(40, 10), m.seg(40, 10), (u, v) => { // a long cape from the shoulders
+    const a = Math.PI + (u - 0.5) * 2.3, y = 0.22 + v * 1.84, [rx, rz] = frameAt(Math.max(y, 1.0)), out = 1.25 + 0.22 * (1 - v) + 0.04 * Math.sin(a * 13) * (1 - v);
+    return [Math.sin(a) * rx * out, y, Math.cos(a) * rz * out - 0.02];
+  }, false), (x, y) => (y > 1.98 || y < 0.27 ? T : [o.cape, 0.75, 0.05, 0, 0]));
+  return m.done();
+}
+// the light form of a guard, for far off
+function soldierSketch(o) {
+  const m = maker(false), A = [o.armor, 0.3, 0.5, 0, 0];
+  m.add(surface(8, 12, (u, v) => { const a = (u - 0.5) * TAU, y = 1.02 + v * 1.1, [rx, rz] = frameAt(y); return [Math.sin(a) * rx * 1.1, y, Math.cos(a) * rz * 1.1]; }), A);
+  m.add(new THREE.SphereGeometry(1, 7, 5).scale(0.15, 0.18, 0.16).translate(0, 2.39, 0), A);
+  m.add(new THREE.SphereGeometry(1, 6, 4).scale(0.12, 0.05, 0.1).translate(0, 2.375, 0.075), [o.visor, 0.1, 0.3, 1.7, 0]);
+  for (const s of [-1, 1]) {
+    m.add(new THREE.CylinderGeometry(0.09, 0.06, 1.0, 5).translate(s * 0.13, 0.55, 0), [o.suit, 0.6, 0.2, 0, 0]);
+    m.add(new THREE.CylinderGeometry(0.06, 0.045, 0.8, 5).rotateZ(s * 0.1).translate(s * 0.36, 1.62, 0), [o.suit, 0.6, 0.2, 0, 0], s > 0 ? 1 : 2);
+  }
+  if (o.staff) m.add(new THREE.CylinderGeometry(0.02, 0.02, 3.0, 4).translate(0.3, 1.55, 0.3), [0x2a2f3a, 0.3, 0.8, 0, 0]);
+  if (o.cape) m.add(surface(3, 4, (u, v) => { const a = Math.PI + (u - 0.5) * 2.3, y = 0.25 + v * 1.8; return [Math.sin(a) * 0.36, y, Math.cos(a) * 0.24 - 0.02]; }, false), [o.cape, 0.8, 0, 0, 0]);
+  return m.done();
+}
+
 const SKIN = 0xb97c52;
 const base = { skin: SKIN, hair: 0x15100d, hairLit: 0x3a2a20, iris: 0x7a4a14, cap: GOLD, horns: 3, tiers: true, beard: 0, arms: ['hang', 'hang'] };
 // arms: [left side drawn at -x, right side at +x]
@@ -425,10 +508,14 @@ const KINDS = {
   goddess2: { female: true, robe: 0x12606a, robe2: 0x1e848c, shawl: 0xd8c492, horns: 2, hair: 0x1c100c },
   goddess3: { female: true, robe: 0xe2dac8, robe2: 0xcabc9c, shawl: 0x26367e, horns: 3, arms: ['clasp', 'clasp'], iris: 0x2a6a4a },
   sage: { sage: true, tiers: false, robe: 0x8a2418, robe2: 0x8a2418, shawl: 0xd8c8a4, cloak: 0x1c3a86, wing: [0x163478, 0x1f7a8a, 0xb8d8d0], horns: 3, beard: 0.38, arms: ['raise', 'hang'] },
+  // the guards of the Skyport (soldier: drawn by soldier() instead of as a god)
+  guard: { soldier: true, armor: 0xeef1f5, suit: 0x18243e, visor: 0x7fe8ff, staff: true },
+  guard2: { soldier: true, armor: 0x5a626e, suit: 0x101418, visor: 0xffb347, staff: true, broad: 1.06 },
+  officer: { soldier: true, armor: 0xf4efe2, suit: 0x1a2a52, visor: 0x9ad0ff, cape: 0x8a1c22 },
   eagle: { sage: true, bird: true, tiers: false, robe: 0xd8caa8, robe2: 0xd8caa8, shawl: 0x8c2a20, cloak: 0x5a1c16, wing: [0x4a2c14, 0x9a6a2c, 0xe8d0a0], arms: ['raise', 'hang'] },
 };
-const COMMON = ['god1', 'god2', 'god3', 'goddess1', 'goddess2', 'goddess3', 'sage', 'eagle'];
-const SHARE = [0.15, 0.14, 0.13, 0.15, 0.14, 0.13, 0.09, 0.07];
+const CROWD = ['god1', 'god2', 'god3', 'goddess1', 'goddess2', 'goddess3', 'sage', 'eagle'];
+const CROWD_SHARE = [0.15, 0.14, 0.13, 0.15, 0.14, 0.13, 0.09, 0.07];
 
 // one material for every figure: it moves the limbs and gives each god a soft radiance
 function flesh(holy = false) {
@@ -489,16 +576,21 @@ function flesh(holy = false) {
   });
 }
 // level: 0 fine, 1 light, 2 sketch
-const figure = (name, level) => once(`god-${name}-${level}`, () => (level === 2 ? sketch({ ...base, ...KINDS[name] }) : sculpt({ ...base, ...KINDS[name] }, level === 0)));
+const figure = (name, level) => once(`god-${name}-${level}`, () => {
+  const o = { ...base, ...KINDS[name] };
+  if (o.soldier) return level === 2 ? soldierSketch(o) : soldier(o, level === 0);
+  return level === 2 ? sketch(o) : sculpt(o, level === 0);
+});
 
 // ---------- the gods walking in the streets ----------
-// paths: [x0, z0, x1, z1, floor height]; each walks to and fro along one, and some stand and watch
-export function people(parent, paths) {
+// paths: [x0, z0, x1, z1, floor height, stand]; each walks to and fro along one, and some stand and watch (stand: 1 to
+// stand still facing from the start towards the end). kinds and share: who they are, and how many of each.
+export function people(parent, paths, COMMON = CROWD, SHARE = CROWD_SHARE) {
   const r = chance(97), mat = flesh();
   const walkers = paths.map((p) => {
     let k = r(), kind = 0;
     while (kind < COMMON.length - 1 && k > SHARE[kind]) k -= SHARE[kind++];
-    const stands = r() < 0.14;
+    const stands = p[5] || r() < 0.14;
     return { p, kind, len: Math.hypot(p[2] - p[0], p[3] - p[1]) || 1, ph: r(), speed: stands ? 0 : 1.0 + r() * 0.55, size: 1.14 + r() * 0.14 };
   });
   // three sets of copies for every kind: fine for those close by, light further off, a sketch in the distance
@@ -528,7 +620,8 @@ export function people(parent, paths) {
       }
       const away = at.distanceTo(city.eye);
       if (away > 280) continue;
-      q.setFromAxisAngle(UP, Math.atan2((w.p[2] - w.p[0]) * dir, (w.p[3] - w.p[1]) * dir));
+      const face = w.p[5] ? 1 : dir;
+      q.setFromAxisAngle(UP, Math.atan2((w.p[2] - w.p[0]) * face, (w.p[3] - w.p[1]) * face));
       m.compose(at, q, size.setScalar(w.size));
       const level = away < (SMALL ? 12 : 20) ? 0 : away < (SMALL ? 34 : 55) ? 1 : 2, i = used[w.kind][level]++, copy = sets[w.kind][level];
       copy.mesh.setMatrixAt(i, m);

@@ -16,7 +16,7 @@ const ISLES = (() => { const r = chance(12), e = CITIES.find((c) => c.id === 'er
 // a simple map of Nibiru: a land round every city, the sea between, and the routes from the capital
 function drawMap(canvas) {
   const w = (canvas.width = 480), h = (canvas.height = 270), x = canvas.getContext('2d'), img = x.createImageData(w, h);
-  const lands = { anu: [92, [176, 140, 96]], eridu: [26, [60, 150, 130]], uruk: [66, [62, 126, 62]], nippur: [62, [128, 130, 150]], sippar: [70, [196, 140, 72]], ur: [56, [214, 226, 244]] };
+  const lands = { anu: [92, [176, 140, 96]], eridu: [26, [60, 150, 130]], uruk: [66, [62, 126, 62]], nippur: [62, [128, 130, 150]], sippar: [70, [196, 140, 72]], ur: [56, [214, 226, 244]], skyport: [40, [128, 144, 160]] };
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
       let best = -1e9, tone = null;
@@ -106,16 +106,17 @@ export function createVisit({ renderer, onLeave }) {
   const gallery = $('.v-pictures'), atlas = $('.v-atlas'), grid = $('.v-grid'), view = $('.v-view');
   gallery.querySelector('.v-note').textContent = GALLERY_NOTE;
   const card = $('.v-god');
+  const STORY_NOTE = 'These figures are models of stories told on Earth, shown here in an imaginary world. No alien body has ever been shown.';
   const UFO_NOTE = 'These craft are shaped from what witnesses, pilots and cameras reported on Earth, and flown here over an imaginary world. None has been shown to be an alien craft.';
   // a craft from Earth's unexplained skies: what was reported, and what is known
   function showUfo(id) {
     const u = UFOS[id];
-    card.querySelector('small').textContent = `Reported on Earth · ${u.when} · ${u.where}`;
+    card.querySelector('small').textContent = `${u.claim ? 'A story from Earth' : 'Reported on Earth'} · ${u.when} · ${u.where}`;
     card.querySelector('h3').textContent = u.name;
-    card.querySelector('.v-art').textContent = `What was seen: ${u.seen}`;
+    card.querySelector('.v-art').textContent = `${u.claim ? 'What was claimed' : 'What was seen'}: ${u.seen}`;
     card.querySelector('.v-here').textContent = `What is known: ${u.known}`;
-    card.querySelector('.v-modern').textContent = UFO_NOTE;
-    card.setAttribute('aria-label', 'A craft reported on Earth');
+    card.querySelector('.v-modern').textContent = u.claim ? STORY_NOTE : UFO_NOTE;
+    card.setAttribute('aria-label', u.claim ? 'A story from Earth' : 'A craft reported on Earth');
     card.classList.remove('hidden');
     card.scrollTop = 0;
   }

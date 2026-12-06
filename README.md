@@ -47,6 +47,14 @@ Then open <http://localhost:8766/>.
   McMinnville saucer (1950), Kenneth Arnold's nine crescents (1947), the Belgian black triangle (1989–1990), the
   Phoenix Lights (1997), the foo fighters of World War II and the Rendlesham Forest craft (1980). Tap one to read what
   was seen and what is known, including which have been explained. None has been shown to be an alien craft.
+  On the world map, **the Skyport** is a vast airport of light for all of them, plus Adamski's scout ship (1952), the
+  O'Hare airport disc (2006) and the Hessdalen lights: glowing holographic pads with info panels, a parking ring where
+  craft take off, circle and land, a runway with racing approach lights, hangars, a glass terminal with gates, a
+  control tower, a skyway on pillars, a hologram of the Earth and a skyline all round.
+  Armoured guards (drawn in code) patrol and stand at every pad. Under a glass dome, **Crash stories** shows what people
+  claimed was found: the Roswell wreck and debris, the 1995 "alien autopsy" film and the Area 51 stories, with grey
+  figures in glowing tubes and on a table; beside it, **the three kinds** (Greys, Nordics and Reptilians) stand on a
+  stage as lifelike 3D statues, raised in code from reference pictures (`textures/aliens`), turning slowly on their pedestals. Each card says plainly what is known: no alien body has ever been shown, and the autopsy film was a fake.
 - **Gate network and the Ark:** a ring gate orbits every Nibiran world, with a **gate network map** (Tools, or any
   gate's panel) to fold-jump to any gate, the Ark or the Home gate. **The Ark** is a huge slow-sailing city ship
   with a stepped prow, three spinning habitat rings, golden sails and seven engines.

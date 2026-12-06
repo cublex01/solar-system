@@ -25,6 +25,10 @@ export const CITIES = [
     text: 'Warm towns under glass domes, towers of ice, the crescent temple, falling snow and the northern lights.',
     todo: 'Step inside the glass domes',
     real: 'Ur was the city of Nanna, the moon god. Its great ziggurat still stands in Iraq.' },
+  { id: 'skyport', name: 'The Skyport', country: 'Free Port of the Sky', kind: 'An airport for UFOs', at: [0.5, 0.88], color: '#7fe8ff',
+    text: 'A vast airport of light where every famous kind of UFO reported on Earth is parked on glowing pads, with a runway, hangars, a glass terminal and a control tower.',
+    todo: 'Walk the pads and tap each craft to read its story',
+    real: 'Every craft here is shaped from a real report on Earth. Some have been explained, some are disputed and some are still open; none has been shown to be an alien craft.' },
 ];
 
 export const HOW_ADVANCED = [
