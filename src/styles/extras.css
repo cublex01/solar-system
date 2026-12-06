@@ -323,3 +323,21 @@ body.visiting .topbar, body.visiting .bottom, body.visiting .panel, body.visitin
 
 .ch-top .ch-full { width: auto; height: 34px; padding: 0 14px; border-radius: 17px; font-size: 12px; font-weight: 600; pointer-events: auto; }
 .chamber.full .ch-info, .chamber.full .ch-bottom, .chamber.full .ch-act { display: none; }
+
+/* the tag over the secret lab on the Earth */
+.lab-tag { position: fixed; left: 0; top: 0; z-index: 4; pointer-events: none; padding: 5px 10px; border-radius: 10px; background: rgba(6, 16, 26, 0.78); border: 1px solid rgba(111, 242, 255, 0.5); color: #dff9ff; font: 600 12px 'Space Grotesk', Arial, sans-serif; white-space: nowrap; text-align: center; }
+.lab-tag b { display: block; color: #6ff2ff; letter-spacing: 0.06em; text-transform: uppercase; font-size: 11px; }
+.lab-tag span { display: block; font-weight: 400; opacity: 0.8; font-size: 11px; }
+
+/* the walk-in secret lab building */
+.walk { position: fixed; inset: 0; z-index: 80; background: #05080f; color: #e6fbff; font-family: var(--body, Inter, sans-serif); touch-action: none; user-select: none; }
+.walk.hidden { display: none; }
+.walk canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+.walk-top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: max(12px, env(safe-area-inset-top)) 14px 0; pointer-events: none; }
+.walk-hint { padding: 7px 14px; border-radius: 999px; background: rgba(6, 16, 26, 0.72); border: 1px solid rgba(111, 242, 255, 0.35); font-size: 12px; backdrop-filter: blur(10px); }
+.walk-exit, .walk-use { pointer-events: auto; cursor: pointer; padding: 8px 16px; border-radius: 999px; background: rgba(6, 16, 26, 0.8); border: 1px solid rgba(111, 242, 255, 0.55); color: #dff9ff; font: 600 13px inherit; backdrop-filter: blur(10px); }
+.walk-place { position: absolute; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 8px); transform: translateX(-50%); padding: 6px 16px; border-radius: 999px; background: rgba(6, 16, 26, 0.72); border: 1px solid rgba(111, 242, 255, 0.3); font: 600 13px 'Space Grotesk', Arial, sans-serif; pointer-events: none; }
+.walk-use { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); background: linear-gradient(135deg, #1a8fd8, #6a4de0); font-size: 15px; padding: 12px 22px; box-shadow: 0 0 30px rgba(111, 242, 255, 0.5); }
+.walk-use.hidden, .walk-stick.hidden { display: none; }
+.walk-stick { position: absolute; width: 90px; height: 90px; border-radius: 50%; border: 2px solid rgba(111, 242, 255, 0.6); background: rgba(111, 242, 255, 0.12); pointer-events: none; }
+@media (max-width: 700px) { .walk-hint { display: none; } }

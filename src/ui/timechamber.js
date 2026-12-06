@@ -11,6 +11,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { WIKI } from '../data/wiki.js';
+import { createLab } from './lab.js';
 
 const ARC = Math.PI * 1.7; // how far round the wheel the whole of time goes
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -61,7 +62,7 @@ export function createChamber(ctx) {
   let year = NOW, pos = posOf(NOW), built = false, openState = false, raf = 0, selected = null;
   let energy = 0, wheelRot = 0, wheelTarget = 0, lastPos = pos, shownKey = '', shown = null, lever = [0, 0], leverGo = [-1, -1];
   let fx = null, hubCtx, hubTex, hubMesh, zoomK = 1, gyros = null, numShown = false, plateMat, faceMesh, procParts, composer, bloom, field, renderer, scene, camera, controls, rig, wheel, crystal, light, stars, starPos, ring, readout, readCtx, readTex, screenCv, screenCtx, screenTex;
-  let spinX = [], plasmaMats = [], flame = null, flameLight = null, warpT = -1, warpK = 0, flash = null, curPic = null, hits = [], wheelRim, dialDrag = null, picTimer = 0, picToken = 0, staticUntil = 0, clock = 0;
+  let labFx = null, descent = 0, descOff = 0, cave = null, caveMats = [], spinX = [], plasmaMats = [], flame = null, flameLight = null, warpT = -1, warpK = 0, flash = null, curPic = null, hits = [], wheelRim, dialDrag = null, picTimer = 0, picToken = 0, staticUntil = 0, clock = 0;
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
 
   // ----- the page around the machine
@@ -119,6 +120,34 @@ export function createChamber(ctx) {
     composer.addPass(new RenderPass(scene, camera));
     bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.16, 0.6, 0.96); composer.addPass(bloom); composer.addPass(new OutputPass());
     rig = new THREE.Group(); scene.add(rig);
+
+    // ----- the lab is deep inside the Earth: a rock cavern with steel pillars, amber lamps and a shaft of daylight from the surface far above
+    cave = new THREE.Group(); scene.add(cave); caveMats = [];
+    const rockCv = document.createElement('canvas'); rockCv.width = rockCv.height = 512; { const g = rockCv.getContext('2d'); g.fillStyle = '#4b4239'; g.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 2600; i++) { const v = 40 + Math.random() * 70; g.fillStyle = `rgba(${v + 14},${v + 6},${v - 4},${0.1 + Math.random() * 0.16})`; g.beginPath(); g.ellipse(Math.random() * 512, Math.random() * 512, 3 + Math.random() * 26, 2 + Math.random() * 9, Math.random() * 3, 0, 7); g.fill(); }
+      for (let y = 0; y < 512; y += 14 + Math.random() * 30) { g.fillStyle = `rgba(0,0,0,${0.06 + Math.random() * 0.1})`; g.fillRect(0, y, 512, 2 + Math.random() * 4); } }
+    const rockTex = new THREE.CanvasTexture(rockCv); rockTex.wrapS = rockTex.wrapT = THREE.RepeatWrapping; rockTex.repeat.set(7, 3); rockTex.colorSpace = THREE.SRGBColorSpace; rockTex.anisotropy = 4;
+    const rockM = new THREE.MeshStandardMaterial({ map: rockTex, bumpMap: rockTex, bumpScale: 6, color: 0xb0a090, roughness: 0.96, metalness: 0, side: THREE.BackSide }); caveMats.push(rockM);
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(15, 56, 32), rockM); shell.scale.set(1, 0.72, 1); shell.position.y = 3.2; cave.add(shell);
+    const rockF = new THREE.MeshStandardMaterial({ map: rockTex, color: 0x8c8070, roughness: 0.95 }); caveMats.push(rockF);
+    for (let i = 0; i < 46; i++) { const a = Math.random() * 6.283, r = 3 + Math.random() * 9.5, h = 0.8 + Math.random() * 2.6, cn = new THREE.Mesh(new THREE.ConeGeometry(0.25 + Math.random() * 0.55, h, 7), rockF);
+      const yy = 3.2 + 10.5 * Math.sqrt(Math.max(0, 1 - (r / 15) * (r / 15))); cn.position.set(Math.cos(a) * r, yy - h / 2 + 0.1, Math.sin(a) * r); cn.rotation.x = Math.PI; cave.add(cn); }
+    const steelM = new THREE.MeshStandardMaterial({ color: 0x5c6877, metalness: 0.85, roughness: 0.4 }); caveMats.push(steelM);
+    const amberM = new THREE.MeshBasicMaterial({ color: 0xffa040, toneMapped: false }); caveMats.push(amberM);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + 0.2, x = Math.cos(a) * 8.3, z = Math.sin(a) * 8.3;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 9, 14), steelM); col.position.set(x, 4.5, z); cave.add(col);
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.1, 7, 0.1), amberM); lamp.position.set(x * 0.955, 4.5, z * 0.955); cave.add(lamp);
+      const cap = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.06, 8, 20), amberM); cap.rotation.x = Math.PI / 2; cap.position.set(x, 1.0, z); cave.add(cap); }
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.78, pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 20, 10), steelM); pipe.rotation.z = Math.PI / 2; pipe.rotation.y = a; pipe.position.set(0, 8.4 + i * 0.35, 0); cave.add(pipe); }
+    // a shaft of daylight from the surface, far above the machine
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 3.4, 14, 32, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      vertexShader: 'varying float vY; void main(){ vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'varying float vY; void main(){ gl_FragColor = vec4(vec3(1.0, 0.92, 0.75), pow(vY, 1.5) * 0.16); }' }));
+    shaft.position.set(-0.5, 13.5, -1.2); cave.add(shaft);
+    const hatch = new THREE.Mesh(new THREE.CircleGeometry(1.5, 32), new THREE.MeshBasicMaterial({ color: 0xfff1d0, toneMapped: false })); hatch.rotation.x = Math.PI / 2; hatch.position.set(-0.5, 20.4, -1.2); cave.add(hatch);
+    const lampL = new THREE.PointLight(0xffb060, 14, 28, 1.6); lampL.position.set(0, 9, 0); cave.add(lampL);
+    const lampR = new THREE.PointLight(0xffd8a0, 8, 24, 1.6); lampR.position.set(-0.5, 12, -1.2); cave.add(lampR);
+    try { labFx = createLab(scene); } catch (err) { console.warn('The workshop could not be built.', err); }   // the busy futuristic workshop round the machine
 
     const brass = new THREE.MeshStandardMaterial({ color: 0x1b2638, metalness: 0.95, roughness: 0.28 });
     const neon = new THREE.MeshStandardMaterial({ color: 0x35e6ff, emissive: 0x35e6ff, emissiveIntensity: 0.9, roughness: 0.4 });
@@ -539,6 +568,8 @@ export function createChamber(ctx) {
     plasmaMats.forEach((pm) => { pm.emissiveIntensity = 3.5 + energy * 5 + warpE * 8 + Math.sin(clock * 9) * 0.4; });
     if (flame) { flame.material.uniforms.uTime.value = clock; flame.material.uniforms.uK.value = 0.18 + energy * 0.7 + warpE; flame.scale.set(1.2 + energy * 3.2 + warpE * 11, 1 + warpE * 0.9, 1 + warpE * 0.9); flameLight.intensity = 2 + energy * 9 + warpE * 25; }
     if (warpT >= 0) warpFrame(dt, wp);
+    if (labFx) { labFx.group.visible = wp < 0.55; if (labFx.group.visible) labFx.update(dt, energy); }
+    if (cave) { const fade = 1 - Math.min(1, wp * 1.6); cave.visible = fade > 0.02; caveMats.forEach((m) => { m.transparent = fade < 1; m.opacity = fade; }); }
     crystal.rotation.y += dt * (0.6 + energy * 9); crystal.rotation.x = Math.sin(clock * 0.7) * 0.2;
     crystal.material.emissiveIntensity = 0.7 + energy * 1.6 + Math.sin(clock * 3) * 0.1;
     light.intensity = 3 + energy * 7 + Math.sin(clock * 5) * 0.4;
@@ -563,15 +594,19 @@ export function createChamber(ctx) {
     if (fx) fxUpdate(dt);
     const turning = energy > 0.35 || performance.now() < staticUntil;
     if (turning) { drawNumbers(); numShown = true; } else if (numShown || staticUntil) { staticUntil = 0; numShown = false; drawScreen(curPic, shown, eraOf(year)); }
+    // arriving through the lab's shaft: the view drops from high above, down through the rock, and settles beside the machine
+    camera.position.y -= descOff;
+    if (descent > 0) { descent = Math.max(0, descent - dt); const k = descent / 2.6, e = k * k * (3 - 2 * k); descOff = e * 17; if (flash && !(warpT >= 0)) { flash.style.background = '#000'; flash.style.opacity = String(Math.max(0, (k - 0.7) * 2)); } } else descOff = 0;
     controls.update();
+    camera.position.y += descOff;
     field.rotation.y += dt * (0.2 + energy * 2); field.children[1].rotation.z += dt * 0.3;
     composer.render();
   }
   function fire(k) { // lever 0: travel to the chosen time; lever 1: back to today. First the engine goes to full power and the machine leaps away at super speed.
     if (warpT >= 0) return;
-    warpK = k; warpT = 0; controls.enabled = false;
+    warpK = k; warpT = 0; controls.enabled = false; descent = 0;
     if (!flash) { flash = document.createElement('div'); flash.style.cssText = 'position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:50'; root.appendChild(flash); }
-    flash.style.opacity = '0';
+    flash.style.opacity = '0'; flash.style.background = '#fff';
   }
   function warpFrame(dt, p) {
     warpT += dt; energy = 1;
@@ -601,8 +636,10 @@ export function createChamber(ctx) {
   $('#chToday').onclick = () => pull(1);
   $('#chList').onclick = () => { close(); ctx.onList(year); };
 
-  function open(y) {
+  function open(y, opts) {
     if (!built) build();
+    descent = opts && opts.descend ? 2.6 : 0; descOff = 0;
+    if (descent && !flash) { flash = document.createElement('div'); flash.style.cssText = 'position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:50'; root.appendChild(flash); }
     root.classList.remove('hidden'); open_ = true; selected = null; shownKey = '';
     resize();
     const yy = Math.min(MAX_Y, Math.max(MIN_Y, y === undefined ? NOW : y));

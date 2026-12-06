@@ -1,6 +1,7 @@
 // Tools: menu, guided tour, compare, weight calculator, quiz, sound, narration and screenshot.
 import { FACTS } from '../data/facts.js';
 import { initTimeMachine } from './timemachine.js';
+import { createBuilding } from './building.js';
 import { findEclipses, moonPhase } from '../world/astro.js';
 import { createAmbient, narrator } from './audio.js';
 import { initOrigins } from '../origins/origins.js';
@@ -427,6 +428,8 @@ export function initTools(api) {
   // ---------- time machine ----------
   const timeMachine = initTimeMachine(api, byId);
   const toggleTimeline = () => timeMachine.toggle();
+  const building = createBuilding(() => timeMachine.toggle());   // inside the lab hall, E at the machine opens the time machine room on top
+  api.openLab = () => { if (!building.isOpen() && !document.querySelector('#chamber:not(.hidden)')) building.open(); };   // a tap on the secret lab opens its walk-in building
 
   // ---------- share ----------
   const toast = $('#toast');

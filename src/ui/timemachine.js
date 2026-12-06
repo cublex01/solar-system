@@ -251,6 +251,7 @@ export function initTimeMachine(api, byId) {
   const chamber = createChamber({
     ALL, JUMPS, NOW, MIN_Y, MAX_Y, posOf, yearOf, parseYear, yearText, rangeText,
     onTravel(y, ev) {
+      document.dispatchEvent(new CustomEvent('timemachine:jump'));   // the walk-in lab building closes when the machine really leaves
       showPanel();
       api.setLanding && api.setLanding(null);
       if (ev) { openEvent(ev); return; }
@@ -258,7 +259,7 @@ export function initTimeMachine(api, byId) {
       hideCard(); earthView(); api.setPaused(false);
       travel(y, () => { api.setPaused(true); if (spot) land(spot, true); });
     },
-    onToday() { showPanel(); if (api.setLanding) api.setLanding(null); api.goToday(); },
+    onToday() { document.dispatchEvent(new CustomEvent('timemachine:jump')); showPanel(); api.goToday(); if (api.lab && api.setLanding) { const home = { lat: api.lab.lat, lon: api.lab.lon + 5 }; setTimeout(() => land({ ...home, span: 0 }, false), 600); } },   // home again: it lands beside the secret lab
     onList(y) { showPanel(); hideCard(); earthView(); api.setPaused(true); travel(y); },
   });
   const room = document.createElement('button');
@@ -267,10 +268,10 @@ export function initTimeMachine(api, byId) {
   room.onclick = () => { panel.classList.add('hidden'); chamber.open(yearNow()); };
 
   return {
-    toggle() {
+    toggle(opts) {
       if (chamber.isOpen()) { chamber.close(); return; }
       panel.classList.add('hidden');
-      chamber.open(yearNow());
+      chamber.open(yearNow(), opts);
     },
   };
 }

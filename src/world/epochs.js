@@ -194,6 +194,39 @@ export function createEpochs({ byId, solRoot, backdrop, labels, isSol, camera, d
     root.add(beam, ring); landing.add(root);
     landParts = { machine, beam, ring, k };
   }
+  // ---------- the secret lab where the time machine was built: a domed hangar in a remote desert (imaginary), with a mast and a blinking light ----------
+  const LAB = { lat: -23.9, lon: -68.3 };
+  const lab = new THREE.Group(); lab.visible = false; earth.mesh.add(lab);
+  const labTag = document.createElement('div'); labTag.className = 'lab-tag'; labTag.innerHTML = '<b>Secret lab · underground</b><span>deep under the desert, where the time machine was built (imaginary)</span>'; labTag.style.display = 'none';
+  (labels && labels.parentElement ? labels.parentElement : document.body).appendChild(labTag);
+  let labBlink = null, labHit = null;
+  {
+    const k = earth.r * 0.02, root = new THREE.Group();
+    root.position.copy(place(LAB.lat, LAB.lon, 1.001));
+    root.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), root.position.clone().normalize());
+    const steel = new THREE.MeshStandardMaterial({ color: 0x8a96a3, metalness: 0.85, roughness: 0.4, emissive: 0x101a24, emissiveIntensity: 0.8 });
+    // on the surface there is only a blast door in the sand, a vent and a blinking light: the lab itself is deep underground
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.7 * k, 1.8 * k, 0.1 * k, 40), new THREE.MeshStandardMaterial({ color: 0x2a2f36, metalness: 0.5, roughness: 0.7 })); pad.rotation.x = Math.PI / 2; pad.position.z = 0.04 * k; root.add(pad);
+    const door = new THREE.Mesh(new THREE.CylinderGeometry(1.2 * k, 1.2 * k, 0.12 * k, 40), steel); door.rotation.x = Math.PI / 2; door.position.z = 0.1 * k; root.add(door);
+    const doorRing = new THREE.Mesh(new THREE.RingGeometry(0.95 * k, 1.05 * k, 48), new THREE.MeshBasicMaterial({ color: 0x6ff2ff, side: THREE.DoubleSide, toneMapped: false })); doorRing.position.z = 0.17 * k; root.add(doorRing);
+    for (let i = 0; i < 2; i++) { const bar = new THREE.Mesh(new THREE.BoxGeometry(1.7 * k, 0.12 * k, 0.04 * k), steel); bar.position.z = 0.18 * k; bar.rotation.z = i * Math.PI / 2 + 0.4; root.add(bar); }
+    const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * k, 0.2 * k, 0.9 * k, 10), steel); vent.rotation.x = Math.PI / 2; vent.position.set(1.9 * k, 0.5 * k, 0.45 * k); root.add(vent);
+    labBlink = new THREE.Mesh(new THREE.SphereGeometry(0.11 * k, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff3a3a, toneMapped: false })); labBlink.position.set(1.9 * k, 0.5 * k, 1.0 * k); root.add(labBlink);
+    for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.RingGeometry(2.1 * k + i * 0.7 * k, 2.16 * k + i * 0.7 * k, 48), new THREE.MeshBasicMaterial({ color: 0x6ff2ff, transparent: true, opacity: 0.35 - i * 0.09, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })); r.position.z = 0.02 * k; root.add(r); }
+    // an x-ray of what lies under it: a shaft going down into the Earth to a hollow cavern, drawn through the rock
+    const xr = { transparent: true, depthTest: false, depthWrite: false, toneMapped: false };
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * k, 0.09 * k, 11 * k, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0x6ff2ff, opacity: 0.55, side: THREE.DoubleSide, ...xr })); shaft.rotation.x = Math.PI / 2; shaft.position.z = -5.5 * k; shaft.renderOrder = 20; root.add(shaft);
+    const cave = new THREE.Mesh(new THREE.SphereGeometry(3 * k, 20, 12), new THREE.MeshBasicMaterial({ color: 0x6ff2ff, opacity: 0.22, wireframe: true, ...xr })); cave.scale.set(1, 1, 0.55); cave.position.z = -12 * k; cave.renderOrder = 20; root.add(cave);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.5 * k, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffb060, opacity: 0.9, ...xr })); core.position.z = -12.4 * k; core.renderOrder = 21; root.add(core);
+    labHit = new THREE.Mesh(new THREE.SphereGeometry(3.4 * k, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); root.add(labHit);
+    lab.add(root);
+  }
+  const labV = new THREE.Vector3(), labN = new THREE.Vector3(), labC = new THREE.Vector3();
+  function pickLab(ev) { // a tap on the lab itself
+    if (!lab.visible) return false;
+    const r = dom.getBoundingClientRect(); ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    rc.setFromCamera(ndc, camera); return rc.intersectObject(labHit, false).length > 0;
+  }
   const aimV = new THREE.Vector3();
   // the direction from the Earth's centre out through a place: the camera swings round to it
   function worldDir(lat, lon, out) { earth.mesh.updateWorldMatrix(true, false); const w = place(lat, lon).applyMatrix4(earth.mesh.matrixWorld); earth.mesh.getWorldPosition(aimV); return out.copy(w).sub(aimV).normalize(); }
@@ -319,7 +352,15 @@ export function createEpochs({ byId, solRoot, backdrop, labels, isSol, camera, d
       beam.material.uniforms.uK.value = 0.5 + 0.2 * Math.sin(t * 3) + flare * 1.6 + (1 - e) * 0.6;
       ring.material.opacity = hit > 0 && hit < 1.6 ? 0.9 * (1 - hit / 1.6) : 0; ring.scale.setScalar(1 + hit * 5);
     }
+    lab.visible = isSol() && yr > 1950 && yr < 2300;   // the lab stands in our own time
+    if (lab.visible) { // the tag follows the lab on screen while it faces us
+      labBlink.visible = Math.sin(t * 5) > 0;
+      earth.mesh.updateWorldMatrix(true, false); labV.copy(place(LAB.lat, LAB.lon, 1.0)).applyMatrix4(earth.mesh.matrixWorld); earth.mesh.getWorldPosition(labC);
+      labN.copy(labV).sub(labC).normalize(); const facing = labN.dot(camera.position.clone().sub(labV).normalize()) > 0.15;
+      const sp = labV.clone().project(camera), on = facing && sp.z < 1 && Math.abs(sp.x) < 1.1 && Math.abs(sp.y) < 1.1 && camera.position.distanceTo(labC) < earth.r * 14;
+      labTag.style.display = on ? '' : 'none'; if (on) labTag.style.transform = `translate(${((sp.x * 0.5 + 0.5) * innerWidth).toFixed(0)}px, ${((-sp.y * 0.5 + 0.5) * innerHeight - 26).toFixed(0)}px) translate(-50%, -100%)`;
+    } else labTag.style.display = 'none';
     pins.children.forEach((m, i) => { const r = m.children[1]; if (r) { const k = (t * 0.9 + i * 0.3) % 1; r.scale.setScalar(1 + k * 2.2); r.material.opacity = 0.9 * (1 - k); } });
   }
-  return { update, setPins, setLanding, worldDir, pick, setCountry, setRoutes, geoReady, countryAt: (lat, lon) => (geo ? geo.find(lat, lon) : null), stageOf: (E) => stageOf(ago(E)) };
+  return { update, setPins, setLanding, pickLab, lab: LAB, worldDir, pick, setCountry, setRoutes, geoReady, countryAt: (lat, lon) => (geo ? geo.find(lat, lon) : null), stageOf: (E) => stageOf(ago(E)) };
 }
