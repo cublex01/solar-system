@@ -1,6 +1,7 @@
 // Tools: menu, guided tour, compare, weight calculator, quiz, sound, narration and screenshot.
 import { FACTS } from '../data/facts.js';
-import { initTimeMachine } from './timemachine.js';
+import { initTimeMachine, parseYear } from './timemachine.js';
+import { JUMPS } from '../data/history.js';
 import { createBuilding } from './building.js';
 import { findEclipses, moonPhase } from '../world/astro.js';
 import { createAmbient, narrator } from './audio.js';
@@ -428,7 +429,9 @@ export function initTools(api) {
   // ---------- time machine ----------
   const timeMachine = initTimeMachine(api, byId);
   const toggleTimeline = () => timeMachine.toggle();
-  const building = createBuilding(() => timeMachine.toggle());   // inside the lab hall, E at the machine opens the time machine room on top
+  const building = createBuilding({ jump: timeMachine.jump, home: timeMachine.home, yearText: timeMachine.yearText, yearNow: timeMachine.yearNow, parseYear, jumps: JUMPS, now: 2026, openRoom: () => timeMachine.toggle() });   // inside the lab hall, E at the machine opens the time machine room on top
+  document.addEventListener('lab:walk', () => { if (document.querySelector('#chamber:not(.hidden)')) timeMachine.toggle(); if (!building.isOpen()) building.open(); });   // the room's "Walk the lab" button
+  api.building = building;
   api.openLab = () => { if (!building.isOpen() && !document.querySelector('#chamber:not(.hidden)')) building.open(); };   // a tap on the secret lab opens its walk-in building
 
   // ---------- share ----------

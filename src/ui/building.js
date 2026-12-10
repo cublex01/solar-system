@@ -8,12 +8,12 @@ import { createLab } from './lab.js';
 const HALL = { x: 0, z: -36 };
 const EYE = 1.7;
 
-export function createBuilding(onMachine) {
+export function createBuilding(M) {   // M: the time machine's own controls (jump, home, yearText, yearNow, parseYear, jumps, openRoom)
   const root = document.createElement('div');
   root.className = 'walk hidden';
-  root.innerHTML = '<canvas></canvas><div class="walk-top"><div class="walk-hint">Click to look around · W A S D walk · Shift run · E use</div><button class="walk-exit" type="button">✕ Leave</button></div><div class="walk-place"></div><button class="walk-use hidden" type="button">Use the time machine (E)</button><div class="walk-stick hidden"></div>';
+  root.innerHTML = '<canvas></canvas><div class="walk-top"><div class="walk-hint">Click to look around · W A S D walk · Shift run · E use</div><button class="walk-exit" type="button">✕ Leave</button></div><div class="walk-place"></div><button class="walk-use hidden" type="button">Use the time machine (E)</button><div class="walk-console hidden"></div><div class="walk-flash"></div><div class="walk-stick hidden"></div>';
   document.body.appendChild(root);
-  const canvas = root.querySelector('canvas'), placeEl = root.querySelector('.walk-place'), useBtn = root.querySelector('.walk-use'), stickEl = root.querySelector('.walk-stick');
+  const canvas = root.querySelector('canvas'), placeEl = root.querySelector('.walk-place'), useBtn = root.querySelector('.walk-use'), stickEl = root.querySelector('.walk-stick'), consoleEl = root.querySelector('.walk-console'), flashEl = root.querySelector('.walk-flash');
 
   let renderer, scene, camera, built = false, running = false, last = 0, clock = 0;
   const me = { x: 0, z: 48, yaw: 0, pitch: 0, bob: 0 };
@@ -21,13 +21,15 @@ export function createBuilding(onMachine) {
   const tick = [];     // things that animate: (t, dt) => void
   let lab = null, machine = null, doorL, doorR, doorK = 0, placeName = '';
   const machineParts = { spinX: [], spinZ: [] };
+  let powered = false, pw = 0, consoleOpen = false, year = 0, warp = -1, warpAct = null, hl, hl2, emer, domeMat, swLamp, swLever, hint = '', hintT = 0;
+  const SW = { x: HALL.x + 4.6, z: HALL.z + 12.75 };
 
   // ---------------------------------------------------------------- where you may stand
   const R = (x, z, x0, x1, z0, z1, m) => x > x0 + m && x < x1 - m && z > z0 + m && z < z1 - m;   // inside a rectangle, kept m away from its edges
   const rel = (x, z) => [x - HALL.x, z - HALL.z];
   function blocked(x, z) {   // lab furniture, in the hall's own coordinates
     const [a, b] = rel(x, z);
-    if (R(a, b, -7.8, 7.8, -2.7, 2.7, -0.35)) return true;                            // the time machine
+    if (R(a, b, -7.0, 7.4, -2.1, 2.1, -0.3)) return true;                            // the time machine
     if (R(a, b, -11, 6, -13, -2.6, -0.3)) return true;                                  // the starship gantry
     if (Math.hypot(a - 7.6, b + 8.6) < 3.4) return true;                                // the portal ring
     if (Math.hypot(a - 10.8, b + 5) < 1.4) return true;
@@ -37,7 +39,7 @@ export function createBuilding(onMachine) {
   function ok(x, z) {
     if (R(x, z, -12.3, 12.3, -8, 10, 0.4)) return !(Math.abs(x - 5) < 1.1 && Math.abs(z) < 1.1) && !R(x, z, -9.5, -3.5, -5.6, -3.4, -0.2);   // the lobby (minus the globe and the desk)
     if (R(x, z, -1.8, 1.8, 9, 11.6, 0.4)) return true;                                  // the doorway
-    if (R(x, z, -2.6, 2.6, -25, -7.5, 0.4)) return true;                                // the corridor
+    if (R(x, z, -2.6, 2.6, -25, -6, 0.4)) return true;                                // the corridor
     const [a, b] = rel(x, z); if (Math.hypot(a, b) < 13.1) return !blocked(x, z);       // the lab hall
     if (R(x, z, -12.6, 12.6, -23, 10.6, -0.4) || Math.hypot(a, b) < 14.5) return false;   // the building from the outside
     if (R(x, z, -4.5, 4.5, 11, 15, -0.2)) return !(Math.abs(x) > 2.4 && Math.abs(x) < 3.6 && z > 13);   // under the canopy
@@ -125,6 +127,7 @@ export function createBuilding(onMachine) {
     for (const x of [-3, 3]) box(0.4, 4.4, 0.4, x, 2.2, 14.4, steel);
     const sg1 = sign('SECRET LAB', 'time machine workshop · imaginary', 7.6, 1.5); sg1.position.set(0, 5.95, 10.64); scene.add(sg1);
     const gl = new THREE.PointLight(0x9fe8ff, 6, 16, 1.6); gl.position.set(0, 3.8, 13); scene.add(gl);
+    for (const x of [-9, 9]) { const fl = new THREE.PointLight(0xdff4ff, 40, 30, 1.3); fl.position.set(x, 6, 18); scene.add(fl); }   // floodlights so the front shows from the road
     // an antenna tower on the roof with a blinking beacon, and a few roof units
     box(1.2, 9, 1.2, 9.5, 11.5, -3, steel); const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff3a3a, toneMapped: false })); beacon.position.set(9.5, 16.4, -3); scene.add(beacon);
     tick.push((t) => { beacon.visible = (t % 1.4) < 0.7; });
@@ -153,17 +156,29 @@ export function createBuilding(onMachine) {
     for (const z of [-12, -19]) { const pl = new THREE.PointLight(0xcfeeff, 5, 11, 1.5); pl.position.set(0, 3.5, z); scene.add(pl); }
 
     // ----- the lab hall: a round shell with a doorway, a dome, the whole workshop and the time machine
-    const hallMat = new THREE.MeshStandardMaterial({ color: 0x8a97a8, metalness: 0.85, roughness: 0.35, side: THREE.FrontSide });
+    const hallMat = new THREE.MeshStandardMaterial({ color: 0x8a97a8, metalness: 0.85, roughness: 0.35, side: THREE.DoubleSide });
     const hall = new THREE.Group(); hall.position.set(HALL.x, 0.06, HALL.z); scene.add(hall);   // a hair above the sand so the hall floor shows
     const hg = 0.2;
     const shell = new THREE.Mesh(new THREE.CylinderGeometry(14.2, 14.2, 9, 72, 1, true, hg, Math.PI * 2 - hg * 2), hallMat); shell.position.y = 4.5; hall.add(shell);
     const domeTex = tex(512, 256, (c, W, H) => { c.fillStyle = '#0c141e'; c.fillRect(0, 0, W, H); c.strokeStyle = 'rgba(111,242,255,0.55)'; c.lineWidth = 3; for (let i = 0; i <= 16; i++) { c.beginPath(); c.moveTo(i * W / 16, 0); c.lineTo(i * W / 16, H); c.stroke(); } for (let j = 1; j < 6; j++) { c.beginPath(); c.moveTo(0, j * H / 6); c.lineTo(W, j * H / 6); c.stroke(); } });
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(14.2, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ map: domeTex, emissiveMap: domeTex, emissive: 0xffffff, emissiveIntensity: 0.5, metalness: 0.8, roughness: 0.4, side: THREE.DoubleSide })); dome.scale.y = 0.5; dome.position.y = 9; hall.add(dome);
+    domeMat = new THREE.MeshStandardMaterial({ map: domeTex, emissiveMap: domeTex, emissive: 0xffffff, emissiveIntensity: 0, metalness: 0.8, roughness: 0.4, side: THREE.DoubleSide });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(14.2, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2), domeMat); dome.scale.y = 0.5; dome.position.y = 9; hall.add(dome);
     const hallFloor = new THREE.Mesh(new THREE.RingGeometry(0, 14.2, 72), new THREE.MeshStandardMaterial({ color: 0x0a1018, roughness: 0.6, metalness: 0.5 })); hallFloor.rotation.x = -Math.PI / 2; hallFloor.position.y = -0.04; hall.add(hallFloor);
-    const hl = new THREE.PointLight(0xbfe8ff, 9, 44, 1.2); hl.position.set(0, 8.4, 0); hall.add(hl);
-    const hl2 = new THREE.PointLight(0xffd8a0, 5, 30, 1.4); hl2.position.set(0, 4, 9); hall.add(hl2);
-    lab = createLab(hall, { door: true });
-    const sg3 = sign('TIME MACHINE', 'press E near it', 3.6, 0.8); sg3.position.set(0, 7.8, 13.4); sg3.rotation.y = Math.PI; hall.add(sg3);
+    hl = new THREE.PointLight(0xbfe8ff, 9, 44, 1.2); hl.position.set(0, 8.4, 0); hall.add(hl);
+    hl2 = new THREE.PointLight(0xffd8a0, 5, 30, 1.4); hl2.position.set(0, 4, 9); hall.add(hl2);
+    emer = new THREE.PointLight(0xff3a3a, 4, 22, 1.5); emer.position.set(0, 6, 7); hall.add(emer);
+    lab = createLab(hall, { door: true }); lab.group.visible = false;   // the workshop wakes up when somebody turns the lights on
+    // the light switch on the hall wall by the door
+    const sw = new THREE.Group(); sw.position.set(4.6, 1.5, 12.75); sw.lookAt(0, 1.5, 0); hall.add(sw);
+    sw.add(new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.2, 0.1), dark));
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.7, 0.04), cyanM); slot.position.z = 0.06; sw.add(slot);
+    swLever = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 8), steel); swLever.position.z = 0.1; sw.add(swLever);
+    swLever.geometry.translate(0, 0.25, 0);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), orangeM); knob.position.y = 0.5; swLever.add(knob);
+    swLamp = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff3a3a, toneMapped: false })); swLamp.position.set(0, 0.48, 0.08); sw.add(swLamp);
+    const swSign = sign('LIGHTS', null, 0.9, 0.34); swSign.position.set(0, 0.95, 0.07); sw.add(swSign);
+    const swGlow = new THREE.PointLight(0xff5a4a, 1.5, 6, 1.6); swGlow.position.set(0, 0.2, 0.6); sw.add(swGlow);
+    const sg3 = sign('TIME MACHINE', 'switch the lights on first →', 3.6, 0.8); sg3.position.set(0, 7.8, 13.4); sg3.rotation.y = Math.PI; hall.add(sg3);
 
     new GLTFLoader().load('models/time-machine.glb', (gltf) => {
       try {
@@ -185,7 +200,7 @@ export function createBuilding(onMachine) {
     if (!running || chamberOpen()) return;
     if (e.target && /input|textarea/i.test(e.target.tagName)) return;
     keys[e.code] = true;
-    if (e.code === 'KeyE') useMachine();
+    if (e.code === 'KeyE') interact();
     if (e.code === 'Escape') close();
     if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
   });
@@ -207,7 +222,44 @@ export function createBuilding(onMachine) {
   useBtn.onclick = () => useMachine();
 
   function nearMachine() { const [a, b] = rel(me.x, me.z); return machine && Math.hypot(a, b) < 10.5; }
-  function useMachine() { if (!running || !nearMachine() || chamberOpen()) return; if (document.exitPointerLock) document.exitPointerLock(); onMachine && onMachine(); }
+  function nearSwitch() { return Math.hypot(me.x - SW.x, me.z - SW.z) < 3.4; }
+  const say = (t) => { hint = t; hintT = 3.5; };
+  function interact() {
+    if (!running || chamberOpen() || warp >= 0) return;
+    if (nearSwitch()) { powered = !powered; say(powered ? 'The lights are on.' : 'Lights off.'); if (!powered) closeConsole(); return; }
+    if (!nearMachine()) return;
+    if (!powered) { say('Switch the lights on first: the switch is on the wall by the door.'); return; }
+    consoleOpen ? closeConsole() : openConsole();
+  }
+  const useMachine = interact;
+
+  // ---------------------------------------------------------------- the machine's console, used right here while you walk about
+  const QUICK = (M.jumps || []).slice(0, 14);
+  function openConsole() { year = M.yearNow(); consoleOpen = true; if (document.exitPointerLock) document.exitPointerLock(); drawConsole(); consoleEl.classList.remove('hidden'); }
+  function closeConsole() { consoleOpen = false; consoleEl.classList.add('hidden'); }
+  function drawConsole() {
+    const steps = [-1000, -100, -10, -1, 1, 10, 100, 1000];
+    consoleEl.innerHTML = `<div class="wc-head"><b>Time machine</b><button data-x aria-label="Close">×</button></div>
+      <div class="wc-year">${M.yearText(year)}</div>
+      <div class="wc-steps">${steps.map((v) => `<button data-s="${v}">${v < 0 ? '◀ ' + -v : v + ' ▶'}</button>`).join('')}</div>
+      <div class="wc-set"><input type="text" placeholder="a year, e.g. 1914, 44 BC, 66 million years ago" aria-label="Year"><button data-set>Set</button></div>
+      <div class="wc-quick">${QUICK.map(([n], i) => `<button data-q="${i}">${n}</button>`).join('')}</div>
+      <div class="wc-go"><button class="wc-travel" data-go>▶ Travel</button><button data-home>↺ Back to today</button><button data-room>⚙ Machine room</button></div>`;
+  }
+  consoleEl.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset;
+    if ('x' in d) return closeConsole();
+    if (d.s) { year = Math.max(-13.8e9, Math.min(1e9, year + Number(d.s))); return redraw(); }
+    if (d.q !== undefined) { const y = QUICK[Number(d.q)][1]; year = y === null ? M.now : y; return redraw(); }
+    if ('set' in d) { const v = M.parseYear(consoleEl.querySelector('input').value); if (v !== null && v !== undefined && !Number.isNaN(v)) { year = v; redraw(); } else say('I did not understand that year.'); return; }
+    if ('go' in d) return startWarp(() => M.jump(year));
+    if ('home' in d) return startWarp(() => M.home());
+    if ('room' in d) { closeConsole(); M.openRoom && M.openRoom(); }
+  });
+  consoleEl.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && e.target.tagName === 'INPUT') consoleEl.querySelector('[data-set]').click(); });
+  function redraw() { const had = consoleEl.querySelector('input')?.value || ''; drawConsole(); consoleEl.querySelector('input').value = had; }
+  function startWarp(act) { if (warp >= 0) return; closeConsole(); warp = 0; warpAct = act; flashEl.style.opacity = '0'; }
 
   // ---------------------------------------------------------------- the loop
   function frame(now) {
@@ -220,6 +272,7 @@ export function createBuilding(onMachine) {
     if (keys.KeyW || keys.ArrowUp) fz -= 1; if (keys.KeyS || keys.ArrowDown) fz += 1; if (keys.KeyA) fx -= 1; if (keys.KeyD) fx += 1;
     if (keys.ArrowLeft) me.yaw += dt * 1.9; if (keys.ArrowRight) me.yaw -= dt * 1.9;
     if (stick) { fx += stick.dx; fz += stick.dy; }
+    if (warp >= 0) { fx = fz = 0; }
     const m = Math.hypot(fx, fz); if (m > 1) { fx /= m; fz /= m; }
     const sp = (keys.ShiftLeft || keys.ShiftRight ? 8.5 : 4.4) * dt, c = Math.cos(me.yaw), s = Math.sin(me.yaw);
     const nx = me.x + (fx * c + fz * s) * sp, nz = me.z + (-fx * s + fz * c) * sp;
@@ -227,23 +280,47 @@ export function createBuilding(onMachine) {
     if (m > 0.05) me.bob += dt * 9;
     camera.position.set(me.x, EYE + Math.sin(me.bob) * 0.035 * Math.min(1, m), me.z);
     camera.rotation.set(me.pitch, me.yaw, 0);
+    // the lights: the hall starts dark with one red emergency lamp; the switch brings the workshop up
+    pw += ((powered ? 1 : 0) - pw) * Math.min(1, dt * 2.2);
+    const flick = powered && pw < 0.92 ? 0.7 + 0.3 * Math.sin(clock * 53) : 1;
+    if (hl) { hl.intensity = 9 * pw * flick; hl2.intensity = 0.8 + 4.2 * pw; emer.intensity = (1 - pw) * (2.5 + 1.5 * Math.sin(clock * 3)); domeMat.emissiveIntensity = 0.5 * pw; }
+    if (lab) lab.group.visible = pw > 0.12;
+    if (swLamp) { swLamp.material.color.setHex(powered ? 0x45ff8a : 0xff3a3a); swLever.rotation.x = powered ? 0.9 : -0.9; }
+    // using the machine: the engine spools up while the console is open, and the jump is a short rush of light
+    const spool = warp >= 0 ? 1 : consoleOpen ? 0.5 : 0;
+    if (warp >= 0) {
+      warp += dt;
+      const k = Math.min(1, warp / 1.7);
+      camera.fov = (root.clientWidth / root.clientHeight < 0.8 ? 84 : 72) + 75 * k * k; camera.updateProjectionMatrix();
+      camera.position.x += (Math.random() - 0.5) * 0.09 * k; camera.position.y += (Math.random() - 0.5) * 0.09 * k;
+      flashEl.style.opacity = String(Math.max(0, (k - 0.55) / 0.45));
+      if (warp > 1.8) { const act = warpAct; warp = -1; warpAct = null; resize(); flashEl.style.opacity = '0'; act && act(); }
+    }
+    if (consoleOpen && (!nearMachine() || !powered)) closeConsole();
     // doors slide open for people
     const dd = Math.hypot(me.x, me.z - 10.3); doorK += ((dd < 6 ? 1 : 0) - doorK) * Math.min(1, dt * 5); doorL.position.x = -0.9 - doorK * 1.7; doorR.position.x = 0.9 + doorK * 1.7;
     tick.forEach((f) => f(clock, dt));
     if (lab) lab.update(dt, 0.55 + 0.25 * Math.sin(clock * 0.5));
-    for (const o of machineParts.spinX) o.rotation.x += dt * 5; for (const o of machineParts.spinZ) o.rotation.z += dt * 1.6;
-    const p = where(); if (p !== placeName) { placeName = p; placeEl.textContent = p; }
-    useBtn.classList.toggle('hidden', !nearMachine());
+    for (const o of machineParts.spinX) o.rotation.x += dt * (1 + 24 * spool); for (const o of machineParts.spinZ) o.rotation.z += dt * (0.4 + 6 * spool);
+    const p = where(); if (p !== placeName) { placeName = p; placeEl.textContent = p === 'Outside, in the desert' && me.z > 14 ? 'Walk forward (W) to the glowing door' : p; }
+    const atSwitch = nearSwitch(), atMachine = nearMachine();
+    useBtn.classList.toggle('hidden', !(atSwitch || atMachine) || consoleOpen || warp >= 0);
+    useBtn.textContent = atSwitch ? (powered ? 'Turn the lights off (E)' : 'Turn the lights on (E)') : (powered ? 'Use the time machine (E)' : 'Use the time machine (E) · lights are off');
+    if (hintT > 0) { hintT -= dt; placeEl.textContent = hint; if (hintT <= 0) placeEl.textContent = placeName; }
+    else if (placeEl.textContent !== placeName && !(placeName === 'Outside, in the desert' && me.z > 14)) placeEl.textContent = placeName;
     renderer.render(scene, camera);
   }
 
   function open() {
     root.classList.remove('hidden');
     if (!built) build();
-    Object.assign(me, { x: 0, z: 48, yaw: 0, pitch: -0.03 }); placeName = '';
+    closeConsole(); Object.assign(me, { x: 0, z: 27, yaw: 0, pitch: -0.03 }); placeName = '';
     resize(); running = true; last = performance.now(); requestAnimationFrame(frame);
+    // arriving: the machine drops you on the road in front of the lab, in a fading flash of light
+    flashEl.style.transition = 'none'; flashEl.style.opacity = '1'; void flashEl.offsetWidth; flashEl.style.transition = 'opacity 1.6s ease'; flashEl.style.opacity = '0';
+    say('You have landed at the secret lab. Walk forward (W) to the door.');
   }
-  function close() { running = false; root.classList.add('hidden'); if (document.exitPointerLock) document.exitPointerLock(); for (const k in keys) keys[k] = false; stick = look = null; }
+  function close() { running = false; closeConsole(); warp = -1; warpAct = null; flashEl.style.opacity = '0'; powered = false; pw = 0; if (camera) { camera.fov = 72; camera.updateProjectionMatrix(); } root.classList.add('hidden'); if (document.exitPointerLock) document.exitPointerLock(); for (const k in keys) keys[k] = false; stick = look = null; }
   document.addEventListener('timemachine:jump', () => { if (running) close(); });
-  return { open, close, isOpen: () => running };
+  return { open, close, isOpen: () => running, me };   // me: lets tests stand somewhere
 }

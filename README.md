@@ -129,7 +129,7 @@ same text with the best female English voice installed. To re-record (for exampl
 (needs Chrome or Edge with WebGPU; it downloads the ~330 MB voice model once):
 
 ```powershell
-python solar-system/serve.py 8780 --allow-save
+python serve.py 8780 --allow-save
 # then open http://localhost:8780/tools/make-narration.html?auto=1
 ```
 

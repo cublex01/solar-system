@@ -341,3 +341,15 @@ body.visiting .topbar, body.visiting .bottom, body.visiting .panel, body.visitin
 .walk-use.hidden, .walk-stick.hidden { display: none; }
 .walk-stick { position: absolute; width: 90px; height: 90px; border-radius: 50%; border: 2px solid rgba(111, 242, 255, 0.6); background: rgba(111, 242, 255, 0.12); pointer-events: none; }
 @media (max-width: 700px) { .walk-hint { display: none; } }
+.walk-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.walk-console { position: absolute; right: 14px; bottom: 56px; width: min(380px, calc(100vw - 28px)); max-height: calc(100vh - 130px); overflow: auto; padding: 14px; border-radius: 18px; background: rgba(6, 16, 26, 0.88); border: 1px solid rgba(111, 242, 255, 0.55); backdrop-filter: blur(16px); box-shadow: 0 0 40px rgba(111, 242, 255, 0.25); display: grid; gap: 10px; }
+.walk-console.hidden { display: none; }
+.walk-console button { cursor: pointer; padding: 6px 10px; border-radius: 10px; background: rgba(111, 242, 255, 0.1); border: 1px solid rgba(111, 242, 255, 0.35); color: #dff9ff; font: 600 12px inherit; }
+.walk-console button:hover { background: rgba(111, 242, 255, 0.25); }
+.wc-head { display: flex; justify-content: space-between; align-items: center; }
+.wc-year { font: 700 22px 'Space Grotesk', Arial, sans-serif; color: #6ff2ff; text-align: center; }
+.wc-steps, .wc-quick { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+.wc-set { display: flex; gap: 6px; }
+.wc-set input { flex: 1; min-width: 0; padding: 7px 10px; border-radius: 10px; border: 1px solid rgba(111, 242, 255, 0.4); background: rgba(0, 0, 0, 0.4); color: #fff; font: 13px inherit; }
+.wc-go { display: flex; flex-wrap: wrap; gap: 6px; }
+.wc-go .wc-travel { flex: 1 1 100%; padding: 12px; font-size: 15px; background: linear-gradient(135deg, #1a8fd8, #6a4de0); border-color: #6ff2ff; }

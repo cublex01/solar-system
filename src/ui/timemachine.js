@@ -248,18 +248,20 @@ export function initTimeMachine(api, byId) {
 
   // ----- the time machine room: a 3D machine to choose the time on, with pictures
   const showPanel = () => { panel.classList.remove('hidden'); lastKey = ''; api.onDate(api.getE()); };
+  function travelNow(y, ev) {
+    document.dispatchEvent(new CustomEvent('timemachine:jump'));   // the walk-in lab building closes when the machine really leaves
+    showPanel();
+    api.setLanding && api.setLanding(null);
+    if (ev) { openEvent(ev); return; }
+    const spot = placeFor(y);   // no event on this exact date: land where the nearest recorded one happened
+    hideCard(); earthView(); api.setPaused(false);
+    travel(y, () => { api.setPaused(true); if (spot) land(spot, true); });
+  }
+  function goHome() { document.dispatchEvent(new CustomEvent('timemachine:jump')); showPanel(); api.goToday(); if (api.lab && api.setLanding) { const home = { lat: api.lab.lat, lon: api.lab.lon + 5 }; setTimeout(() => land({ ...home, span: 0 }, false), 600); } }   // home again: it lands beside the secret lab
   const chamber = createChamber({
     ALL, JUMPS, NOW, MIN_Y, MAX_Y, posOf, yearOf, parseYear, yearText, rangeText,
-    onTravel(y, ev) {
-      document.dispatchEvent(new CustomEvent('timemachine:jump'));   // the walk-in lab building closes when the machine really leaves
-      showPanel();
-      api.setLanding && api.setLanding(null);
-      if (ev) { openEvent(ev); return; }
-      const spot = placeFor(y);   // no event on this exact date: land where the nearest recorded one happened
-      hideCard(); earthView(); api.setPaused(false);
-      travel(y, () => { api.setPaused(true); if (spot) land(spot, true); });
-    },
-    onToday() { document.dispatchEvent(new CustomEvent('timemachine:jump')); showPanel(); api.goToday(); if (api.lab && api.setLanding) { const home = { lat: api.lab.lat, lon: api.lab.lon + 5 }; setTimeout(() => land({ ...home, span: 0 }, false), 600); } },   // home again: it lands beside the secret lab
+    onTravel: (y, ev) => travelNow(y, ev),
+    onToday: () => goHome(),
     onList(y) { showPanel(); hideCard(); earthView(); api.setPaused(true); travel(y); },
   });
   const room = document.createElement('button');
@@ -268,6 +270,7 @@ export function initTimeMachine(api, byId) {
   room.onclick = () => { panel.classList.add('hidden'); chamber.open(yearNow()); };
 
   return {
+    jump: travelNow, home: goHome, yearText, yearNow,   // used by the walk-in lab: the machine on the hall floor travels from there
     toggle(opts) {
       if (chamber.isOpen()) { chamber.close(); return; }
       panel.classList.add('hidden');

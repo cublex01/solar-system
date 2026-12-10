@@ -389,7 +389,7 @@ export function initPlanetarium(api) {
     $('#pLocBox').classList.add('hidden');
   }
   addEventListener('keydown', (e) => {
-    if (!open) return;
+    if (!open || e.target.closest?.('#codepanel') || (e.key.toLowerCase() === 'x' && document.getElementById('codepanel'))) return;
     if (e.target.closest && e.target.closest('input,select,textarea')) { if (e.key === 'Escape') { e.target.blur(); } return; }
     e.stopImmediatePropagation();
     if (e.key === 'Escape') { if (!$('#pLocBox').classList.contains('hidden')) $('#pLocBox').classList.add('hidden'); else close(); e.preventDefault(); }

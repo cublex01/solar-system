@@ -309,7 +309,7 @@ export function initOrigins(api) {
     if (d.dataset.do === 'back') showMenu();
   });
   addEventListener('keydown', (e) => {
-    if (!open) return;
+    if (!open || e.target.closest?.('#codepanel') || (e.key.toLowerCase() === 'x' && document.getElementById('codepanel'))) return;
     e.stopImmediatePropagation();
     if (e.key === 'Escape') { back(); e.preventDefault(); }
     else if (e.key === ' ') { e.preventDefault(); togglePause(); }

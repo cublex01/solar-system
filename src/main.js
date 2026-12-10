@@ -866,7 +866,9 @@ let viewShift = 0;
 let shiftIsY = false;
 function updateViewShift(dt) {
   const phone = innerWidth <= 760;
-  const want = focus && !surface && panelOpen ? (phone ? innerHeight * 0.2 : 195) : 0;
+  let want = focus && !surface && panelOpen ? (phone ? innerHeight * 0.2 : 195) : 0;
+  // filming (clean mode in ui/codepanel.js): the info card is hidden, so keep the world clear of the code panel instead
+  if (document.body.classList.contains('clean') && !surface) want = window.__solar.cleanShift?.(phone) || 0;
   if (viewShift === want && shiftIsY === phone) return;
   viewShift += (want - viewShift) * (1 - Math.exp(-dt * 5));
   if (Math.abs(want - viewShift) < 0.3) viewShift = want;

@@ -1,5 +1,5 @@
 # The solar system is plain files (no server code), so a small web server is all it needs.
-# In Coolify: Base Directory /solar-system, Build Pack Dockerfile, port 80.
+# In Coolify: Base Directory /, Build Pack Dockerfile, port 80.
 FROM nginx:1.27-alpine
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf

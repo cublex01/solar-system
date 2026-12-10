@@ -1,0 +1,664 @@
+// Filming helper: open the app with ?code (http://localhost:8766/?code) and a panel shows
+// the real source code of whatever world you are on. Without ?code this does nothing.
+
+if (new URLSearchParams(location.search).has('code')) start();
+
+async function start() {
+  const read = async (path) => (await (await fetch(path, { cache: 'no-store' })).text()).split(/\r?\n/);
+  const files = ['data/data.js', 'data/nibiru.js', 'main.js', 'world/models.js', 'world/nibiruworlds.js',
+    'world/nibiruplanet.js', 'world/gatetraffic.js', 'world/holygalaxy.js',
+    'world/ground.js', 'world/city/capital.js', 'world/city/paradise.js', 'world/city/lands.js', 'world/city/skyport.js'];
+  const [data, nibiru, main, models, worlds, skin, traffic, galaxy, ground, capital, paradise, lands, skyport] = await Promise.all(files.map((f) => read('src/' + f)));
+
+  // the Origins stories: their words, and the files that draw their scenes (in the order the app loads them)
+  const { JOURNEYS } = await import('../data/origins-data.js');
+  const story = await read('src/data/origins-data.js');
+  const player = await read('src/origins/origins.js');
+  const sceneFiles = ['science-genesis-quran', 'genesis-day-six', 'earth-future', 'creation-hindu-maori-norse',
+    'creation-egypt-babylon-dreaming', 'missions-apollo-voyager-cassini', 'missions-mars-pluto-webb-artemis',
+    'powers-of-ten', 'life-of-a-star', 'exoplanets'].map((n) => `src/origins/scenes/${n}.js`);
+  const scenes = await Promise.all(sceneFiles.map(read));
+  // the other screens of the app
+  const [ui, sky, chamber, building, machine] = await Promise.all(
+    ['ui', 'planetarium', 'timechamber', 'building', 'timemachine'].map((n) => read(`src/ui/${n}.js`)));
+
+  const css = document.createElement('style');
+  css.textContent = `
+    #codepanel { position: fixed; z-index: 88; left: 12px; top: 90px; bottom: 150px; width: min(46vw, 620px);
+      display: flex; flex-direction: column; background: #1f1f1f; border: 1px solid #2b2b2b;
+      border-radius: 10px; overflow: hidden; color: #d4d4d4; font: 18px/1.55 Consolas, 'Courier New', monospace; }
+    /* colours of the VS Code "Dark Modern" theme */
+    #codepanel header { font-size: 18px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; background: #181818; border-bottom: 1px solid #2b2b2b; }
+    #codepanel b { flex: 1; font-size: 1.15em; color: #ffffff; }
+    #codepanel button { background: #313131; color: #cccccc; border: 0; border-radius: 4px; padding: 4px 11px; font: inherit; cursor: pointer; }
+    #codepanel pre { color-scheme: dark; margin: 0;padding: 12px 14px 40px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+    #codepanel.closed { bottom: auto !important; height: auto !important; }
+    #codepanel.closed pre, #codepanel.closed .grip { display: none; }
+    #codepanel header { cursor: move; user-select: none; touch-action: none; }
+    #codepanel pre { flex: 1; min-height: 0; }
+    #codepanel .edit { outline: none; caret-color: #aeafad; user-select: text; -webkit-user-select: text; cursor: text;
+      border-left: 2px solid transparent; padding-left: 4px; }
+    #codepanel .edit:focus { border-left-color: #0078d4; background: #232323; }
+    /* clean mode (press X): only the 3D view and the code, for filming */
+    body.clean :is(.topbar, .bottom, .panel, .tourbar, .timeline, .hint, .menu, #labels, #banner, #toast, #surfaceHud,
+      .v-head, .v-pad, .v-bar, .o-bar.top, .o-ctl) { display: none !important; }
+    body.clean #codepanel button, body.clean #codepanel .grip { display: none; }
+    #codepanel .grip { position: absolute; touch-action: none; }
+    #codepanel .grip.right { top: 0; right: 0; bottom: 18px; width: 8px; cursor: ew-resize; }
+    #codepanel .grip.bottom { left: 0; right: 18px; bottom: 0; height: 8px; cursor: ns-resize; }
+    #codepanel .grip.corner { right: 0; bottom: 0; width: 18px; height: 18px; cursor: nwse-resize;
+      background: linear-gradient(135deg, transparent 50%, #0078d4 50%); }
+    #codepanel .h { display: block; margin-top: 14px; color: #ffffff; background: #0078d4; border-radius: 4px; padding: 1px 8px; font-weight: bold; }
+    #codepanel .comment { color: #6a9955; }
+    #codepanel .string { color: #ce9178; }
+    #codepanel .number { color: #b5cea8; }
+    #codepanel .control { color: #c586c0; }
+    #codepanel .keyword { color: #569cd6; }
+    #codepanel .func { color: #dcdcaa; }
+    #codepanel .type { color: #4ec9b0; }
+    #codepanel .variable { color: #9cdcfe; }
+    #codepanel .constant { color: #4fc1ff; }
+    #codepanel .b0 { color: #ffd700; }
+    #codepanel .b1 { color: #da70d6; }
+    #codepanel .b2 { color: #179fff; }
+    @media (max-aspect-ratio: 1/1) { #codepanel { right: 8px; left: 8px; width: auto; top: 52%; bottom: 8px; } }
+  `;
+  document.head.append(css);
+
+  const el = (tag, text, cls) => {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  };
+  const panel = el('aside');
+  panel.id = 'codepanel';
+  const head = el('header');
+  const title = el('b');
+  const smaller = el('button', 'A−');
+  const bigger = el('button', 'A+');
+  const reset = el('button', 'reset');
+  reset.title = 'Undo everything you typed for this world';
+  const hide = el('button', 'hide');
+  const clean = el('button', 'clean');
+  clean.title = 'Hide all buttons (press X to bring them back)';
+  const pre = el('pre');
+  head.append(title, smaller, bigger, reset, clean, hide);
+  panel.append(head, pre);
+  document.body.append(panel);
+
+  let size = 18;
+  const resize = (d) => { size = Math.min(34, Math.max(12, size + d)); panel.style.fontSize = size + 'px'; };
+  smaller.onclick = () => resize(-2);
+  bigger.onclick = () => resize(2);
+  // hide rolls the code up into the title bar like a curtain, show rolls it down again
+  let curtain;
+  hide.onclick = () => {
+    const from = panel.offsetHeight; // where it is now, also if it was still rolling
+    curtain?.cancel();
+    const closing = hide.textContent === 'hide';
+    hide.textContent = closing ? 'show' : 'hide';
+    panel.classList.remove('closed');
+    const to = closing ? head.offsetHeight + panel.offsetHeight - panel.clientHeight : panel.offsetHeight;
+    const roll = panel.animate([{ height: from + 'px' }, { height: to + 'px' }],
+      { duration: 600, easing: 'ease-in-out', fill: 'forwards' });
+    curtain = roll;
+    roll.onfinish = () => {
+      if (roll !== curtain) return; // you clicked again meanwhile
+      if (closing) panel.classList.add('closed');
+      roll.cancel();
+    };
+  };
+  // scrolling the code must not zoom the 3D view
+  panel.addEventListener('wheel', (e) => e.stopPropagation());
+
+  // ---------- grab the title bar to move it, pull an edge or the corner to resize it ----------
+  const KEY = 'codepanel-box';
+  const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+  const place = ({ x, y, w, h }) => {
+    w = clamp(w, 280, innerWidth);
+    h = clamp(h, 140, innerHeight);
+    x = clamp(x, 0, innerWidth - w);
+    y = clamp(y, 0, innerHeight - 60); // the title bar stays reachable
+    Object.assign(panel.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', right: 'auto', bottom: 'auto' });
+  };
+  const box = () => {
+    const r = panel.getBoundingClientRect();
+    // while hidden the panel is small, so keep the size it had when open
+    const open = !panel.classList.contains('closed');
+    return { x: r.left, y: r.top, w: open ? r.width : parseFloat(panel.style.width) || 620, h: open ? r.height : parseFloat(panel.style.height) || 500 };
+  };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(box())); } catch {} };
+  const draggable = (handle, change) => {
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('button')) return;
+      e.preventDefault();
+      handle.setPointerCapture(e.pointerId);
+      const from = box();
+      const move = (m) => place(change(from, m.clientX - e.clientX, m.clientY - e.clientY));
+      const stop = () => {
+        handle.removeEventListener('pointermove', move);
+        handle.removeEventListener('lostpointercapture', stop);
+        save();
+      };
+      handle.addEventListener('pointermove', move);
+      handle.addEventListener('lostpointercapture', stop);
+    });
+  };
+  const grip = (cls, change) => {
+    const g = el('div', '', 'grip ' + cls);
+    panel.append(g);
+    draggable(g, change);
+  };
+  draggable(head, (b, dx, dy) => ({ ...b, x: b.x + dx, y: b.y + dy }));
+  grip('right', (b, dx) => ({ ...b, w: Math.min(b.w + dx, innerWidth - b.x) }));
+  grip('bottom', (b, dx, dy) => ({ ...b, h: Math.min(b.h + dy, innerHeight - b.y) }));
+  grip('corner', (b, dx, dy) => ({ ...b, w: Math.min(b.w + dx, innerWidth - b.x), h: Math.min(b.h + dy, innerHeight - b.y) }));
+  // double-click the title bar to put it back where it started
+  head.addEventListener('dblclick', (e) => {
+    if (e.target.closest('button')) return;
+    for (const p of ['left', 'top', 'width', 'height', 'right', 'bottom']) panel.style[p] = '';
+    try { localStorage.removeItem(KEY); } catch {}
+  });
+  // remember where you left it
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (saved) place(saved);
+  } catch {}
+
+  // ---------- finding the code in the real files ----------
+  const dedent = (lines) => {
+    const pad = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length));
+    return lines.map((l) => l.slice(pad));
+  };
+  // lines of a file (main.js unless told otherwise) from the one containing `from` to the next one containing `to`
+  const cut = (from, to, close = '', lines = main) => {
+    const a = lines.findIndex((l) => l.includes(from));
+    const b = a < 0 ? -1 : lines.findIndex((l, i) => i >= a && l.includes(to));
+    if (b < 0) return null;
+    const code = dedent(lines.slice(a, b + 1));
+    if (close) code.push(close);
+    return { line: a + 1, code };
+  };
+  // a whole function or if-branch: up to where the indent comes back to where it started
+  const whole = (lines, from) => {
+    const a = lines.findIndex((l) => l.includes(from));
+    if (a < 0) return null;
+    const indent = lines[a].match(/^ */)[0];
+    let b = a + 1;
+    while (b < lines.length && !lines[b].startsWith(indent + '}')) b++;
+    const code = dedent(lines.slice(a, b));
+    code.push(lines[b].slice(indent.length).startsWith('} else') ? '}' : lines[b].slice(indent.length));
+    code[0] = code[0].replace(/^\} else /, '');
+    return { line: a + 1, code };
+  };
+  // the entry for one world in data.js or nibiru.js, without its moons and long texts
+  const entry = (id) => {
+    const find = id.startsWith('gate-') ? "id: 'gate-' + p.id" : `id: '${id}', name:`;
+    for (const [file, lines] of [['src/data/data.js', data], ['src/data/nibiru.js', nibiru]]) {
+      const a = lines.findIndex((l) => l.includes(find));
+      if (a < 0) continue;
+      const code = [lines[a].replace(/^(\s*)(?:(?:moon|planet)\()?\{ /, '$1')];
+      for (let i = a + 1; i < lines.length; i++) {
+        const t = lines[i].trim();
+        if (t.startsWith('moons:') || /^\}\)?[,;]?$/.test(t)) break;
+        if (!/^(tagline|stats|about|fact|sky):/.test(t)) code.push(lines[i]);
+      }
+      // one setting per line, so it reads well on video
+      const split = code.flatMap((l) => l.trim().split(/, (?=[A-Za-z0-9]+: )(?![^{[]*[}\]])/).map((p) => p.replace(/,$/, '') + ','));
+      return { file, line: a + 1, code: split };
+    }
+    return null;
+  };
+
+  // ---------- tidying the layout (what you see only; your files stay as they are) ----------
+  const CDN = 'https://cdn.jsdelivr.net/npm/prettier@3.3.3/';
+  const formatter = Promise.all(['standalone.mjs', 'plugins/babel.mjs', 'plugins/estree.mjs'].map((f) => import(CDN + f)))
+    .catch(() => null); // offline: the code is shown as it is in the file
+  const tidied = new Map();
+  // some pieces are only part of a file (an object, a list item), so they are wrapped to make them readable to the formatter
+  const WRAPS = [['', ''], ['({\n', '\n});'], ['[\n', '\n];']];
+  const tidy = async (code) => {
+    if (tidied.has(code)) return tidied.get(code);
+    const tools = await formatter;
+    if (!tools) return code;
+    const [prettier, babel, estree] = tools;
+    let result = code;
+    for (const [open, close] of WRAPS) {
+      try {
+        const out = (await prettier.format(open + code + close, {
+          parser: 'babel', plugins: [babel, estree.default || estree], printWidth: 56, singleQuote: true,
+        })).trimEnd();
+        // take the wrapping off again
+        result = open ? dedent(out.split('\n').slice(1, -1)).join('\n') : out;
+        break;
+      } catch {}
+    }
+    tidied.set(code, result);
+    return result;
+  };
+
+  // ---------- drawing it ----------
+  // comment, string, number, name, bracket
+  const TOKENS = /(\/\/.*$)|('[^']*'|`[^`]*`)|\b(\d+(?:\.\d+)?)\b|([A-Za-z_$][\w$]*)|([()[\]{}])/g;
+  let depth = 0; // brackets are coloured by how deep they are, like VS Code
+  const nameClass = (name, before, after) => {
+    if (/^(if|else|for|return|while|break|continue|await|import|export|from)$/.test(name)) return 'control';
+    if (/^(const|let|var|new|function|true|false|null|undefined|this|async|of|in)$/.test(name)) return 'keyword';
+    if (/\bnew\s+(\w+\.)?$/.test(before) && !after.startsWith('.')) return 'type';
+    if (after.startsWith('(')) return 'func';
+    if (name === 'THREE' || name === 'Math') return 'type';
+    if (/\bconst\s+([\w$]+\s*=[^,;]*,\s*)?$/.test(before) || /^[A-Z_]{2,}$/.test(name)) return 'constant';
+    return 'variable';
+  };
+  const colour = (target, line) => {
+    let last = 0;
+    for (const m of line.matchAll(TOKENS)) {
+      const [text, comment, string, number, name, bracket] = m;
+      let cls = comment ? 'comment' : string ? 'string' : number ? 'number' : '';
+      if (name) cls = nameClass(name, line.slice(0, m.index), line.slice(m.index + text.length));
+      if (bracket) {
+        if (')]}'.includes(bracket)) depth = Math.max(0, depth - 1);
+        cls = 'b' + (depth % 3);
+        if ('([{'.includes(bracket)) depth++;
+      }
+      target.append(line.slice(last, m.index), el('span', text, cls));
+      last = m.index + text.length;
+    }
+    target.append(line.slice(last) + '\n');
+  };
+  const paint = (target, text) => {
+    target.textContent = '';
+    depth = 0;
+    text.split('\n').forEach((line) => colour(target, line));
+  };
+
+  // ---------- live: the numbers you type move the real planet on screen (nothing is saved) ----------
+  const DEG = Math.PI / 180;
+  // setting name: the smallest and biggest value the planet will accept
+  const LIMITS = {
+    radius: [0.05, 30], a: [1, 1000], e: [0, 0.9], incl: [-180, 180], node: [-360, 360], peri: [-360, 360],
+    L0: [-360, 360], period: [1, 1e6], rotDays: [-1000, 1000], tilt: [-360, 360],
+  };
+  const edits = new Map(); // world id -> what has been changed on it
+
+  const readNumbers = (text) => {
+    const found = {};
+    for (const [, key, value] of text.matchAll(/^[ \t]*(\w+):[ \t]*(-?(?:\d+\.?\d*|\.\d+))[ \t]*,?[ \t]*(?:\/\/.*)?$/gm)) {
+      if (LIMITS[key]) found[key] = Math.min(LIMITS[key][1], Math.max(LIMITS[key][0], Number(value)));
+    }
+    return found;
+  };
+
+  // the orbit circle drawn for a planet, same maths as main.js
+  const drawOrbit = (b) => {
+    if (!b.line) return;
+    const { e = 0, peri = 0, a } = b.def;
+    const w = peri * DEG;
+    const points = b.line.geometry.attributes.position;
+    for (let i = 0; i < points.count; i++) {
+      const E = (i / (points.count - 1)) * Math.PI * 2;
+      const x = a * (Math.cos(E) - e);
+      const z = -a * Math.sqrt(1 - e * e) * Math.sin(E);
+      points.setXYZ(i, x * Math.cos(w) + z * Math.sin(w), 0, -x * Math.sin(w) + z * Math.cos(w));
+    }
+    points.needsUpdate = true;
+    b.line.geometry.computeBoundingSphere();
+  };
+
+  // size and distance are multiplied on top of what the app sets (it re-sets them for true scale)
+  const stretch = (state) => {
+    const { b, grow, far } = state;
+    if (b.tilt.scale.x !== state.setSize) state.size = b.tilt.scale.x;
+    state.setSize = state.size * grow;
+    b.tilt.scale.setScalar(state.setSize);
+    if (b.atmos) b.atmos.scale.setScalar(state.setSize);
+    b.r = b.def.radius * state.setSize;
+    if (!b.line || !b.def.a) return;
+    if (b.a !== state.setDist) state.dist = b.a;
+    state.setDist = state.dist * far;
+    b.a = state.setDist;
+    b.line.scale.setScalar(b.a / b.def.a);
+  };
+
+  const live = (id, text) => {
+    const b = window.__solar?.api?.byId?.[id];
+    if (!b?.tilt || !b.mesh) return;
+    let state = edits.get(id);
+    if (!state) {
+      state = { b, original: { ...b.def }, grow: 1, far: 1, size: b.tilt.scale.x, dist: b.a };
+      state.setSize = state.size;
+      state.setDist = state.dist;
+      edits.set(id, state);
+    }
+    const { original } = state;
+    const typedNow = readNumbers(text);
+    // a setting that is missing or half typed falls back to the real value
+    const value = (key) => typedNow[key] ?? original[key];
+
+    state.grow = value('radius') / original.radius;
+    if (original.a) state.far = value('a') / original.a;
+    for (const key of ['e', 'peri', 'period', 'rotDays']) {
+      if (original[key] !== undefined || typedNow[key] !== undefined) b.def[key] = value(key);
+    }
+    if (!b.def.period) b.def.period = original.period;
+    if (!b.def.rotDays) b.def.rotDays = original.rotDays;
+    if (original.M0 !== undefined) b.def.M0 = original.M0 + (value('L0') ?? 0) - (original.L0 ?? 0);
+
+    const lean = (value('tilt') || 0) * DEG;
+    if (b.def.tiltAxis === 'x') b.tilt.rotation.x = -lean;
+    else b.tilt.rotation.z = lean;
+    if (id !== 'moon' && id !== 'sun') b.pivot.rotation.set((value('incl') || 0) * DEG, (value('node') || 0) * DEG, 0);
+    if (id !== 'moon' && id !== 'earth') drawOrbit(b);
+    stretch(state);
+  };
+
+  // ---------- typing in the panel (your files are never changed) ----------
+  const typed = new Map(); // what you typed, kept until the page is reloaded
+  // where the cursor or selection is, counted in characters
+  const caret = (box) => {
+    const sel = getSelection();
+    if (!sel.rangeCount || !box.contains(sel.anchorNode) || !box.contains(sel.focusNode)) return null;
+    const range = sel.getRangeAt(0);
+    const before = document.createRange();
+    before.selectNodeContents(box);
+    before.setEnd(range.startContainer, range.startOffset);
+    const a = before.toString().length;
+    return [a, a + range.toString().length];
+  };
+  const putCaret = (box, at) => {
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (at <= node.length) { getSelection().collapse(node, at); return; }
+      at -= node.length;
+    }
+  };
+  const editor = (key, original, onChange) => {
+    const box = el('div', '', 'edit');
+    box.contentEditable = 'plaintext-only';
+    box.spellcheck = false;
+    const history = [];
+    // the painted text always ends with one extra newline, so leave that one out
+    const read = () => box.textContent.replace(/\n$/, '');
+    let text = typed.get(key) ?? original;
+    const set = (next, at) => {
+      text = next;
+      typed.set(key, text);
+      paint(box, text);
+      if (at != null) putCaret(box, at);
+      onChange?.(text);
+    };
+    const insert = (add) => {
+      const [a, b] = caret(box) || [text.length, text.length];
+      history.push([text, a]);
+      set(text.slice(0, a) + add + text.slice(b), a + add.length);
+    };
+    paint(box, text);
+    // show a neater layout, unless you have already typed here
+    box.tidyUp = async () => {
+      const neat = await tidy(original);
+      if (typed.has(key) || history.length) return;
+      text = neat;
+      paint(box, text);
+    };
+    box.addEventListener('input', (e) => {
+      if (e.isComposing) return;
+      const at = caret(box)?.[0];
+      history.push([text, at]);
+      set(read(), at);
+    });
+    box.addEventListener('compositionend', () => set(read(), caret(box)?.[0]));
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const a = caret(box)?.[0] ?? text.length;
+        insert('\n' + text.slice(0, a).split('\n').pop().match(/^ */)[0]); // keep the indent
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        insert('  ');
+      } else if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        const last = history.pop();
+        if (last) set(...last);
+      } else if (e.key === 'Escape') box.blur();
+    });
+    return box;
+  };
+
+  let shown = '';
+  const section = (name, file, part) => {
+    if (!part) return;
+    const isNumbers = file.startsWith('src/data/');
+    // only balls (planets, moons and stars) can be changed live
+    const note = isNumbers && window.__solar?.api?.byId?.[shown]?.mesh ? '// change a number and watch the planet\n' : '';
+    pre.append(el('span', name, 'h'), el('span', `// ${file}, line ${part.line}\n${note}`, 'comment'));
+    const id = shown;
+    const box = editor(`${id}|${name}`, part.code.join('\n'), isNumbers ? (text) => live(id, text) : null);
+    pre.append(box);
+    // the planets' numbers are already one per line
+    if (!/data\/(data|nibiru)\.js$/.test(file)) box.tidyUp();
+  };
+
+  const MAIN = 'src/main.js';
+  // the usual way a ball-shaped world is built
+  const ballSteps = (def) => {
+    const ball = cut('} else geo = new THREE.SphereGeometry', '} else geo = new THREE.SphereGeometry');
+    if (ball) ball.code = ball.code.map((l) => l.replace('} else ', ''));
+    section('2. THE BALL', MAIN, ball);
+    if (def.kind === 'star') section('3. THE SURFACE', MAIN, cut("if (def.kind === 'star') {", 'mat = new THREE.MeshBasicMaterial', '}'));
+    else section('3. THE SURFACE', MAIN, cut('mat = new THREE.MeshStandardMaterial({', 'metalness: 0,', '});'));
+    section('4. PUT IT IN SPACE', MAIN, cut('b.mesh = new THREE.Mesh(geo, mat);', 'b.tilt.add(b.mesh);'));
+    let n = 5;
+    if (def.clouds) section(`${n++}. CLOUDS`, MAIN, cut('if (def.clouds) {', 'b.tilt.add(b.clouds);', '}'));
+    if (def.atmos) section(`${n++}. ATMOSPHERE`, MAIN, cut('if (def.atmos) {', 'b.holder.add(b.atmos);', '}'));
+    if (def.rings) section(`${n++}. RINGS`, MAIN, cut('if (def.rings) {', 'b.tilt.add(b.ring);', '}'));
+    return n;
+  };
+
+  // ---------- walking on the ground in the cities of Nibiru ----------
+  // place: its name, the file and the function that builds it
+  const PLACES = {
+    anu: ['THE GREAT ZIGGURAT', 'capital', capital, 'export function buildCapital('],
+    garden: ['DILMUN, THE HOLY GARDEN', 'paradise', paradise, 'export function buildParadise('],
+    eridu: ['ERIDU', 'lands', lands, 'function buildEridu('],
+    uruk: ['URUK', 'lands', lands, 'function buildUruk('],
+    nippur: ['NIPPUR', 'lands', lands, 'function buildNippur('],
+    sippar: ['SIPPAR', 'lands', lands, 'function buildSippar('],
+    ur: ['UR', 'lands', lands, 'function buildUr('],
+    skyport: ['THE SKYPORT', 'skyport', skyport, 'export function buildSkyport('],
+  };
+  let inGarden = false;
+  // where you are standing, or null when you are out in space
+  const standing = () => {
+    const visit = window.__solar?.api?.visiting?.();
+    if (!visit?.active || !visit.world) { inGarden = false; return null; }
+    // the same edges the app uses for the garden's light and music
+    const holy = visit.world.holy;
+    if (holy > 0.5) inGarden = true;
+    else if (holy < 0.15) inGarden = false;
+    return inGarden ? 'garden' : visit.world.placeId;
+  };
+  const showPlace = (place) => {
+    const [name, file, lines, from] = PLACES[place];
+    title.textContent = `You are in: ${name}`;
+    section('1. HOW THIS PLACE IS BUILT', `src/world/city/${file}.js`, whole(lines, from));
+    section('2. HOW YOU WALK AND FLY', 'src/world/ground.js', whole(ground, 'function update(dt, t, keys) {'));
+  };
+
+  // ---------- Origins stories ----------
+  const showStory = (key) => {
+    const [jid, i] = key.split('/');
+    if (jid === 'menu') {
+      title.textContent = 'Origins: the menu';
+      section('THE STORY MENU', 'src/origins/origins.js', whole(player, 'function showMenu() {'));
+      return;
+    }
+    const chapter = JOURNEYS[jid].chapters[i];
+    title.textContent = `${JOURNEYS[jid].name}: ${chapter.name}`;
+    // the last file that defines a scene is the one the app uses
+    for (let f = scenes.length - 1; f >= 0; f--) {
+      const a = scenes[f].findIndex((l) => l.startsWith(`SCENES.${chapter.scene} = `));
+      if (a < 0) continue;
+      const b = scenes[f].findIndex((l, n) => n > a && l === '};');
+      section('1. HOW THIS SCENE IS BUILT', sceneFiles[f], { line: a + 1, code: scenes[f].slice(a, b + 1) });
+      break;
+    }
+    const from = story.findIndex((l) => l.includes(`id: '${chapter.id}'`));
+    if (from >= 0) {
+      let to = from + 1;
+      while (to < story.length && !/\{ id: 'o-|^\s*\],/.test(story[to])) to++;
+      section('2. THE WORDS ON SCREEN', 'src/data/origins-data.js', { line: from + 1, code: dedent(story.slice(from, to)) });
+    }
+    section('3. HOW A CHAPTER PLAYS', 'src/origins/origins.js', whole(player, 'function loadChapter(i) {'));
+  };
+
+  // ---------- the other screens ----------
+  // name: when it is on screen, its title, and [heading, file, lines, function] for each part
+  const SCREENS = {
+    walk: ['.walk:not(.hidden)', 'THE LAB BUILDING', [['HOW THE BUILDING IS BUILT', 'building', building, 'function build() {']]],
+    chamber: ['#chamber:not(.hidden)', 'THE TIME MACHINE ROOM', [['HOW THE ROOM IS BUILT', 'timechamber', chamber, 'function build() {'], ['PULLING THE LEVER', 'timechamber', chamber, 'function fire(k) {']]],
+    sky: ['#planetarium:not(.hidden)', 'THE PLANETARIUM', [['WHERE A PLANET IS IN YOUR SKY', 'planetarium', sky, 'function horiz('], ['DRAWING THE SKY', 'planetarium', sky, 'function frame(now) {']]],
+    compare: ['#modal:not(.hidden)', 'COMPARE WORLDS', [['COMPARING TWO WORLDS', 'ui', ui, 'function renderCompare(']], 'Compare worlds'],
+    weight: ['#modal:not(.hidden)', 'YOUR WEIGHT', [['YOUR WEIGHT ON OTHER WORLDS', 'ui', ui, 'function openWeight() {']], 'Your weight'],
+    quiz: ['#modal:not(.hidden)', 'THE SPACE QUIZ', [['THE QUIZ', 'ui', ui, 'function openQuiz() {']], /Question|Quiz/],
+    eclipses: ['#modal:not(.hidden)', 'ECLIPSES', [['FINDING THE NEXT ECLIPSE', 'ui', ui, 'function openEclipses() {']], 'Eclipses'],
+    gates: ['#modal:not(.hidden)', 'THE GATE NETWORK', [['THE GATE MAP', 'ui', ui, 'function openGates() {']], 'Gate network'],
+    surface: ['#surfaceHud:not(.hidden)', 'STANDING ON', [['LANDING ON A WORLD', 'main', main, 'function enterSurface(b) {']]],
+    time: ['#timeline:not(.hidden)', 'THE TIME MACHINE', [['TRAVELLING TO A YEAR', 'timemachine', machine, 'function travel(y, done) {'], ['TYPING A YEAR', 'timemachine', machine, 'export function parseYear(']]],
+  };
+  // what covers the planets right now, or null
+  const screen = () => {
+    const root = document.getElementById('origins');
+    if (root && !root.classList.contains('hidden')) {
+      const name = document.getElementById('oJourney')?.textContent;
+      const j = Object.values(JOURNEYS).find((x) => x.name === name);
+      const i = root.querySelector('.o-seg.cur')?.dataset.i;
+      return root.classList.contains('playing') && j && i !== undefined ? `story:${j.id}/${i}` : 'story:menu';
+    }
+    for (const [key, [selector, , , heading]] of Object.entries(SCREENS)) {
+      const found = document.querySelector(selector);
+      if (!found) continue;
+      if (heading) {
+        const text = found.querySelector('h2')?.textContent || '';
+        const small = found.textContent.slice(0, 200);
+        if (heading instanceof RegExp ? !(heading.test(small)) : !text.includes(heading)) continue;
+      }
+      return 'screen:' + key + (key === 'surface' ? '/' + document.getElementById('hudName').textContent : '');
+    }
+    return null;
+  };
+  const showScreen = (key) => {
+    const [name, world] = key.split('/');
+    const [, label, parts] = SCREENS[name];
+    title.textContent = world ? `${label} ${world.toUpperCase()}` : label;
+    parts.forEach(([heading, file, lines, from], n) =>
+      section(`${n + 1}. ${heading}`, file === 'main' ? 'src/main.js' : `src/ui/${file}.js`, whole(lines, from)));
+  };
+
+  function show(id) {
+    shown = id;
+    pre.textContent = '';
+    pre.scrollTop = 0;
+    title.textContent = id ? `You are on: ${id.toUpperCase()}` : 'Overview';
+    if (id.startsWith('visit:')) { showPlace(id.slice(6)); return; }
+    if (id.startsWith('story:')) { showStory(id.slice(6)); return; }
+    if (id.startsWith('screen:')) { showScreen(id.slice(7)); return; }
+    if (!id) {
+      section('HOW EVERY PLANET MOVES', MAIN, cut('function solveKepler(M, e) {', 'const meanAnomaly ='));
+      return;
+    }
+    const def = window.__solar?.api?.byId?.[id]?.def;
+    if (!def) { pre.append('No code to show for this one.'); return; }
+    const world = entry(id);
+    if (world) section('1. ITS NUMBERS', world.file, world);
+
+    if (id === 'sun') {
+      section('2. THE SUN', MAIN, cut('function buildSun(b) {', 'solRoot.add(new THREE.PointLight', '  // ...\n}'));
+    } else if (def.kind === 'portal') {
+      section('2. THE WORMHOLE', MAIN, whole(main, "if (def.kind === 'portal') {"));
+      section('3. ITS SWIRLING SHAPE', 'src/world/models.js', whole(models, 'export function funnelMesh('));
+      section('4. SHIPS GOING THROUGH', 'src/world/gatetraffic.js', whole(traffic, 'export function createGateTraffic('));
+    } else if (def.kind === 'station' || def.kind === 'gate' || def.kind === 'craft') {
+      section('2. ADD IT', MAIN, cut(`if (def.kind === '${def.kind === 'craft' ? 'craft' : "station' || def.kind === 'gate"}') {`, 'b.tilt.add(b.model);', '}'));
+      section('3. ITS 3D MODEL', 'src/world/models.js', whole(models, `def.model === '${def.model}'`) || whole(models, 'export function makeCraftModel('));
+    } else if (def.kind === 'comet') {
+      section('2. THE COMET', MAIN, whole(main, "} else if (def.kind === 'comet') {"));
+    } else if (def.kind === 'region') {
+      if (def.galaxy) section('2. THE GALAXY', 'src/world/holygalaxy.js', whole(galaxy, 'export function createHolyGalaxy('));
+      else if (id === 'nibirans') section('2. THEIR CITY AND SHIPS', MAIN, whole(main, 'function buildCivilization('));
+      else if (id === 'solar-swarm') section('2. THE SWARM', MAIN, whole(main, 'function buildSwarm('));
+      else if (def.belt) section('2. THE BELT', MAIN, whole(main, 'function buildBelts('));
+      else pre.append('\nThis one is a story card, so it has no 3D code of its own.');
+    } else {
+      let n = ballSteps(def);
+      if (id === 'nibiru') section(`${n}. ITS OWN SKIN`, 'src/world/nibiruplanet.js', whole(skin, 'export function dressNibiru('));
+      else if (id === 'nibiru-star') section(`${n}. ITS BOILING SURFACE`, 'src/world/nibiruworlds.js', whole(worlds, 'function boil('));
+      else if (def.realm === 'nibiru') {
+        section(`${n++}. ITS COLOURS`, 'src/world/nibiruworlds.js', cut(`  ${id}: { paint:`, `  ${id}: { paint:`, '', worlds));
+        section(`${n}. PAINT IT`, 'src/world/nibiruworlds.js', whole(worlds, 'export function dressWorlds('));
+      }
+    }
+    if (!pre.firstChild) pre.append('No code to show for this one.');
+  }
+
+  reset.onclick = () => {
+    for (const key of [...typed.keys()]) if (key.startsWith(`${shown}|`)) typed.delete(key);
+    if (edits.has(shown)) {
+      live(shown, ''); // no typed numbers = the real ones
+      edits.delete(shown);
+    }
+    show(shown);
+  };
+  // keys typed here must not also drive the app (space pauses it, arrows change planet)
+  for (const type of ['keydown', 'keyup', 'keypress']) panel.addEventListener(type, (e) => e.stopPropagation());
+
+  // how far main.js should slide the picture so the world sits in the middle of the space beside the code
+  const shift = (vertical) => {
+    if (!window.__solar || panel.classList.contains('closed')) return 0;
+    const r = panel.getBoundingClientRect();
+    const size = vertical ? innerHeight : innerWidth;
+    const [start, end] = vertical ? [r.top, r.bottom] : [r.left, r.right];
+    // the free side is the bigger gap, before or after the panel
+    const middle = start > size - end ? start / 2 : (end + size) / 2;
+    const free = Math.max(start, size - end);
+    return free < size * 0.2 ? 0 : Math.round(size / 2 - middle);
+  };
+  const toggleClean = () => {
+    if (window.__solar) window.__solar.cleanShift = shift;
+    document.body.classList.toggle('clean');
+  };
+  clean.onclick = () => { clean.blur(); toggleClean(); };
+  // X works anywhere except while you are typing
+  addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() !== 'x' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    toggleClean();
+  });
+
+  // the app writes the world you are on into the address (#saturn), so follow that
+  let now = null;
+  const follow = () => {
+    let id = location.hash.slice(1).split('?')[0];
+    if (id === 'overview') id = '';
+    const place = standing();
+    if (place && PLACES[place]) id = 'visit:' + place;
+    id = screen() || id;
+    if (id === now) return;
+    // while the app is still loading its worlds, try again in a moment
+    if (id && !id.includes(':') && !window.__solar?.api?.byId?.[id]) {
+      title.textContent = 'Loading…';
+      return;
+    }
+    now = id;
+    show(id);
+  };
+  follow();
+  setInterval(follow, 250);
+  // keep edited planets the way you typed them, also after the app changes scale
+  const keep = () => {
+    edits.forEach(stretch);
+    requestAnimationFrame(keep);
+  };
+  keep();
+}
