@@ -1,5 +1,7 @@
 # Solar System 3D
 
+**Live site:** https://sensational-tarsier-241264.netlify.app/
+
 An interactive 3D solar system in the browser: every planet, dwarf planet and major moon, plus spacecraft, comets,
 belts, eclipses and a time machine. No build step. It uses Three.js from a CDN via an import map.
 
