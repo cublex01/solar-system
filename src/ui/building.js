@@ -11,7 +11,8 @@ import { createLobbyTech } from './features.js';
 import { surfaces, reflections, contactShadow, wallShadow, forecourt, makeGlow } from './realism.js';
 import { createHandover } from './handover.js';
 import { createSounds } from './labsounds.js';
-import { createPlayer, SKINS, JACKETS, HEADS } from './player.js';
+import { createGear } from './gear.js';
+import { createPlayer, SKINS, JACKETS, HEADS, BAGS, BAG_STYLES } from './player.js';
 import { createCheckpoint, createPrison, createZap, crackle, siren, SCAN_Z, ITEM_HOME, BIN, CELL } from './security.js';
 
 const HALL = { x: 0, z: -36 };
@@ -58,15 +59,56 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const sfx = createSounds();
   let stepAt = 0, doorOpen = false, gateOpen = false, shownT = 0;
   addEventListener('pointerdown', () => { if (running) sfx.unlock(); }); addEventListener('keydown', () => { if (running) sfx.unlock(); });
-  function pickUp() { sfx.play('pick'); carrying = true; say('You picked up a strange crystal. Nothing from outside is allowed in.'); }
-  function putDown() { sfx.play('tap'); carrying = false; Object.assign(itemAt, { x: me.x - Math.sin(me.yaw) * 0.9, z: me.z - Math.cos(me.yaw) * 0.9 }); if (!ok(itemAt.x, itemAt.z)) Object.assign(itemAt, { x: me.x, z: me.z }); say('You put the crystal down.'); }
-  function handIn() { sfx.play('granted'); carrying = false; Object.assign(itemAt, ITEM_HOME); say('Handed in. Thank you, you may walk through the scanner.'); }
+  // ----- field gear: the table outside. Take something with E, put it back with E at the same place
+  let gear = null, don = null, raised = false, gunUp = 0, drawRaise = () => {};
+  const DON = 1.6;
+  const nearGear = () => (gear && jail < 0 ? gear.nearest(me.x, me.z) : null);
+  const gearPrompt = (i) => (player && gear.worn(i, player) ? `Put the ${i.name} back (E)` : `${i.verb} the ${i.name} (E)`);
+  function useGear(item) {
+    const dx = item.x - me.x, dz = item.z - me.z, d = Math.hypot(dx, dz) || 1, from = { x: me.x, z: me.z };
+    const off = Math.max(0, d - 0.85); let spot = { x: me.x + (dx / d) * off, z: me.z + (dz / d) * off };
+    if (!ok(spot.x, spot.z)) spot = from;
+    don = { item, from, spot, face: Math.atan2(dx, dz), t: 0, done: false }; for (const k in keys) keys[k] = false; raised = false;
+    player.face(don.face);
+  }
+  function swapGear(item) {
+    if (gear.worn(item, player)) { gear.giveBack(item.id, player); sfx.play('tap'); say(`You put the ${item.name} back.`); }
+    else { gear.take(item.id, player); sfx.play('pick'); say(item.bag !== undefined ? `You are wearing the ${item.name}.` : item.forbidden ? `You have the ${item.name}. It is not allowed past the scanner.` : `You have put on the ${item.name}.`); }
+    drawRaise();
+  }
+  function handInWeapons() { if (gear.surrender(player)) { sfx.play('granted'); say('Handed in. Thank you, you may walk through the scanner.'); drawRaise(); } }
+  const nearBinArmed = () => !!gear && gear.forbidden() && Math.hypot(me.x - BIN.x, me.z - BIN.z) < 1.8;
+
+  // with a backpack on, what you pick up goes into it (you watch him do it); without one it stays in your hand
+  const STOW = 2.6;
+  let stow = null;
+  function startStow(way, at, then) {   // way 1: put it in; -1: take it out
+    const dx = at.x - me.x, dz = at.z - me.z, d = Math.hypot(dx, dz) || 1, from = { x: me.x, z: me.z };
+    let spot = way > 0 ? { x: at.x - (dx / d) * 0.6, z: at.z - (dz / d) * 0.6 } : from;
+    if (!ok(spot.x, spot.z)) spot = from;
+    stow = { way, at: { x: at.x, z: at.z }, from, spot, face: Math.atan2(dx, dz), t: 0, then };
+    for (const k in keys) keys[k] = false;
+    player.face(stow.face);
+  }
+  function pickUp() {
+    carrying = true; say('You picked up a strange crystal. Nothing from outside is allowed in.');
+    if (player?.hasBag) startStow(1, itemAt, () => say('The crystal is in your backpack.')); else sfx.play('pick');
+  }
+  function putDown() {
+    const at = { x: me.x - Math.sin(me.yaw) * 0.9, z: me.z - Math.cos(me.yaw) * 0.9 }; if (!ok(at.x, at.z)) Object.assign(at, { x: me.x, z: me.z });
+    const done = () => { carrying = false; Object.assign(itemAt, at); sfx.play('tap'); say('You put the crystal down.'); };
+    if (player?.hasBag) startStow(-1, at, done); else done();
+  }
+  function handIn() {
+    const done = () => { carrying = false; Object.assign(itemAt, ITEM_HOME); sfx.play('granted'); say('Handed in. Thank you, you may walk through the scanner.'); };
+    if (player?.hasBag) startStow(-1, BIN, done); else done();
+  }
   function raiseAlarm() {
-    alarm = 0; zapped = false; closeConsole(); closeTalk(); if (document.exitPointerLock) document.exitPointerLock();
+    stow = null; don = null; raised = false; alarm = 0; zapped = false; closeConsole(); closeTalk(); if (document.exitPointerLock) document.exitPointerLock();
     warn('⚠ ALARM · forbidden item detected'); if (!sfx.muted) siren(1.6);
   }
   function toCell() {
-    alarm = -1; jail = 30; wake = 4.2; player && player.reset(Math.PI); carrying = false; helped = asked = false; accessKey = ''; keyEl.classList.add('hidden'); Object.assign(itemAt, ITEM_HOME);
+    alarm = -1; jail = 30; wake = 4.2; player && player.reset(Math.PI); if (gear && player) gear.surrender(player); drawRaise(); carrying = false; helped = asked = false; accessKey = ''; keyEl.classList.add('hidden'); Object.assign(itemAt, ITEM_HOME);
     Object.assign(me, { x: CELL.x, z: CELL.z, yaw: 0, pitch: 0.02 });
     warn(''); flashEl.style.background = ''; flashEl.style.transition = 'opacity 1.4s ease'; flashEl.style.opacity = '0';
     say('You come round in a cell. Your access pass has been cancelled.');
@@ -93,9 +135,14 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
 
   // ----- you: third person, as in an open-world game, with the camera over your shoulder (V for your own eyes)
   let player = null, third = true, camD = 3.2;
-  const handAt = new THREE.Vector3();
+  const handAt = new THREE.Vector3(), mouthAt = new THREE.Vector3();
   const tools = document.createElement('div'); tools.className = 'walk-tools';
-  tools.innerHTML = '<button type="button" data-view>View (V)</button><button type="button" data-look>My look</button><button type="button" data-sound></button>'; root.appendChild(tools);
+  tools.innerHTML = '<button type="button" data-view>View (V)</button><button type="button" data-look>My look</button><button type="button" data-sound></button><button type="button" class="hidden" data-raise>Raise (F)</button>'; root.appendChild(tools);
+  const raiseBtn = tools.querySelector('[data-raise]');
+  drawRaise = () => { const armed = !!gear?.hasGun(); if (!armed) raised = false; raiseBtn.classList.toggle('hidden', !armed); raiseBtn.textContent = raised ? 'Lower (F)' : 'Raise (F)'; };
+  const toggleRaise = () => { if (!gear?.hasGun() || don || stow) return; raised = !raised; sfx.play('tap'); drawRaise(); };
+  raiseBtn.addEventListener('click', () => { toggleRaise(); raiseBtn.blur(); });
+  addEventListener('keydown', (e) => { if (running && !e.repeat && e.code === 'KeyF' && e.target.tagName !== 'INPUT') toggleRaise(); });
   const soundBtn = tools.querySelector('[data-sound]'), soundLabel = () => {   // five little level bars: standing tall when sound is on, flat when it is off
     soundBtn.innerHTML = `<svg viewBox="0 0 20 14" aria-hidden="true">${(sfx.muted ? [2, 2, 2, 2, 2] : [6, 11, 14, 9, 5]).map((h, i) => `<rect x="${i * 4 + 1}" y="${7 - h / 2}" width="2" height="${h}" rx="1"/>`).join('')}</svg>Sound ${sfx.muted ? 'off' : 'on'}`;
     soundBtn.setAttribute('aria-pressed', String(!sfx.muted));
@@ -106,11 +153,11 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const hex = (n) => '#' + n.toString(16).padStart(6, '0');
   function drawLook() {
     const l = player.look, dots = (part, list) => list.map((c, i) => `<button class="dot${l[part] === i ? ' on' : ''}" data-${part}="${i}" style="background:${hex(c)}" aria-label="${part} ${i + 1}"></button>`).join('');
-    lookEl.innerHTML = `<div class="wc-head"><b>My look</b><button data-x aria-label="Close">×</button></div><p>Skin</p><div class="wc-go">${dots('skin', SKINS)}</div><p>Head</p><div class="wc-go">${HEADS.map((h) => `<button class="${l.head === h ? 'on' : ''}" data-head="${h}">${{ bald: 'Bald', hair: 'Short hair', cap: 'Cap' }[h]}</button>`).join('')}</div><p>Jacket</p><div class="wc-go">${dots('jacket', JACKETS)}</div>`;
+    lookEl.innerHTML = `<div class="wc-head"><b>My look</b><button data-x aria-label="Close">×</button></div><p>Skin</p><div class="wc-go">${dots('skin', SKINS)}</div><p>Head</p><div class="wc-go">${HEADS.map((h) => `<button class="${l.head === h ? 'on' : ''}" data-head="${h}">${{ bald: 'Bald', hair: 'Short hair', cap: 'Cap' }[h]}</button>`).join('')}</div><p>Bag</p><div class="wc-go">${BAG_STYLES.map((n, i) => `<button class="${l.bag >= 0 && l.bagStyle === i ? 'on' : ''}" data-style="${i}">${n}</button>`).join('')}<button class="${l.bag < 0 ? 'on' : ''}" data-bag="-1">None</button></div><p>Bag colour</p><div class="wc-go">${dots('bag', BAGS)}</div><p>Jacket</p><div class="wc-go">${dots('jacket', JACKETS)}</div>`;
   }
   const closeLook = () => lookEl.classList.add('hidden');
   tools.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b || !player || 'sound' in b.dataset) return; b.blur();
+    const b = e.target.closest('button'); if (!b || !player || 'sound' in b.dataset || 'raise' in b.dataset) return; b.blur();
     if ('view' in b.dataset) third = !third;
     else if (lookEl.classList.contains('hidden')) { if (document.exitPointerLock) document.exitPointerLock(); third = true; drawLook(); lookEl.classList.remove('hidden'); } else closeLook();
   });
@@ -118,7 +165,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
     if ('x' in d) return closeLook();
-    if (d.skin !== undefined) player.set('skin', Number(d.skin)); else if (d.jacket !== undefined) player.set('jacket', Number(d.jacket)); else if (d.head) player.set('head', d.head);
+    if (d.skin !== undefined) player.set('skin', Number(d.skin)); else if (d.jacket !== undefined) player.set('jacket', Number(d.jacket)); else if (d.head) player.set('head', d.head); else if (d.bag !== undefined) player.set('bag', Number(d.bag)); else if (d.style !== undefined) { player.set('bagStyle', Number(d.style)); if (player.look.bag < 0) player.set('bag', 0); }
     drawLook();
   });
   // where the camera may be: inside the same rooms you can be in, so it never looks through a wall
@@ -132,7 +179,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     return d > 14.6 && (z > 10.9 || Math.abs(x) > 12.8 || z < -23.4);     // outdoors
   }
   function placeCamera(dt) {
-    const jailed = jail >= 0, far = jailed ? 1.7 : 3.2, narrow = camera.aspect < 0.8;
+    const jailed = jail >= 0, far = jailed ? 1.7 : stow || don ? 2.3 : 3.2, narrow = camera.aspect < 0.8;
     const sy = Math.sin(me.yaw), cy = Math.cos(me.yaw), cp = Math.cos(me.pitch), sp = Math.sin(me.pitch);
     // over the right shoulder, if there is room for that
     let side = narrow ? 0.2 : 0.5;
@@ -190,6 +237,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   function ok(x, z) {
     if (jail >= 0) return prison.ok(x, z);
     if (Math.abs(z - SCAN_Z) < 0.45 && Math.abs(x) > 1.85 && Math.abs(x) < 12.6) return false;   // the scanner is the only way in
+    if (gear && gear.solid(x, z)) return false;
     if (check && check.solids.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r)) return false;
     if (!accessKey && z < -6.6 && z > -25 && Math.abs(x) < 3) return false;           // the gate to the corridor is locked
     if (lobbyTech && lobbyTech.solids.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r)) return false;
@@ -299,6 +347,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     check = createCheckpoint(sign); scene.add(check.group);
     zap = createZap(); scene.add(zap.group);
     handover = createHandover(); scene.add(handover.group);
+    gear = createGear(); scene.add(gear.group);
     prison = createPrison(sign); prison.scene.environment = env; prison.scene.environmentIntensity = 0.1;
     const sg2 = sign('LAB HALL  ▸', 'starships · portals · the time machine', 4.6, 0.9); sg2.position.set(0, 4.9, -7.32); sg2.rotation.y = 0; scene.add(sg2);
     // floor arrows leading the way
@@ -502,9 +551,11 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   });
   talkEl.addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT') return; e.stopPropagation(); if (e.key === 'Enter') showId(); });
   function interact() {
-    if (!running || chamberOpen() || warp >= 0 || alarm >= 0 || handover?.active) return;
+    if (!running || chamberOpen() || warp >= 0 || alarm >= 0 || handover?.active || stow || don) return;
     if (jail >= 0) return askGuard();
     if (nearBin()) return handIn();
+    if (nearBinArmed()) return handInWeapons();
+    const thing = nearGear(); if (thing && player) return useGear(thing);
     if (nearItem()) return pickUp();
     if (nearOfficer()) { talking ? closeTalk() : openTalk(); return; }
     if (nearGate()) { say('The gate is locked. Ask the officer at reception for an access key.'); return; }
@@ -555,17 +606,35 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (keys.KeyW || keys.ArrowUp) fz -= 1; if (keys.KeyS || keys.ArrowDown) fz += 1; if (keys.KeyA) fx -= 1; if (keys.KeyD) fx += 1;
     if (keys.ArrowLeft) me.yaw += dt * 1.9; if (keys.ArrowRight) me.yaw -= dt * 1.9;
     if (stick) { fx += stick.dx; fz += stick.dy; }
-    if (warp >= 0 || alarm >= 0 || wake > 0 || handover?.active) { fx = fz = 0; }
+    if (warp >= 0 || alarm >= 0 || wake > 0 || handover?.active || stow || don) { fx = fz = 0; }
     const m = Math.hypot(fx, fz); if (m > 1) { fx /= m; fz /= m; }
     const sp = (keys.ShiftLeft || keys.ShiftRight ? 8.5 : 4.4) * dt, c = Math.cos(me.yaw), s = Math.sin(me.yaw);
     const wasX = me.x, wasZ = me.z;
     const nx = me.x + (fx * c + fz * s) * sp, nz = me.z + (-fx * s + fz * c) * sp;
     if (ok(nx, nz)) { me.x = nx; me.z = nz; } else if (ok(nx, me.z)) me.x = nx; else if (ok(me.x, nz)) me.z = nz;
     if (m > 0.05) me.bob += dt * 9;
-    const movedX = m > 0 ? me.x - wasX : 0, movedZ = m > 0 ? me.z - wasZ : 0;
-    if (jail < 0 && !carrying && (wasZ - SCAN_Z) * (me.z - SCAN_Z) < 0 && Math.abs(me.x) < 2.3) sfx.play('beep');
+    let movedX = m > 0 ? me.x - wasX : 0, movedZ = m > 0 ? me.z - wasZ : 0;
+    if (stow) {   // walk up to it, turning the view so you can watch over his right shoulder
+      const before = stow.t; stow.t += dt;
+      const walk = Math.min(1, stow.t / 0.6), px = me.x, pz = me.z;
+      me.x = stow.from.x + (stow.spot.x - stow.from.x) * walk; me.z = stow.from.z + (stow.spot.z - stow.from.z) * walk;
+      movedX = me.x - px; movedZ = me.z - pz;
+      const turnTo = stow.face + Math.PI - 0.6; me.yaw += Math.atan2(Math.sin(turnTo - me.yaw), Math.cos(turnTo - me.yaw)) * Math.min(1, dt * 4);
+      me.pitch += (-0.22 - me.pitch) * Math.min(1, dt * 4);
+      const at = stow.way > 0 ? stow.t : STOW - stow.t, was = stow.way > 0 ? before : STOW - before;
+      for (const [mark, name] of [[0.95, 'pick'], [1.85, 'tap']]) if ((was - mark) * (at - mark) < 0) sfx.play(name);
+    }
+    if (jail < 0 && !carrying && !gear?.forbidden() && (wasZ - SCAN_Z) * (me.z - SCAN_Z) < 0 && Math.abs(me.x) < 2.3) sfx.play('beep');
+    if (don) {   // step up to the table, lean over, and it is yours (or back on the table)
+      don.t += dt; const walk = Math.min(1, don.t / 0.5), px = me.x, pz = me.z;
+      me.x = don.from.x + (don.spot.x - don.from.x) * walk; me.z = don.from.z + (don.spot.z - don.from.z) * walk;
+      movedX = me.x - px; movedZ = me.z - pz;
+      const turnTo = don.face + Math.PI - 0.6; me.yaw += Math.atan2(Math.sin(turnTo - me.yaw), Math.cos(turnTo - me.yaw)) * Math.min(1, dt * 4);
+      me.pitch += (-0.22 - me.pitch) * Math.min(1, dt * 4);
+      if (!don.done && don.t >= 0.9) { don.done = true; swapGear(don.item); }
+    }
     // the scanner catches the crystal: alarm, an electric shock, you collapse, and you come round in the cell
-    if (carrying && alarm < 0 && jail < 0 && Math.abs(me.z - SCAN_Z) < 0.6 && Math.abs(me.x) < 2.3) raiseAlarm();
+    if ((carrying || gear?.forbidden()) && alarm < 0 && jail < 0 && Math.abs(me.z - SCAN_Z) < 0.6 && Math.abs(me.x) < 2.3) raiseAlarm();
     if (alarm >= 0) {
       alarm += dt;
       me.pitch += (-0.3 - me.pitch) * Math.min(1, dt * 3);
@@ -594,12 +663,20 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       // being thrown out walks you backwards while you still face the lab
       // stepping up to the drawer is walked, not slid
       const stepX = hand && hand.walk < 1 ? (hand.spot.x - hand.from.x) * dt * 1.6 : movedX, stepZ = hand && hand.walk < 1 ? (hand.spot.z - hand.from.z) * dt * 1.6 : hand ? -0.0001 : movedZ;
-      player.update(dt, clock, me.x, me.z, alarm >= 0 ? 0 : stepX, alarm >= 0 ? 0 : stepZ, me.yaw + Math.PI, carrying, shock, down);
+      player.update(dt, clock, me.x, me.z, alarm >= 0 ? 0 : stepX, alarm >= 0 ? 0 : stepZ, stow ? stow.face : don ? don.face : me.yaw + Math.PI, carrying && !player.hasBag, shock, down);
+      if (don) {
+        player.face(don.face);
+        const s = (a, b) => { const q = Math.max(0, Math.min(1, (don.t - a) / (b - a))); return q * q * (3 - 2 * q); };
+        player.stoop(s(0.45, 0.9) * (1 - s(0.95, DON)), hold.set(don.item.x, 0.86, don.item.z));
+        if (don.t >= DON) don = null;
+      }
+      if (gear) { gear.showBags(player); gunUp += ((raised ? 1 : 0) - gunUp) * Math.min(1, dt * 9); gear.pose(player, gunUp, alarm < 0 && wake <= 0 && !stow && !hand && !(don && don.t < 1.1)); }
+      if (stow) { player.face(stow.face); player.stow(stow.way > 0 ? stow.t : STOW - stow.t, hold.set(stow.at.x, 0.5, stow.at.z)); }
       // a footstep each time a foot comes down
       const stride = Math.floor(player.gait / Math.PI + 0.5);
       if (stride !== stepAt) { if (Math.abs(stride - stepAt) === 1 && alarm < 0) sfx.play('step', jail < 0 && me.z > 14.6, m > 0 && (keys.ShiftLeft || keys.ShiftRight)); stepAt = stride; }
       // the shock is always shown from outside; coming round in the cell is always through your own eyes
-      const waking = jail >= 0 && wake > 0, seen = !waking && (third || alarm >= 0);
+      const waking = jail >= 0 && wake > 0, seen = !waking && (third || alarm >= 0 || !!stow || !!don);
       if (seen) placeCamera(dt);
       player.head(!waking);
       if (waking) player.eyes(camera.position, down);
@@ -609,8 +686,18 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (!(jail >= 0 && wake > 0)) camera.position.y -= (EYE - 0.35) * down * down * (3 - 2 * down);   // seen through your own eyes, you go down with the body
     alertEl.classList.toggle('flash', alarm >= 0 && Math.sin(clock * 14) > 0);
     if (check) {   // the crystal: in its crater, or in your hand
-      const it = check.item;
-      if (carrying) { if (!(third && player && player.hand(it.position))) it.position.copy(hold.set(camera.aspect < 0.8 ? 0.2 : 0.42, -0.34, -0.85).applyQuaternion(camera.quaternion).add(camera.position)); it.scale.setScalar(third ? 0.36 : 0.42); }
+      const it = check.item, bagged = !!player?.hasBag;
+      it.visible = true;
+      if (stow) {   // on the ground, then in his hand, then down into the bag (or the other way about)
+        const t = stow.way > 0 ? stow.t : STOW - stow.t, mix = (a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+        const lying = hold.set(stow.at.x, 0.55, stow.at.z), inHand = player.hand(handAt);
+        it.position.copy(lying).lerp(inHand, mix(0.75, 0.95)); it.scale.setScalar(1 - 0.64 * mix(0.75, 0.95));
+        if (t > 1.6) { it.position.lerp(player.bagMouth(mouthAt, mix(1.9, 2.1)), mix(1.6, 1.9)); it.scale.setScalar(0.36 * (1 - 0.6 * mix(1.9, 2.1))); }
+        it.visible = t < 2.1;
+        if (stow.t >= STOW) { const then = stow.then; stow = null; then(); }
+      }
+      else if (carrying && bagged) it.visible = false;
+      else if (carrying) { if (!(third && player && player.hand(it.position))) it.position.copy(hold.set(camera.aspect < 0.8 ? 0.2 : 0.42, -0.34, -0.85).applyQuaternion(camera.quaternion).add(camera.position)); it.scale.setScalar(third ? 0.36 : 0.42); }
       else { it.position.set(itemAt.x, 0.55 + 0.08 * Math.sin(clock * 2), itemAt.z); it.scale.setScalar(1); }
       check.gem.rotation.y = clock * 1.4; check.halo.scale.setScalar(1 + 0.12 * Math.sin(clock * 4)); check.halo.visible = !carrying;
       check.tag.visible = !carrying && itemAt.x === ITEM_HOME.x && itemAt.z === ITEM_HOME.z; check.tag.lookAt(camera.position.x, check.tag.position.y, camera.position.z);
@@ -658,10 +745,11 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     }
     const p = where(); if (p !== placeName) { placeName = p; placeEl.textContent = p === 'Outside, in the desert' && me.z > 14 ? 'Walk forward (W) to the glowing door' : p; }
     const free = jail < 0;
+    const atGear = free ? nearGear() : null, armedBin = free && nearBinArmed();
     const atSwitch = free && nearSwitch(), atMachine = free && nearMachine();
     const atOfficer = free && nearOfficer(), atGate = free && nearGate(), atItem = free && nearItem(), atBin = free && nearBin();
-    useBtn.classList.toggle('hidden', !(!free || carrying || atItem || atSwitch || atMachine || atOfficer || atGate) || consoleOpen || !!talking || warp >= 0 || alarm >= 0 || !cellEl.classList.contains('hidden'));
-    useBtn.textContent = !free ? 'Speak to the guard (E)' : atBin ? 'Hand it in (E)' : atItem ? 'Pick up the crystal (E)' : carrying ? 'Put the crystal down (E)' : atOfficer ? 'Talk to the officer (E)' : atGate ? 'Locked · see reception (E)' : atSwitch ? (powered ? 'Turn the lights off (E)' : 'Turn the lights on (E)') : (powered ? 'Use the time machine (E) · click it to see it' : 'Use the time machine (E) · lights are off');
+    useBtn.classList.toggle('hidden', !(!free || atGear || armedBin || carrying || atItem || atSwitch || atMachine || atOfficer || atGate) || consoleOpen || !!talking || warp >= 0 || alarm >= 0 || !!stow || !!don || !cellEl.classList.contains('hidden'));
+    useBtn.textContent = !free ? 'Speak to the guard (E)' : atBin ? 'Hand it in (E)' : armedBin ? 'Hand in your weapons (E)' : atGear ? gearPrompt(atGear) : atItem ? 'Pick up the crystal (E)' : carrying ? (player?.hasBag ? 'Take the crystal out (E)' : 'Put the crystal down (E)') : atOfficer ? 'Talk to the officer (E)' : atGate ? 'Locked · see reception (E)' : atSwitch ? (powered ? 'Turn the lights off (E)' : 'Turn the lights on (E)') : (powered ? 'Use the time machine (E) · click it to see it' : 'Use the time machine (E) · lights are off');
     if (hintT > 0) { hintT -= dt; placeEl.textContent = hint; if (hintT <= 0) placeEl.textContent = placeName; }
     else if (placeEl.textContent !== placeName && !(placeName === 'Outside, in the desert' && me.z > 14)) placeEl.textContent = placeName;
     if (hand) poseHandover(hand);
@@ -673,7 +761,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   function open() {
     root.classList.remove('hidden');
     if (!built) build();
-    doorOpen = gateOpen = false; sfx.unlock(); closeConsole(); closeTalk(); Object.assign(me, { x: 0, z: 27, yaw: 0, pitch: -0.03 }); placeName = '';
+    stow = don = null; raised = false; gunUp = 0; if (gear && player) gear.reset(player); drawRaise(); doorOpen = gateOpen = false; sfx.unlock(); closeConsole(); closeTalk(); Object.assign(me, { x: 0, z: 27, yaw: 0, pitch: -0.03 }); placeName = '';
     carrying = false; alarm = jail = -1; wake = 0; camD = 3.2; player && player.reset(Math.PI); closeLook(); Object.assign(itemAt, ITEM_HOME); warn(''); cellEl.classList.add('hidden'); flashEl.style.background = '';
     resize(); running = true; last = performance.now(); requestAnimationFrame(frame);
     // arriving: the machine drops you on the road in front of the lab, in a fading flash of light
@@ -682,5 +770,5 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   }
   function close() { running = false; closeConsole(); closeTalk(); warp = -1; warpAct = null; flashEl.style.opacity = '0'; powered = false; pw = 0; if (camera) { camera.fov = 72; camera.updateProjectionMatrix(); } root.classList.add('hidden'); if (document.exitPointerLock) document.exitPointerLock(); for (const k in keys) keys[k] = false; stick = look = null; }
   document.addEventListener('timemachine:jump', () => { if (running) close(); });
-  return { open, close, isOpen: () => running, me, state: () => ({ talking, hand: !!handover?.active, carrying, alarm, jail, wake, accessKey, third, camD, sounds: { ...sfx.played }, muted: sfx.muted }) };   // me, state: for tests
+  return { open, close, isOpen: () => running, me, state: () => ({ talking, hand: !!handover?.active, carrying, alarm, jail, wake, accessKey, third, camD, gear: gear ? [...gear.have] : [], raised, don: don ? don.t : null, stow: stow ? stow.t : null, sounds: { ...sfx.played }, muted: sfx.muted }) };   // me, state: for tests
 }

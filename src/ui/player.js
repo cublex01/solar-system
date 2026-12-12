@@ -2,40 +2,46 @@
 // with a walk and run made here by swinging its joints, and a look you can change (skin, hair, jacket).
 import * as THREE from 'three';
 import { loadModel } from '../world/glb.js';
+import { createBackpack, BAGS, BAG_STYLES } from './backpack.js';
 
 export const SKINS = [0xf1c7a5, 0xd8a178, 0xb27a52, 0x8d5a3b, 0x6b4128, 0x472a1a];
 export const JACKETS = [0x252a33, 0x1f3a5f, 0x5c1f26, 0x2f4a33, 0xb5651d, 0xd9d9d4];
 export const HEADS = ['bald', 'hair', 'cap'];
+export { BAGS, BAG_STYLES };
 const KEY = 'lab-look';
 
 export function createPlayer() {
   const group = new THREE.Group(); group.rotation.order = 'YXZ';
-  const look = { skin: 3, head: 'hair', jacket: 0 };
+  const look = { skin: 3, head: 'hair', jacket: 0, bag: 0, bagStyle: 0 };   // bag: a colour of BAGS, or -1 for none
+  const pack = createBackpack();
   try { Object.assign(look, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* the look is just not remembered */ }
   const joints = {}, mats = {};
-  let ready = false, phase = 0, amp = 0, heading = null, carry = 0;
+  let outfit = null, capped = false, ready = false, phase = 0, amp = 0, heading = null, carry = 0;
   const fill = new THREE.PointLight(0xdfeaff, 2.2, 4.5, 1.6); fill.position.set(0.5, 2.1, 1.1); group.add(fill);   // so you can be seen out in the night
 
   function paint() {
     if (!ready) return;
     if (mats.Skin) mats.Skin.color.setHex(SKINS[look.skin] ?? SKINS[3]);
-    if (mats.Jacket) mats.Jacket.color.setHex(JACKETS[look.jacket] ?? JACKETS[0]);
-    if (joints.Hair) joints.Hair.visible = look.head === 'hair';
-    if (joints.Cap) joints.Cap.visible = look.head === 'cap';
+    const wear = { uniform: { Jacket: 0x4b5232, Tee: 0x6b7048, Jeans: 0x454c30, Shoe: 0x3b2e21 }, coat: { Jacket: 0xeef2f4 } }[outfit] || {};
+    for (const [name, plain] of [['Jacket', JACKETS[look.jacket] ?? JACKETS[0]], ['Tee', 0xe8e6e0], ['Jeans', 0x2f4a6e], ['Shoe', 0xe9e9e6]]) mats[name]?.color.setHex(wear[name] ?? plain);
+    if (joints.Hair) joints.Hair.visible = !capped && look.head === 'hair';   // a helmet covers it
+    if (joints.Cap) joints.Cap.visible = !capped && look.head === 'cap';
+    pack.group.visible = look.bag >= 0; if (look.bag >= 0) pack.color(BAGS[look.bag] ?? BAGS[0]);
+    pack.style(BAG_STYLES[look.bagStyle] ? look.bagStyle : 0);
   }
   loadModel('models/player.glb', (gltf) => {
     gltf.scene.traverse((o) => {
       if (o.name) joints[o.name] = o;
       if (o.isMesh && o.material) mats[o.material.name] = o.material;
     });
-    group.add(gltf.scene); ready = true; paint();
+    group.add(gltf.scene); joints.Spine?.add(pack.group); ready = true; paint();
   }, undefined, (err) => console.warn('Your character could not be loaded.', err));
 
   const turn = (name, x, z = 0) => { const j = joints[name]; if (j) j.rotation.set(x, 0, z); };
   return {
     group, look,
     set(part, value) { look[part] = value; paint(); try { localStorage.setItem(KEY, JSON.stringify(look)); } catch (e) { /* fine */ } },
-    reset(h) { heading = h; phase = amp = carry = 0; },
+    reset(h) { heading = h; phase = amp = carry = 0; pack.open(0); },
     get gait() { return phase; },   // where the walk is in its cycle, for the footsteps
     // x, z: where you stand; dx, dz: how far you moved this frame; face: which way the camera looks (used when you have not moved yet)
     update(dt, t, x, z, dx, dz, face, holding, shock = 0, down = 0) {
@@ -82,14 +88,15 @@ export function createPlayer() {
       group.position.set(x + (shock > 0 ? j() * 0.12 * shock : 0), 0.012 + Math.abs(c) * (run ? 0.06 : 0.028) * amp - 0.14 * buckle + 0.13 * tip, z);
       group.rotation.y = heading;
       group.rotation.x = -tip * Math.PI / 2;
+      pack.squash(tip); if (look.bag >= 0) group.position.y += 0.05 * tip;   // lying on your bag
     },
     // your own eyes: where they are on the body, and the head out of the way while you look through them
     // down: how flat you are lying; then the view sits a little over the chest, so you do not look into your own collar
     eyes(out, down = 0) { const h = joints.HeadPivot; if (!h) return null; group.updateMatrixWorld(true); return h.localToWorld(out.set(0, 0.13 - 0.23 * down, 0.09 + 0.24 * down)); },
     head(on) { if (joints.HeadPivot) joints.HeadPivot.visible = on; },
     // stretch the right arm so the hand goes to a point: two bones, so the elbow bends as far as the distance asks
-    reach(target, w) {
-      const sh = joints.ShoulderR, el = joints.ElbowR;
+    reach(target, w, side = 'R') {
+      const sh = joints['Shoulder' + side], el = joints['Elbow' + side];
       if (!sh || !el || w <= 0) return;
       group.updateMatrixWorld(true);
       const a = el.position.length(), b = 0.37;   // shoulder to elbow, elbow to the middle of the hand
@@ -100,6 +107,36 @@ export function createPlayer() {
       q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), off));
       sh.quaternion.slerp(q, w);
       el.quaternion.slerp(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -bend), w);
+    },
+    face(h) { heading = h; },
+    joint: (name) => joints[name],
+    attach(name, thing) { joints[name]?.add(thing); },
+    outfit(name) { if (outfit !== name) { outfit = name; paint(); } },
+    helmet(on) { if (capped !== on) { capped = on; paint(); } },
+    // leaning over the table for something: call after update()
+    stoop(k, target) {
+      const lean = (name, x) => { if (joints[name]) joints[name].rotation.x += x * k; };
+      lean('Spine', 0.3); lean('HeadPivot', 0.18); lean('KneeL', 0.2); lean('KneeR', 0.2); lean('HipL', -0.1); lean('HipR', -0.1);
+      if (k > 0) this.reach(target, k);
+    },
+    get hasBag() { return ready && look.bag >= 0; },
+    bagMouth: (out, depth) => pack.mouth(out, depth),
+    // putting something away (t runs forwards) or taking it out (backwards): stoop for it, then lift it over your
+    // shoulder into the open bag. Call after update(); ground is where the thing lies.
+    stow(t, ground) {
+      const ease = (a, b) => { const q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
+      const low = ease(0.45, 0.95) * (1 - ease(1.0, 1.55)), high = ease(1.0, 1.7) * (1 - ease(2.1, 2.6));
+      const lean = (name, x) => { if (joints[name]) joints[name].rotation.x += x * low; };
+      lean('Spine', 0.62); lean('HipL', -0.5); lean('HipR', -0.5); lean('KneeL', 0.95); lean('KneeR', 0.95); lean('HeadPivot', 0.15);
+      group.position.y -= 0.1 * low;
+      if (low > 0) this.reach(ground, low);
+      const sh = joints.ShoulderR, el = joints.ElbowR, q = new THREE.Quaternion(), e = new THREE.Euler();
+      if (sh && el && high > 0) {   // elbow up, forearm back over the shoulder
+        sh.quaternion.slerp(q.setFromEuler(e.set(-2.7, 0, 0.3)), high);
+        el.quaternion.slerp(q.setFromEuler(e.set(-2.5, 0, 0)), high);
+        if (joints.HeadPivot) joints.HeadPivot.rotation.y -= 0.4 * high;
+      }
+      pack.open(ease(1.15, 1.6) * (1 - ease(2.1, 2.45)));
     },
     hand(out) { const h = joints.HandR; if (!h) return null; group.updateMatrixWorld(true); return h.getWorldPosition(out); },
   };
