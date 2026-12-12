@@ -96,7 +96,10 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const handAt = new THREE.Vector3();
   const tools = document.createElement('div'); tools.className = 'walk-tools';
   tools.innerHTML = '<button type="button" data-view>View (V)</button><button type="button" data-look>My look</button><button type="button" data-sound></button>'; root.appendChild(tools);
-  const soundBtn = tools.querySelector('[data-sound]'), soundLabel = () => { soundBtn.textContent = sfx.muted ? '🔇 Sound off' : '🔊 Sound on'; };
+  const soundBtn = tools.querySelector('[data-sound]'), soundLabel = () => {   // five little level bars: standing tall when sound is on, flat when it is off
+    soundBtn.innerHTML = `<svg viewBox="0 0 20 14" aria-hidden="true">${(sfx.muted ? [2, 2, 2, 2, 2] : [6, 11, 14, 9, 5]).map((h, i) => `<rect x="${i * 4 + 1}" y="${7 - h / 2}" width="2" height="${h}" rx="1"/>`).join('')}</svg>Sound ${sfx.muted ? 'off' : 'on'}`;
+    soundBtn.setAttribute('aria-pressed', String(!sfx.muted));
+  };
   soundBtn.addEventListener('click', () => { sfx.setMuted(!sfx.muted); soundLabel(); sfx.play('beep'); soundBtn.blur(); });
   soundLabel();
   const lookEl = document.createElement('div'); lookEl.className = 'walk-console walk-look hidden'; root.appendChild(lookEl);
