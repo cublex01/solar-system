@@ -10,6 +10,7 @@ import { createOutside } from './outside.js';
 import { createLobbyTech } from './features.js';
 import { surfaces, reflections, contactShadow, wallShadow, forecourt, makeGlow } from './realism.js';
 import { createHandover } from './handover.js';
+import { createSounds } from './labsounds.js';
 import { createPlayer, SKINS, JACKETS, HEADS } from './player.js';
 import { createCheckpoint, createPrison, createZap, crackle, siren, SCAN_Z, ITEM_HOME, BIN, CELL } from './security.js';
 
@@ -53,12 +54,16 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const warn = (t) => { alertEl.textContent = t; alertEl.classList.toggle('hidden', !t); };
   const nearItem = () => !carrying && Math.hypot(me.x - itemAt.x, me.z - itemAt.z) < 2.3;
   const nearBin = () => carrying && Math.hypot(me.x - BIN.x, me.z - BIN.z) < 1.8;
-  function pickUp() { carrying = true; say('You picked up a strange crystal. Nothing from outside is allowed in.'); }
-  function putDown() { carrying = false; Object.assign(itemAt, { x: me.x - Math.sin(me.yaw) * 0.9, z: me.z - Math.cos(me.yaw) * 0.9 }); if (!ok(itemAt.x, itemAt.z)) Object.assign(itemAt, { x: me.x, z: me.z }); say('You put the crystal down.'); }
-  function handIn() { carrying = false; Object.assign(itemAt, ITEM_HOME); say('Handed in. Thank you, you may walk through the scanner.'); }
+  // ----- sound: footsteps, doors, the drawer and scanner, beeps and chimes (the button under "My look" mutes them)
+  const sfx = createSounds();
+  let stepAt = 0, doorOpen = false, gateOpen = false, shownT = 0;
+  addEventListener('pointerdown', () => { if (running) sfx.unlock(); }); addEventListener('keydown', () => { if (running) sfx.unlock(); });
+  function pickUp() { sfx.play('pick'); carrying = true; say('You picked up a strange crystal. Nothing from outside is allowed in.'); }
+  function putDown() { sfx.play('tap'); carrying = false; Object.assign(itemAt, { x: me.x - Math.sin(me.yaw) * 0.9, z: me.z - Math.cos(me.yaw) * 0.9 }); if (!ok(itemAt.x, itemAt.z)) Object.assign(itemAt, { x: me.x, z: me.z }); say('You put the crystal down.'); }
+  function handIn() { sfx.play('granted'); carrying = false; Object.assign(itemAt, ITEM_HOME); say('Handed in. Thank you, you may walk through the scanner.'); }
   function raiseAlarm() {
     alarm = 0; zapped = false; closeConsole(); closeTalk(); if (document.exitPointerLock) document.exitPointerLock();
-    warn('⚠ ALARM · forbidden item detected'); siren(1.6);
+    warn('⚠ ALARM · forbidden item detected'); if (!sfx.muted) siren(1.6);
   }
   function toCell() {
     alarm = -1; jail = 30; wake = 4.2; player && player.reset(Math.PI); carrying = false; helped = asked = false; accessKey = ''; keyEl.classList.add('hidden'); Object.assign(itemAt, ITEM_HOME);
@@ -90,7 +95,10 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   let player = null, third = true, camD = 3.2;
   const handAt = new THREE.Vector3();
   const tools = document.createElement('div'); tools.className = 'walk-tools';
-  tools.innerHTML = '<button type="button" data-view>View (V)</button><button type="button" data-look>My look</button>'; root.appendChild(tools);
+  tools.innerHTML = '<button type="button" data-view>View (V)</button><button type="button" data-look>My look</button><button type="button" data-sound></button>'; root.appendChild(tools);
+  const soundBtn = tools.querySelector('[data-sound]'), soundLabel = () => { soundBtn.textContent = sfx.muted ? '🔇 Sound off' : '🔊 Sound on'; };
+  soundBtn.addEventListener('click', () => { sfx.setMuted(!sfx.muted); soundLabel(); sfx.play('beep'); soundBtn.blur(); });
+  soundLabel();
   const lookEl = document.createElement('div'); lookEl.className = 'walk-console walk-look hidden'; root.appendChild(lookEl);
   const hex = (n) => '#' + n.toString(16).padStart(6, '0');
   function drawLook() {
@@ -99,7 +107,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   }
   const closeLook = () => lookEl.classList.add('hidden');
   tools.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b || !player) return; b.blur();
+    const b = e.target.closest('button'); if (!b || !player || 'sound' in b.dataset) return; b.blur();
     if ('view' in b.dataset) third = !third;
     else if (lookEl.classList.contains('hidden')) { if (document.exitPointerLock) document.exitPointerLock(); third = true; drawLook(); lookEl.classList.remove('hidden'); } else closeLook();
   });
@@ -442,7 +450,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const idCard = () => `<div class="wc-id"><svg viewBox="0 0 44 52" aria-hidden="true"><rect width="44" height="52" rx="5" fill="#1b2b40"/><path d="M6 52c0-12 8-17 16-17s16 5 16 17z" fill="#252a33"/><circle cx="22" cy="22" r="11" fill="${face()}"/><path d="M11 20c0-15 22-15 22 0-6-6-16-6-22 0z" fill="#17120f"/></svg><div><small>Visitor ID · imaginary</small><input type="text" maxlength="24" placeholder="Type your name" aria-label="Your name" value="${safe(visitor)}" autocomplete="off"><span>${visitorNo}</span></div></div>`;
   function showId() {
     visitor = (talkEl.querySelector('input').value || '').trim().slice(0, 24);
-    if (!visitor) { talking = 'noname'; return drawTalk(); }
+    if (!visitor) { talking = 'noname'; sfx.play('refused'); return drawTalk(); }
     try { localStorage.setItem('lab-name', visitor); } catch (e) { /* fine */ }
     if (!handover) { talking = 'why'; drawTalk(); return; }
     talking = 'hand'; talkEl.classList.add('hidden'); for (const k in keys) keys[k] = false;
@@ -469,15 +477,15 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   }
   function answer(i) {
     if (talking !== 'ask') return;
-    if (i !== CHECKS[checkN][2]) { talking = 'wrong'; checkN = (checkN + 1) % CHECKS.length; return drawTalk(); }
-    talking = 'scan'; drawTalk();
+    if (i !== CHECKS[checkN][2]) { sfx.play('refused'); talking = 'wrong'; checkN = (checkN + 1) % CHECKS.length; return drawTalk(); }
+    talking = 'scan'; sfx.play('scan'); drawTalk();
     setTimeout(() => {
       if (talking !== 'scan') return;
       accessKey = 'LAB-' + Math.random().toString(36).slice(2, 6).toUpperCase(); talking = 'done'; drawTalk();
       // an access pass with a chip and contactless waves, in the lab's own light-blue
       keyEl.innerHTML = '<svg viewBox="0 0 36 26" aria-hidden="true"><rect class="card" x="1" y="1" width="34" height="24" rx="5"/><rect class="chip" x="6" y="8" width="10" height="10" rx="2"/><path class="trace" d="M11 8v10M6 13h10"/><path class="wave" d="M21 10q2.6 3 0 6M25 8q4 5 0 10M29 6q5.4 7 0 14"/></svg><span><small>Access pass</small><b></b></span>';
       keyEl.querySelector('b').textContent = accessKey; keyEl.classList.remove('hidden');
-      say('Access granted. Walk to the gate.');
+      sfx.play('granted'); say('Access granted. Walk to the gate.');
     }, 1400);
   }
   talkEl.addEventListener('click', (e) => {
@@ -486,7 +494,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (b.dataset.a !== undefined) return answer(Number(b.dataset.a));
     if ('start' in b.dataset) { talking = 'id'; return drawTalk(); }
     if ('show' in b.dataset) return showId();
-    if (b.dataset.why !== undefined) { purpose = Number(b.dataset.why); talking = purpose === PURPOSES.length - 1 ? 'refused' : 'ask'; return drawTalk(); }
+    if (b.dataset.why !== undefined) { purpose = Number(b.dataset.why); talking = purpose === PURPOSES.length - 1 ? 'refused' : 'ask'; sfx.play(talking === 'refused' ? 'refused' : 'tap'); return drawTalk(); }
     if ('go' in b.dataset) { talking = 'ask'; drawTalk(); }
   });
   talkEl.addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT') return; e.stopPropagation(); if (e.key === 'Enter') showId(); });
@@ -497,7 +505,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (nearItem()) return pickUp();
     if (nearOfficer()) { talking ? closeTalk() : openTalk(); return; }
     if (nearGate()) { say('The gate is locked. Ask the officer at reception for an access key.'); return; }
-    if (nearSwitch()) { powered = !powered; say(powered ? 'The lights are on.' : 'Lights off.'); if (!powered) closeConsole(); return; }
+    if (nearSwitch()) { sfx.play('click'); powered = !powered; say(powered ? 'The lights are on.' : 'Lights off.'); if (!powered) closeConsole(); return; }
     if (carrying) return putDown();
     if (!nearMachine()) return;
     if (!powered) { say('Switch the lights on first: the switch is on the wall by the door.'); return; }
@@ -552,12 +560,13 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (ok(nx, nz)) { me.x = nx; me.z = nz; } else if (ok(nx, me.z)) me.x = nx; else if (ok(me.x, nz)) me.z = nz;
     if (m > 0.05) me.bob += dt * 9;
     const movedX = m > 0 ? me.x - wasX : 0, movedZ = m > 0 ? me.z - wasZ : 0;
+    if (jail < 0 && !carrying && (wasZ - SCAN_Z) * (me.z - SCAN_Z) < 0 && Math.abs(me.x) < 2.3) sfx.play('beep');
     // the scanner catches the crystal: alarm, an electric shock, you collapse, and you come round in the cell
     if (carrying && alarm < 0 && jail < 0 && Math.abs(me.z - SCAN_Z) < 0.6 && Math.abs(me.x) < 2.3) raiseAlarm();
     if (alarm >= 0) {
       alarm += dt;
       me.pitch += (-0.3 - me.pitch) * Math.min(1, dt * 3);
-      if (!zapped && alarm > 0.7) { zapped = true; warn('⚡ ELECTRIC SHOCK'); crackle(1.7); }
+      if (!zapped && alarm > 0.7) { zapped = true; warn('⚡ ELECTRIC SHOCK'); if (!sfx.muted) crackle(1.7); }
       if (alarm > 3.8) { warn('You are unconscious…'); flashEl.style.transition = 'none'; flashEl.style.background = '#000'; flashEl.style.opacity = String(Math.min(1, (alarm - 3.8) / 1.3)); }
       if (alarm > 5.4) toCell();
     }
@@ -570,6 +579,9 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (zap) zap.update(clock, alarm > 0.7 && alarm < 2.4, me.x, me.z);
     if (jail >= 0) { jail -= dt; if (jail <= 0) release(); }
     const hand = handover ? handover.update(dt) : null;
+    // the handover's sounds, each as its moment passes: card down, drawer through, picked up, scanned, and home again
+    if (hand) { for (const [at, name] of [[1.65, 'tap'], [1.9, 'drawer'], [3.2, 'tap'], [3.6, 'scan'], [5.7, 'drawer'], [7.05, 'tap']]) if (shownT < at && hand.t >= at) sfx.play(name); }
+    shownT = hand ? hand.t : 0;
     if (hand) playHandover(hand, dt);
     camera.position.set(me.x, EYE + Math.sin(me.bob) * 0.012 * Math.min(1, m), me.z);
     camera.rotation.set(me.pitch, me.yaw, 0);
@@ -580,6 +592,9 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       // stepping up to the drawer is walked, not slid
       const stepX = hand && hand.walk < 1 ? (hand.spot.x - hand.from.x) * dt * 1.6 : movedX, stepZ = hand && hand.walk < 1 ? (hand.spot.z - hand.from.z) * dt * 1.6 : hand ? -0.0001 : movedZ;
       player.update(dt, clock, me.x, me.z, alarm >= 0 ? 0 : stepX, alarm >= 0 ? 0 : stepZ, me.yaw + Math.PI, carrying, shock, down);
+      // a footstep each time a foot comes down
+      const stride = Math.floor(player.gait / Math.PI + 0.5);
+      if (stride !== stepAt) { if (Math.abs(stride - stepAt) === 1 && alarm < 0) sfx.play('step', jail < 0 && me.z > 14.6, m > 0 && (keys.ShiftLeft || keys.ShiftRight)); stepAt = stride; }
       // the shock is always shown from outside; coming round in the cell is always through your own eyes
       const waking = jail >= 0 && wake > 0, seen = !waking && (third || alarm >= 0);
       if (seen) placeCamera(dt);
@@ -616,10 +631,13 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     }
     if (consoleOpen && (!nearMachine() || !powered)) closeConsole();
     // doors slide open for people
-    const dd = Math.hypot(me.x, me.z - 10.3); doorK += ((dd < 6 ? 1 : 0) - doorK) * Math.min(1, dt * 5); doorL.position.x = -0.9 - doorK * 1.7; doorR.position.x = 0.9 + doorK * 1.7;
+    const dd = Math.hypot(me.x, me.z - 10.3); if ((dd < 6) !== doorOpen) { doorOpen = dd < 6; if (jail < 0 && dd < 14) sfx.play('door', doorOpen); }
+    doorK += ((dd < 6 ? 1 : 0) - doorK) * Math.min(1, dt * 5); doorL.position.x = -0.9 - doorK * 1.7; doorR.position.x = 0.9 + doorK * 1.7;
     if (officerHead) { const want = Math.hypot(me.x - DESK.x, me.z - DESK.z) < 9 ? Math.max(-1, Math.min(1, Math.atan2(me.x - DESK.x, me.z - DESK.z + 0.82))) : 0; officerHead.rotation.y += (want - officerHead.rotation.y) * Math.min(1, dt * 4); }
     if (talking && talking !== 'hand' && !nearOfficer()) closeTalk();
     if (gate) {
+      const through = !!accessKey && Math.hypot(me.x, me.z + 7.55) < 4.5;
+      if (through !== gateOpen) { gateOpen = through; if (jail < 0) sfx.play('door', through); }
       gateK += ((accessKey && Math.hypot(me.x, me.z + 7.55) < 4.5 ? 1 : 0) - gateK) * Math.min(1, dt * 4);
       gate.bar.color.setHex(accessKey ? 0x45ff8a : 0xff4040);
       for (const { g, sx } of gate.leaves) { g.scale.x = 1 - 0.97 * gateK; g.position.x = sx * (1.27 + 1.27 * gateK); }
@@ -652,7 +670,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   function open() {
     root.classList.remove('hidden');
     if (!built) build();
-    closeConsole(); closeTalk(); Object.assign(me, { x: 0, z: 27, yaw: 0, pitch: -0.03 }); placeName = '';
+    doorOpen = gateOpen = false; sfx.unlock(); closeConsole(); closeTalk(); Object.assign(me, { x: 0, z: 27, yaw: 0, pitch: -0.03 }); placeName = '';
     carrying = false; alarm = jail = -1; wake = 0; camD = 3.2; player && player.reset(Math.PI); closeLook(); Object.assign(itemAt, ITEM_HOME); warn(''); cellEl.classList.add('hidden'); flashEl.style.background = '';
     resize(); running = true; last = performance.now(); requestAnimationFrame(frame);
     // arriving: the machine drops you on the road in front of the lab, in a fading flash of light
@@ -661,5 +679,5 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   }
   function close() { running = false; closeConsole(); closeTalk(); warp = -1; warpAct = null; flashEl.style.opacity = '0'; powered = false; pw = 0; if (camera) { camera.fov = 72; camera.updateProjectionMatrix(); } root.classList.add('hidden'); if (document.exitPointerLock) document.exitPointerLock(); for (const k in keys) keys[k] = false; stick = look = null; }
   document.addEventListener('timemachine:jump', () => { if (running) close(); });
-  return { open, close, isOpen: () => running, me, state: () => ({ talking, hand: !!handover?.active, carrying, alarm, jail, wake, accessKey, third, camD }) };   // me, state: for tests
+  return { open, close, isOpen: () => running, me, state: () => ({ talking, hand: !!handover?.active, carrying, alarm, jail, wake, accessKey, third, camD, sounds: { ...sfx.played }, muted: sfx.muted }) };   // me, state: for tests
 }

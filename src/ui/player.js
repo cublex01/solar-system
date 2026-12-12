@@ -36,6 +36,7 @@ export function createPlayer() {
     group, look,
     set(part, value) { look[part] = value; paint(); try { localStorage.setItem(KEY, JSON.stringify(look)); } catch (e) { /* fine */ } },
     reset(h) { heading = h; phase = amp = carry = 0; },
+    get gait() { return phase; },   // where the walk is in its cycle, for the footsteps
     // x, z: where you stand; dx, dz: how far you moved this frame; face: which way the camera looks (used when you have not moved yet)
     update(dt, t, x, z, dx, dz, face, holding, shock = 0, down = 0) {
       const dist = Math.hypot(dx, dz), speed = dt > 0 ? dist / dt : 0, run = speed > 6;
