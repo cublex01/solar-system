@@ -303,7 +303,9 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     setTimeout(() => {
       if (talking !== 'scan') return;
       accessKey = 'LAB-' + Math.random().toString(36).slice(2, 6).toUpperCase(); talking = 'done'; drawTalk();
-      keyEl.textContent = '🔑 Access key ' + accessKey; keyEl.classList.remove('hidden');
+      // an access pass with a chip and contactless waves, in the lab's own light-blue
+      keyEl.innerHTML = '<svg viewBox="0 0 36 26" aria-hidden="true"><rect class="card" x="1" y="1" width="34" height="24" rx="5"/><rect class="chip" x="6" y="8" width="10" height="10" rx="2"/><path class="trace" d="M11 8v10M6 13h10"/><path class="wave" d="M21 10q2.6 3 0 6M25 8q4 5 0 10M29 6q5.4 7 0 14"/></svg><span><small>Access pass</small><b></b></span>';
+      keyEl.querySelector('b').textContent = accessKey; keyEl.classList.remove('hidden');
       say('Access granted. Walk to the gate.');
     }, 1400);
   }

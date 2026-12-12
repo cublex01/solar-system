@@ -344,7 +344,15 @@ body.visiting .topbar, body.visiting .bottom, body.visiting .panel, body.visitin
 .walk-talk { left: 50%; right: auto; transform: translateX(-50%); text-align: center; }
 .walk-talk p { margin: 0; font-size: 14px; line-height: 1.45; }
 .walk-talk .wc-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.walk-key { position: absolute; left: 14px; bottom: 16px; padding: 6px 14px; border-radius: 999px; background: rgba(6, 26, 16, 0.82); border: 1px solid rgba(69, 255, 138, 0.6); color: #d6ffe6; font: 600 12px 'Space Grotesk', Arial, sans-serif; pointer-events: none; }
+.walk-key { position: absolute; left: 14px; bottom: 16px; display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 10px; border-radius: 12px; background: linear-gradient(135deg, rgba(10, 28, 46, 0.92), rgba(8, 18, 32, 0.86)); border: 1px solid rgba(111, 242, 255, 0.45); box-shadow: 0 0 18px rgba(111, 242, 255, 0.22); color: #eafcff; font-family: 'Space Grotesk', Arial, sans-serif; pointer-events: none; }
+.walk-key svg { width: 36px; height: 26px; fill: none; stroke-linecap: round; }
+.walk-key .card { fill: rgba(111, 242, 255, 0.12); stroke: #6ff2ff; stroke-width: 1.4; }
+.walk-key .chip { fill: #ffb45c; }
+.walk-key .trace { stroke: #7a4a12; stroke-width: 1; }
+.walk-key .wave { stroke: #6ff2ff; stroke-width: 1.5; }
+.walk-key span { display: flex; flex-direction: column; line-height: 1.15; }
+.walk-key small { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: #8fd9e6; }
+.walk-key b { font-size: 14px; letter-spacing: 0.08em; }
 .walk-key.hidden { display: none; }
 .walk-console button { cursor: pointer; padding: 6px 10px; border-radius: 10px; background: rgba(111, 242, 255, 0.1); border: 1px solid rgba(111, 242, 255, 0.35); color: #dff9ff; font: 600 12px inherit; }
 .walk-console button:hover { background: rgba(111, 242, 255, 0.25); }
