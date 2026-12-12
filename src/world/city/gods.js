@@ -589,7 +589,7 @@ function flesh(holy = false, walk = null) {
 }
 // ---------- figures modelled in Blender (tools/blender/make_citizens.py) ----------
 // Each file is joined into one shape carrying the same per-point data the drawn figures carry, so the walking and the glow still work.
-const MODELLED = {};
+const MODELLED = {}, FAR = {}; // the full figure for those close by, a thinned copy of it for the rest
 function adopt(scene) {
   scene.updateMatrixWorld(true);
   const parts = [], walk = [];
@@ -601,11 +601,12 @@ function adopt(scene) {
     if (morphs.length) frames = morphs.length;
     walk.push({ morphs, n, at: total });
     g.morphAttributes = {};
+    const own = g.attributes.color; // the painted detail: lips and brows, strands of hair, shade in the folds
     for (const key of Object.keys(g.attributes)) if (key !== 'position' && key !== 'normal') g.deleteAttribute(key);
     const col = new Float32Array(n * 3), surf = new Float32Array(n * 3), move = new Float32Array(n * 2), vid = new Float32Array(n);
     const glow = mt.emissive && mt.emissive.r + mt.emissive.g + mt.emissive.b > 0.01 ? 0.5 : mt.name.startsWith('Skin') ? 0.16 : mt.name.startsWith('Hair') ? 0.1 : 0.05; // skin and hair keep a soft glow so faces never go black at night
     const tuft = mt.name.startsWith('Wool') ? 0.5 : 0;
-    for (let i = 0; i < n; i++) { col.set([mt.color.r, mt.color.g, mt.color.b], i * 3); surf.set([mt.roughness, mt.metalness, glow], i * 3); move.set([0, tuft], i * 2); vid[i] = total + i; }
+    for (let i = 0; i < n; i++) { col.set([mt.color.r * (own ? own.getX(i) : 1), mt.color.g * (own ? own.getY(i) : 1), mt.color.b * (own ? own.getZ(i) : 1)], i * 3); surf.set([mt.roughness, mt.metalness, glow], i * 3); move.set([0, tuft], i * 2); vid[i] = total + i; }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('aSurf', new THREE.BufferAttribute(surf, 3));
     g.setAttribute('aMove', new THREE.BufferAttribute(move, 2));
@@ -631,10 +632,11 @@ function adopt(scene) {
   return geo;
 }
 for (const name of ['god1', 'god2', 'god3', 'goddess1', 'goddess2', 'goddess3', 'sage', 'eagle']) {
-  new GLTFLoader().load(`models/citizen-${name}.glb`, (gltf) => { try { MODELLED[name] = adopt(gltf.scene); } catch (e) { console.warn('citizen model', name, e); } }, undefined, () => {});
+  for (const [into, tail] of [[MODELLED, ''], [FAR, '-far']]) new GLTFLoader().load(`models/citizen-${name}${tail}.glb`, (gltf) => { try { into[name] = adopt(gltf.scene); } catch (e) { console.warn('citizen model', name, e); } }, undefined, () => {});
 }
 // level: 0 fine, 1 light, 2 sketch
 const figure = (name, level) => once(`god-${name}-${level}`, () => {
+  if (level > 0 && FAR[name]) return FAR[name];
   if (level < 2 && MODELLED[name]) return MODELLED[name];
   const o = { ...base, ...KINDS[name] };
   if (o.soldier) return level === 2 ? soldierSketch(o) : soldier(o, level === 0);

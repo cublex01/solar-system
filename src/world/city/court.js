@@ -11,6 +11,9 @@ const GATE = 4.9;                       // half the distance between the gate's 
 
 // the gods sit in one straight row before the wall: how far each pair is out from the middle line
 export const ROW = 192.6, SEATS = [9.1, 16.7];
+const RING = Math.hypot(WIDE, BACK);    // the garden wall runs on from the ends of the court's back wall, all the way round
+export const inGarden = (x, z) => Math.hypot(x, z) < RING - 0.8;
+export const GATE_FRONT = { x: 0, z: BACK + 9, yaw: 0, pitch: 0.1 };   // standing before the door, looking in
 
 // how high the floor is on the court and its steps (0 elsewhere)
 export function courtFloor(x, z) {
@@ -157,6 +160,23 @@ export function buildCourt(at) {
     box(gold, s * (WIDE - 0.35), HIGH + 6, BACK + 5, 0.9, 0.2, 9.2);
     walls.box(s * (WIDE - 0.35), BACK + 5, 0.5, 4.6);
   });
+  // the wall round the holy garden: white stone below, lapis blue above, a gold coping, and a buttress at every joint
+  const lapis = matte(0x23408f, 0.38, 0.25), start = Math.asin(WIDE / RING), parts = 96, each = (Math.PI * 2 - start * 2) / parts;
+  const block = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  const rows = [[stone, 0, 3.6, 0.9], [lapis, 3.6, 1.7, 0.96], [gold, 5.3, 0.22, 1.2], [stone, 5.52, 0.55, 0.8]];
+  const ring = rows.map(([mat]) => new THREE.InstancedMesh(block, mat, parts)), posts = [new THREE.InstancedMesh(block, stone, parts + 1), new THREE.InstancedMesh(block, gold, parts + 1)];
+  const at4 = new THREE.Matrix4(), turn = new THREE.Quaternion(), pos = new THREE.Vector3(), size = new THREE.Vector3(), upAxis = new THREE.Vector3(0, 1, 0);
+  const place = (mesh, i, a, y, w, h, d) => { turn.setFromAxisAngle(upAxis, a); mesh.setMatrixAt(i, at4.compose(pos.set(Math.sin(a) * RING, y, Math.cos(a) * RING), turn, size.set(w, h, d))); };
+  for (let i = 0; i <= parts; i++) {
+    const joint = start + i * each;
+    place(posts[0], i, joint, 0, 1.5, 6.4, 1.5); place(posts[1], i, joint, 6.4, 1.8, 0.3, 1.8);
+    if (i === parts) break;
+    const a = joint + each / 2, long = 2 * RING * Math.sin(each / 2) + 0.2;
+    rows.forEach(([, y, h, d], k) => place(ring[k], i, a, y, long, h, d));
+    walls.box(Math.sin(a) * RING, Math.cos(a) * RING, long / 2 + 0.3, 0.8, a);
+  }
+  for (const m of [...ring, ...posts]) { m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); group.add(m); }
+
   // the holy gate: two towers and a beam over the way, with the winged disc above
   const towerFace = brickWall(1.9, 13.4, []);
   glowing.push(towerFace);

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { TAU, V, lerp, soft, chance, rough, canvasTexture, site, shapes, tower, facade, matte, lamp, BOX, BALL, POST, groundMaterial, terrain, water, trees, palms, traffic, maglev, halo } from './kit.js';
 import { people, greatGod } from './gods.js';
-import { buildCourt, courtFloor, inCourt, ROW, SEATS } from './court.js';
+import { buildCourt, courtFloor, inCourt, inGarden, GATE_FRONT, ROW, SEATS } from './court.js';
 import { buildParadise } from './paradise.js';
 import { sacredWall } from './sacredwall.js';
 import { fallMaterial, buildWaters } from './waterworks.js';
@@ -539,6 +539,7 @@ export function buildCapital({ sky }) {
     },
     blocked: (x, z) => (Math.abs(z - riverZ(x)) < 38 && !onBridge(x, z)) || walls.hit(x, z),
     holy: () => paradise.k,
+    garden: { inside: inGarden, door: GATE_FRONT }, // walled: the gate is the only way in
     setMood: (mood) => {
       paradise.setMood(mood);
       falls.u.uBright.value = 0.12 + 0.88 * (1 - mood.stars * 0.9);

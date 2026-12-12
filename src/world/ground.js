@@ -84,6 +84,8 @@ export function createGround(renderer) {
     setTime(hour);
   }
 
+  let leftFromInside = false; // flying must not be a way over a garden wall
+
   // keys: { forward, back, left, right, turnL, turnR, up, down, run }
   function update(dt, t, keys) {
     sky.u.uTime.value = t; city.uTime.value = t;
@@ -129,12 +131,13 @@ export function createGround(renderer) {
     get holy() { return place?.holy?.() || 0; }, // how far inside a holy place the visitor is, 0 to 1
     fly(on) {
       flying = on;
-      if (!on) { // land where you are, or beside whatever is below
+      if (!on) { // land where you are, or beside whatever is below; a walled garden is entered by its door
+        if (place.garden?.inside(me.x, me.z) && !leftFromInside) { Object.assign(me, place.garden.door); me.feet = place.floor(me.x, me.z); return; }
         let x = me.x, z = me.z;
         for (let i = 0; i < 4000 && blocked(x, z); i++) { x = me.x + Math.cos(i * 0.7) * i * 0.2; z = me.z + Math.sin(i * 0.7) * i * 0.2; }
         if (blocked(x, z)) { arrive(); return; }
         me.x = x; me.z = z; me.feet = place.floor(x, z);
-      } else me.y += 40;
+      } else { leftFromInside = !!place.garden?.inside(me.x, me.z); me.y += 40; }
     },
     // what can be tapped at a point on the screen: { item } for a picture tablet, { god } for a great god, { ufo } for a craft, or nothing
     pick(x, y) {

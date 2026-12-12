@@ -52,7 +52,7 @@ export function buildParadise(at, { templeFloor, top, ring = [] }) {
     if (d < 100) add(jewels, x, z, 0.85 + r() * 0.3); else blossom(x, z, 0.85 + r() * 0.4);
   }
   // the garden ring round the square, which the city would otherwise plant with ordinary trees
-  for (const [x, z, k] of ring) if (spaced(x, z, 9) && !nearBrook(x, z, 4)) blossom(x, z, 0.8 + k * 0.35);
+  for (const [x, z, k] of ring) if (spaced(x, z, 9) && !nearBrook(x, z, 4) && !walls.hit(x, z)) blossom(x, z, 0.8 + k * 0.35);
   // cypresses round the edge of the garden, open toward the gate
   for (let a = 0; a < TAU; a += 8.5 / 192) {
     const x = Math.sin(a) * 192, z = Math.cos(a) * 192;

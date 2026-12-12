@@ -1,23 +1,24 @@
 # Builds the people of the Nibiran cities as 3D figures and exports models/citizen-<kind>.glb
 # (feet at y = 0, facing +Z, shoulders at y = 1.99, like the figures drawn in code). Parts named ArmL* / ArmR* are swung by the app
 # when the figure walks; materials named Wool* get the fringed-cloth look. Run:  blender --background --python tools/blender/make_citizens.py
-import sys, os, math, random
+import sys, os, math, random, bmesh
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bl import *
 from bl import _link
 from rigbase import make_base, tree_of, transfer_weights, turn
 from mathutils import Vector
+from faces import painted, paint, made, face, hair, long_hair, beard, crown, drape, sheet
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'models')
 SKIN = 0xb97c52
 
 KINDS = {
-    'god1': dict(robe=0x1c3a86, robe2=0x2a50a8, shawl=0xd8c8a4, horns=3, beard=True, arms=('hang', 'hang')),
-    'god2': dict(robe=0x8c2418, robe2=0xaa3c1e, shawl=0x1d3562, horns=2, beard=True, arms=('clasp', 'clasp')),
-    'god3': dict(robe=0xded2b8, robe2=0xc6b48c, shawl=0x8c2a20, horns=4, beard=True, tiers=False, white=True, arms=('hang', 'hang')),
-    'goddess1': dict(robe=0x7c1e3c, robe2=0xa03052, shawl=0xe4d2a8, horns=2, female=True, arms=('clasp', 'clasp')),
-    'goddess2': dict(robe=0x12606a, robe2=0x1e848c, shawl=0xd8c492, horns=2, female=True, arms=('hang', 'hang'), hair=0x1c100c),
-    'goddess3': dict(robe=0xe2dac8, robe2=0xcabc9c, shawl=0x26367e, horns=3, female=True, tiers=False, white=True, arms=('clasp', 'clasp')),
+    'god1': dict(robe=0x1c3a86, robe2=0x2a50a8, shawl=0xd8c8a4, horns=3, beard=True, arms=('hang', 'hang'), skin=0xa96d45, hair=0x1d120c),
+    'god2': dict(robe=0x8c2418, robe2=0xaa3c1e, shawl=0x1d3562, horns=2, beard=True, arms=('clasp', 'clasp'), skin=0x93593a, hair=0x0f0c0b, iris=0x3a2110),
+    'god3': dict(robe=0xded2b8, robe2=0xc6b48c, shawl=0x8c2a20, horns=4, beard=True, tiers=False, white=True, arms=('hang', 'hang'), skin=0xb67f58, hair=0x8d8880),
+    'goddess1': dict(robe=0x7c1e3c, robe2=0xa03052, shawl=0xe4d2a8, horns=2, female=True, arms=('clasp', 'clasp'), skin=0xbd8660, hair=0x25140d, iris=0x2a5a6e),
+    'goddess2': dict(robe=0x12606a, robe2=0x1e848c, shawl=0xd8c492, horns=2, female=True, arms=('hang', 'hang'), hair=0x120b08, skin=0x8d5637),
+    'goddess3': dict(robe=0xe2dac8, robe2=0xcabc9c, shawl=0x26367e, horns=3, female=True, tiers=False, white=True, arms=('clasp', 'clasp'), skin=0xc69470, hair=0x3a1f10, iris=0x3d6a48),
     'sage': dict(robe=0x8a2418, robe2=0x8a2418, shawl=0xd8c8a4, horns=3, beard=True, tiers=False, wing=(0x163478, 0x1f7a8a, 0xb8d8d0), cloak=0x1c3a86, arms=('raise', 'hang')),
     'eagle': dict(robe=0xd8caa8, robe2=0xd8caa8, shawl=0x8c2a20, tiers=False, bird=True, wing=(0x4a2c14, 0x9a6a2c, 0xe8d0a0), cloak=0x5a1c16, arms=('raise', 'hang')),
 }
@@ -52,7 +53,7 @@ def ribbon(name, path, width, m, front=True, gold=None):
     sgn = 1 if front else -1
     def z_at(x, y):
         rx = body_radius(y); zs = 0.7 if y > 1.15 else 0.82
-        return sgn * (zs * math.sqrt(max(0.0, rx * rx - min(x * x, rx * rx * 0.98))) + 0.014)
+        return sgn * (zs * math.sqrt(max(0.0, rx * rx - min(x * x, rx * rx * 0.98))) + 0.026)
     left, right = [], []
     for i, (x, y) in enumerate(path):
         a = path[max(0, i - 1)]; b = path[min(len(path) - 1, i + 1)]
@@ -137,50 +138,51 @@ def arm_pts(hi, s, pose):
 
 def build(o):
     female = o.get('female'); tiers = o.get('tiers', True)
-    skin = mat('Skin', SKIN, 0.0, 0.58); gold = mat('Gold', 0xe0a836, 0.95, 0.28)
-    robe = mat('WoolRobe', o['robe'], 0.0, 0.85); cloth = mat('Robe', o['robe'], 0.0, 0.7); robe2 = mat('WoolRobe2', o['robe2'], 0.0, 0.85)
-    shawl = mat('Shawl', o['shawl'], 0.0, 0.8); hair = mat('Hair', o.get('hair', 0x34231a), 0.1, 0.55)
-    white = mat('Sclera', 0xf0eadc, 0, 0.25); iris = mat('Iris', 0x7a4a14, 0.2, 0.1, 0.5); lip = mat('Lip', 0x8e4a3c, 0, 0.5)
+    skin = painted('Skin', o.get('skin', SKIN), 0.0, 0.52); gold = mat('Gold', 0xc9962f, 0.95, 0.34)
+    robe = painted('WoolRobe', o['robe'], 0.0, 0.88); cloth = painted('Robe', o['robe'], 0.0, 0.74); robe2 = painted('WoolRobe2', o['robe2'], 0.0, 0.88)
+    shawl = mat('Shawl', o['shawl'], 0.0, 0.82); hairm = painted('Hair', o.get('hair', 0x34231a), 0.0, 0.6)
     hi = 0.26 if female else 0.3   # half-width of the shoulders
-    # ---- the body, a bodice and a long skirt in tiers
-    turned_y('Bodice', [(0.075, 2.17), (0.11, 2.14), (0.17, 2.1), (hi - 0.03, 2.04), (hi + 0.005, 1.94), (hi, 1.8), (hi - 0.05, 1.55), (0.19, 1.3), (0.19, 1.15)], cloth, (0, 0, 0), 40, (1, 0.7))
-    for sd in (-1, 1): blob('Shoulder', (sd * (hi - 0.015), 1.97, 0.0), (0.085, 0.075, 0.08), cloth, 0, 16)
-    turned_y('Collar', [(0.088, 2.2), (0.095, 2.17), (0.12, 2.12)], gold, (0, 0, 0), 28, (1, 0.9))
-    turned_y('Belt', [(0.2, 1.2), (0.205, 1.12)], gold, (0, 0, 0), 36, (1, 0.7))
+    # ---- the body: a draped bodice on sloping shoulders, and a long skirt in layered flounces
+    waist = 0.165 if female else 0.19
+    drape('Bodice', [(2.17, 0.07, 0.056), (2.13, 0.105, 0.08), (2.085, hi - 0.1, 0.12), (2.03, hi - 0.012, 0.152), (1.95, hi + 0.012, 0.18), (1.84, hi - 0.006, 0.196),
+                     (1.68, hi - 0.046, 0.19 if female else 0.182), (1.5, waist + 0.026, 0.15), (1.3, waist, 0.134), (1.15, 0.19, 0.142)], cloth, 14, 0.022, False, 64, 0.0, 0.14)
+    turned_y('Collar', [(0.078, 2.19), (0.088, 2.165), (0.118, 2.128)], gold, (0, 0, 0), 28, (1, 0.82))
+    turned_y('Belt', [(0.2, 1.2), (0.21, 1.115)], gold, (0, 0, 0), 36, (1, 0.74))
     if tiers:
         n = 4; top = 1.14
         for i in range(n):
-            yt = top - i * 0.285; yb = yt - 0.3; rt = 0.2 + i * 0.075; rb = rt + 0.11
-            turned_y('Tier', [(rt, yt), (rt + 0.03, yt - 0.04), (rb - 0.02, yb + 0.05), (rb, yb)], robe if i % 2 == 0 else robe2, (0, 0, 0), 40, (1, 0.82))
-            turned_y('Fringe', [(rb - 0.01, yb + 0.02), (rb + 0.012, yb - 0.02)], gold, (0, 0, 0), 40, (1, 0.82))
-            turned_y('TierEdge', [(rt, yt), (rt + 0.025, yt - 0.02)], gold, (0, 0, 0), 40, (1, 0.82))
+            yt = top - i * 0.282; yb = yt - 0.31; rt = 0.198 + i * 0.07; rb = rt + 0.112
+            m = robe if i % 2 == 0 else robe2
+            drape('Tier', [(yt, rt, rt * 0.8), (yt - 0.07, rt + 0.04, (rt + 0.04) * 0.8), (yb + 0.08, rb - 0.016, (rb - 0.016) * 0.8), (yb, rb, rb * 0.82)], m, 13 + i * 2, 0.05, True, 64, 0.012, 0.24)
+            drape('Fringe', [(yb + 0.028, rb - 0.004, (rb - 0.004) * 0.82), (yb - 0.004, rb + 0.006, (rb + 0.006) * 0.82)], gold, 13 + i * 2, 0.05, False, 64, 0.012, 0.3)
     else:
-        turned_y('Skirt', [(0.19, 1.15), (0.24, 0.8), (0.33, 0.4), (0.4, 0.06), (0.41, 0.0)], robe, (0, 0, 0), 40, (1, 0.82))
-        turned_y('Hem', [(0.405, 0.1), (0.415, 0.0)], gold, (0, 0, 0), 40, (1, 0.82))
-        def skirt_r(y): return 0.19 + (1.15 - y) * (0.21 / 0.35) if y > 0.8 else (0.24 + (0.8 - y) * (0.09 / 0.4) if y > 0.4 else 0.33 + (0.4 - y) * (0.07 / 0.34))
-        for k in range(4):
-            y = 0.95 - k * 0.22; r0 = skirt_r(y) + 0.006
-            turned_y('Band', [(r0, y + 0.02), (r0 + 0.004, y), (r0, y - 0.02)], gold, (0, 0, 0), 40, (1, 0.82))
+        rings = [(1.15, 0.19, 0.142), (0.8, 0.245, 0.2), (0.4, 0.33, 0.27), (0.1, 0.39, 0.32), (0.01, 0.405, 0.33)]
+        drape('Skirt', rings, robe, 15, 0.065, True, 72, 0.01, 0.26)
+        drape('Hem', [(0.11, 0.394, 0.323), (0.012, 0.409, 0.334)], gold, 15, 0.063, False, 72, 0.01, 0.3)
     # a shawl across the chest and down to the hip, with a tassel
-    def sash(t): return (-hi + 0.06 + t * (hi + 0.18), 2.02 - t * 1.0)
+    def sash(t): return (-hi + 0.06 + t * (hi + 0.1), 2.02 - t * 0.84)
     ribbon('Shawl', [sash(i / 10) for i in range(11)], 0.11, shawl, True, gold)
-    limb('Tassel', [(0.12, 1.02, 0.19), (0.12, 0.84, 0.205)], [0.016, 0.01], gold, 8, False)
+    blob('Brooch', (0.12, 1.17, 0.17), (0.035, 0.04, 0.02), gold, 0, 10)
     # the shawl wraps round to the back, with a back panel, a knotted belt and gold pleat lines down the robe
-    ribbon('ShawlBack', [(hi - 0.06 - i / 10 * (hi + 0.12), 2.02 - i / 10 * 0.95) for i in range(11)], 0.11, shawl, False, gold)
-    if not o.get('wing'):  # a short mantle over the shoulders gives the back its own shape
-        turned_y('Mantle', [(0.3, 2.02), (0.33, 1.8), (0.37, 1.45), (0.4, 1.22)], shawl, (0, -0.09, -0.07), 30, (1, 0.42))
-        turned_y('MantleEdge', [(0.395, 1.24), (0.405, 1.2)], gold, (0, -0.09, -0.07), 30, (1, 0.42))
+    if o.get('wing'):
+        ribbon('ShawlBack', [(hi - 0.06 - i / 10 * (hi + 0.12), 2.02 - i / 10 * 0.95) for i in range(11)], 0.11, shawl, False, gold)
+    else:   # a cape falling in folds from the shoulders down the back
+        cape = [(2.05, 0.19, 0.13, -0.035), (1.95, hi + 0.03, 0.21, -0.04), (1.72, hi + 0.02, 0.21, -0.06), (1.45, hi + 0.01, 0.2, -0.085), (1.12, hi + 0.04, 0.23, -0.09), (0.78, hi + 0.08, 0.27, -0.11), (0.55, hi + 0.1, 0.3, -0.12)]
+        wm = painted('WoolCape', o['shawl'], 0.0, 0.88)
+        shade = lambda f, d: min(1.0, 0.82 + 0.24 * f)
+        sheet('CloakCape', cape, wm, math.pi - 1.45, math.pi + 1.45, 36, lambda d: 0.015 + 0.075 * d, 11, shade, False, 0.02)
+        sheet('CloakCapeEdge', [(0.6, hi + 0.098, 0.297, -0.119), (0.54, hi + 0.108, 0.308, -0.121)], gold, math.pi - 1.45, math.pi + 1.45, 36, lambda d: 0.075, 11, shade, False, 0.02)
     blob('BeltKnot', (0, 1.17, -0.17), (0.07, 0.05, 0.04), gold, 0, 12)
     for sx in (-1, 1): limb('BeltTail', [(sx * 0.03, 1.15, -0.18), (sx * 0.06, 0.9, -0.24)], [0.02, 0.012], gold, 6, False)
     # ---- the arms
     def arm(s, pose):
         name = 'ArmL' if s < 0 else 'ArmR'
         pts = arm_pts(hi, s, pose)
-        limb(name + 'Sleeve', pts[:3], [0.078, 0.07, 0.06], cloth, 12, True)
+        made(lambda: limb(name + 'Sleeve', pts[:3], [0.082, 0.064, 0.074], cloth, 14, True))
         before = set(bpy.data.objects.keys())
         limb(name + 'Fore', pts[2:], [0.045, 0.034], skin, 10, True)
         hand(name, s, pose, pts[2], pts[3], skin)
-        fuse([n for n in bpy.data.objects.keys() if n not in before], name + 'Hand')   # forearm, palm, fingers and thumb become one smooth surface
+        paint(fuse([n for n in bpy.data.objects.keys() if n not in before], name + 'Hand'), None, 0.06, 90)   # forearm, palm, fingers and thumb become one smooth surface
         limb(name + 'Cuff', pts[2:3] + [tuple((a + b) / 2 for a, b in zip(pts[2], pts[3]))], [0.062, 0.055], gold, 10, False)
         return pts[3]
     held = {s: arm(s, o['arms'][1 if s > 0 else 0]) for s in (-1, 1)}
@@ -190,36 +192,11 @@ def build(o):
     if o.get('bird'):
         eagle_head(o, skin, gold)
     else:
-        blob('Head', (0, 2.38, 0.008), (0.115, 0.155, 0.13), skin, 0, 32)
-        blob('Chin', (0, 2.27, 0.05), (0.07, 0.06, 0.07), skin, 0, 16)
-        blob('Nose', (0, 2.34, 0.13), (0.017, 0.045, 0.034), skin, 0, 12)
-        for s in (-1, 1):
-            blob('EyeWhite', (s * 0.047, 2.4, 0.118), (0.021, 0.011, 0.011), white, 0, 10)
-            blob('Iris', (s * 0.047, 2.4, 0.127), (0.011, 0.011, 0.005), iris, 0, 8)
-            box('Brow', (0.055, 0.008, 0.012), (s * 0.048, 2.435, 0.118), hair, rot=(0, 0, s * -0.1))
-            blob('Ear', (s * 0.116, 2.37, 0.0), (0.012, 0.04, 0.026), skin, 0, 8)
-        box('Lips', (0.045, 0.01, 0.012), (0, 2.275, 0.128), lip, bevel=0.003)
-        # hair: a smooth mass behind and above the face (nothing over the face itself), and a rounded beard with ridged tiers
-        blob('HairMass', (0, 2.44, -0.045), (0.128, 0.14, 0.118), hair, 0, 28)
-        blob('HairBack', (0, 2.3, -0.075), (0.12, 0.2, 0.1), hair, 0, 24)
-        for sd in (-1, 1): blob('Sideburn', (sd * 0.108, 2.33, 0.03), (0.022, 0.085, 0.05), hair, 0, 12)
-        if female:
-            for k in range(12):
-                a = math.pi + (k / 11 - 0.5) * 2.2
-                limb('Lock', [(math.sin(a) * 0.12, 2.3, math.cos(a) * 0.12), (math.sin(a) * 0.16, 2.0, math.cos(a) * 0.16 - 0.03), (math.sin(a) * 0.17, 1.7, math.cos(a) * 0.15 - 0.06)], [0.03, 0.034, 0.012], hair, 8, False)
-        if o.get('beard'):
-            turned_y('Beard', [(0.001, 2.31), (0.075, 2.29), (0.092, 2.2), (0.08, 2.1), (0.04, 2.02), (0.001, 1.98)], hair, (0, 0, 0.065), 24, (1, 0.62))
-            for r in range(4):
-                y = 2.24 - r * 0.07; rr = 0.1 - r * 0.012
-                turned_y('BeardTier', [(rr, y + 0.02), (rr + 0.012, y), (rr, y - 0.02)], hair, (0, 0, 0.068), 24, (1, 0.64))
-            blob('Mustache', (0, 2.292, 0.128), (0.05, 0.013, 0.02), hair, 0, 10)
-        # the tall gold cap with its stacked horns
-        h = o.get('horns', 3); cap_top = 2.5 + 0.06 * h + 0.04
-        turned_y('Cap', [(0.138, 2.46), (0.15, 2.5), (0.158, 2.56), (0.15, cap_top), (0.001, cap_top + 0.02)], gold, (0, 0, 0.0), 32)
-        for k in range(h):
-            y = 2.5 + 0.06 * k
-            turned_y('HornBand', [(0.15 + 0.004 * k, y), (0.162 + 0.004 * k, y + 0.03), (0.15 + 0.004 * k, y + 0.06)], gold, (0, 0, 0), 32)
-        blob('Knob', (0, cap_top + 0.045, 0), (0.026, 0.026, 0.026), gold, 0, 10)
+        face(skin, hairm, bool(female), o.get('iris', 0x4a2a12), 0.34 if o.get('hair', 0) < 0x808080 else 0.75)
+        hair(hairm, bool(female))
+        long_hair(hairm, bool(female))
+        if o.get('beard'): beard(hairm, length=1.0 if o.get('horns', 3) < 4 else 1.25)
+        crown(gold, o.get('horns', 3))
     # ---- wings and cloaks of the sages
     if o.get('wing'):
         wm = [mat('Wing%d' % f, col, 0.1, 0.6) for f, col in enumerate(o['wing'])]
@@ -235,7 +212,7 @@ def build(o):
                     dirv = (sx * math.cos(ang) * 0.9, math.sin(ang) * -1.0 + 0.55, -0.35 - 0.25 * row)
                     feather('Feather', (root[0], root[1] - row * 0.02, root[2] - row * 0.012), dirv, ln * (1 - 0.25 * abs(t - 0.4)), wd, wm[col], 0.25)
             limb('WingBone', [root, (sx * 0.46, 2.12, -0.3), (sx * 0.7, 1.95, -0.42)], [0.035, 0.026, 0.016], mat('WingBone', o['wing'][0], 0.0, 0.6), 8, True)
-        turned_y('Cloak', [(0.2, 1.98), (0.25, 1.7), (0.33, 1.2), (0.43, 0.5), (0.5, 0.06)], mat('WoolCloak', o['cloak'], 0, 0.85), (0, -0.09, -0.1), 28, (1, 0.45), smooth=True)
+        drape('Cloak', [(1.9, 0.2, 0.09, -0.12), (1.61, 0.25, 0.112, -0.13), (1.11, 0.33, 0.15, -0.15), (0.41, 0.43, 0.2, -0.18), (0.0, 0.5, 0.24, -0.19)], painted('WoolCloak', o['cloak'], 0, 0.86), 13, 0.07, True, 56, 0.01, 0.3)
 
 def eagle_head(o, skin, gold):
     fm = mat('EagleHead', 0xf2ece0, 0.0, 0.7); dark = mat('EagleDark', 0x5a3c20, 0.0, 0.7); beak = mat('Beak', 0xe3b32c, 0.2, 0.35)
@@ -277,11 +254,15 @@ def lower_weights(name, ax, ay):
     r = sstep(-0.1, 0.1, ax); shin = sstep(0.85, 0.3, ay)
     return {'Pelvis': 1 - legw, 'ThighR': legw * r * (1 - shin), 'ShinR': legw * r * shin, 'ThighL': legw * (1 - r) * (1 - shin), 'ShinL': legw * (1 - r) * shin}
 
-def rig_and_bake(o, arms):
+def rig_and_bake(o, arms, light=1.0):
     hi = 0.26 if o.get('female') else 0.3
     skin = bpy.data.materials['Skin']
     body, arm = make_base(skin, hi, {s: arm_pts(hi, s, arms[1 if s > 0 else 0]) for s in (-1, 1)}, bool(o.get('female')))
     kd, W = tree_of(body)
+    # the legs and feet are always under the long robes: left in, their toes poke through the cloth in mid stride
+    bm = bmesh.new(); bm.from_mesh(body.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < 1.06], context='VERTS')
+    bm.to_mesh(body.data); bm.free()
     WRIST, HANDDIR = {}, {}
     for s_, sd in ((-1, 'L'), (1, 'R')):
         pts = arm_pts(hi, s_, arms[1 if s_ > 0 else 0]); wr = Vector(T(*pts[3])); WRIST[sd] = wr
@@ -294,7 +275,9 @@ def rig_and_bake(o, arms):
         groups = {}
         for v in ob.data.vertices:
             ax, ay, az = v.co.x, v.co.z, -v.co.y
-            if ob.name.startswith(('Feather', 'WingBone')): w = {('WingR' if ax > 0 else 'WingL'): 1.0}
+            if ob.name.startswith('Face'): w = {'Head': 1.0}
+            elif ob.name.startswith(('Locks', 'BeardFall')): w = transfer_weights(kd, W, v.co, 12, ('Head', 'Neck', 'Chest')) or {'Head': 1.0}
+            elif ob.name.startswith(('Feather', 'WingBone')): w = {('WingR' if ax > 0 else 'WingL'): 1.0}
             elif ob.name.startswith(LOWER): w = lower_weights(ob.name, ax, ay)
             elif ob.name.startswith(('ArmL', 'ArmR')):
                 sd = 'L' if ob.name.startswith('ArmL') else 'R'
@@ -308,7 +291,13 @@ def rig_and_bake(o, arms):
                 if x > 1e-4:
                     if b not in groups: groups[b] = ob.vertex_groups.new(name=b)
                     groups[b].add([v.index], x, 'REPLACE')
-    for ob in objs: ob.select_set(True)
+    for ob in objs:
+        if not ob.data.color_attributes.get('Col'): paint(ob)
+        if light < 1 and len(ob.data.polygons) > 40:
+            bpy.context.view_layer.objects.active = ob
+            md = ob.modifiers.new('far', 'DECIMATE'); md.ratio = light
+            bpy.ops.object.modifier_apply(modifier='far')
+        ob.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]
     bpy.ops.object.join()
     cit = bpy.context.active_object; cit.name = 'Citizen'
@@ -343,7 +332,8 @@ def rig_and_bake(o, arms):
 ONLY = [k for k in os.environ.get('CITIZENS', '').split(',') if k]   # e.g. CITIZENS=god1,sage to rebuild just those
 for key, o in KINDS.items():
     if ONLY and key not in ONLY: continue
-    reset()
-    build(o)
-    rig_and_bake(o, o['arms'])
-    export(os.path.join(OUT, 'citizen-%s.glb' % key), True)
+    for light, tail in ((1.0, ''), (0.13, '-far')):
+        reset()
+        build(o)
+        rig_and_bake(o, o['arms'], light)
+        export(os.path.join(OUT, 'citizen-%s%s.glb' % (key, tail)), True)
