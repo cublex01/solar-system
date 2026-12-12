@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 export const SCAN_Z = 7.6, ITEM_HOME = { x: 5.5, z: 19 }, BIN = { x: -3.4, z: 8.75 };
-export const CELL = { x: 0, z: 1.3 };   // where a prisoner starts, in the cell's own scene
+export const CELL = { x: 0, z: 0.5 };   // where a prisoner starts, in the cell's own scene
 
 const basic = (color, o = {}) => new THREE.MeshBasicMaterial({ color, toneMapped: false, ...o });
 const std = (color, metalness = 0.7, roughness = 0.4) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
@@ -81,6 +81,55 @@ export function createPrison(sign) {
       c.fillStyle = '#ff6b6b'; c.font = "700 100px 'Space Grotesk', Arial"; c.fillText('0:' + String(s).padStart(2, '0'), 256, 158); tx.needsUpdate = true;
     },
   };
+}
+
+// electric arcs that leap from the scanner's posts to whoever it catches
+export function createZap() {
+  const group = new THREE.Group(), arcs = [], from = new THREE.Vector3(), to = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+  const geo = new THREE.BoxGeometry(1, 1, 1), core = basic(0xeaffff), glow = basic(0x4fb8ff, { transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
+  for (let i = 0; i < 8; i++) {
+    const parts = [];
+    for (let k = 0; k < 9; k++) { const c = new THREE.Mesh(geo, core), g = new THREE.Mesh(geo, glow); group.add(c, g); parts.push([c, g]); }
+    arcs.push(parts);
+  }
+  const light = new THREE.PointLight(0x7fd4ff, 0, 9, 1.5); light.position.set(0, 1.6, SCAN_Z + 0.4); group.add(light);
+  const lay = (m, p, q, w) => { m.position.copy(p).add(q).multiplyScalar(0.5); m.scale.set(w, w, p.distanceTo(q)); m.lookAt(q); };
+  const show = (on) => arcs.forEach((parts) => parts.forEach(([c, g]) => { c.visible = g.visible = on; }));
+  let next = 0; show(false);
+  return {
+    group,
+    // on: is the shock running; x, z: where the person stands
+    update(t, on, x, z) {
+      light.intensity = on ? 5 + 3 * Math.sin(t * 19) : 0;
+      if (!on) { if (next) { next = 0; show(false); } return; }
+      if (t < next) return; next = t + 0.07;
+      show(true);
+      arcs.forEach((parts, i) => {
+        const side = i % 2 ? 1 : -1;
+        from.set(side * 2.16, 0.4 + Math.random() * 2.9, SCAN_Z);
+        to.set(x + (Math.random() - 0.5) * 0.45, 0.25 + Math.random() * 1.55, z + (Math.random() - 0.5) * 0.25);
+        a.copy(from);
+        parts.forEach(([c, g], k) => {
+          const u = (k + 1) / parts.length, loose = k === parts.length - 1 ? 0 : 0.22;
+          b.lerpVectors(from, to, u); b.x += (Math.random() - 0.5) * loose; b.y += (Math.random() - 0.5) * loose; b.z += (Math.random() - 0.5) * loose;
+          lay(c, a, b, 0.012); lay(g, a, b, 0.05); a.copy(b);
+        });
+      });
+    },
+  };
+}
+
+// the crackle of the shock
+export function crackle(seconds = 1.7) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const a = new AC(), buf = a.createBuffer(1, Math.ceil(a.sampleRate * seconds), a.sampleRate), d = buf.getChannelData(0);
+    let hit = 0;
+    for (let i = 0; i < d.length; i++) { if (Math.random() < 0.0015) hit = 1; hit *= 0.996; d[i] = (Math.random() * 2 - 1) * hit * 0.8 + (((i / a.sampleRate) * 100) % 1 < 0.5 ? 0.18 : -0.18); }
+    const src = a.createBufferSource(), g = a.createGain(); src.buffer = buf;
+    g.gain.setValueAtTime(0.09, a.currentTime); g.gain.linearRampToValueAtTime(0, a.currentTime + seconds);
+    src.connect(g).connect(a.destination); src.start(); src.onended = () => a.close();
+  } catch (e) { /* no sound is fine */ }
 }
 
 // a short two-tone alarm, made on the spot

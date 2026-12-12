@@ -8,7 +8,8 @@ import { createLightPanel } from './lightpanel.js';
 import { createHallTech } from './halltech.js';
 import { createOutside } from './outside.js';
 import { createLobbyTech } from './features.js';
-import { createCheckpoint, createPrison, siren, SCAN_Z, ITEM_HOME, BIN, CELL } from './security.js';
+import { createPlayer, SKINS, JACKETS, HEADS } from './player.js';
+import { createCheckpoint, createPrison, createZap, crackle, siren, SCAN_Z, ITEM_HOME, BIN, CELL } from './security.js';
 
 const HALL = { x: 0, z: -36 };
 const EYE = 1.7;
@@ -42,7 +43,8 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const keyEl = document.createElement('div'); keyEl.className = 'walk-key hidden'; root.appendChild(keyEl);
 
   // ----- security: nothing from outside may come in. Walking the crystal through the scanner ends in the detention cell
-  let check = null, prison = null, carrying = false, alarm = -1, jail = -1, helped = false, asked = false;
+  let check = null, prison = null, zap = null, carrying = false, alarm = -1, jail = -1, helped = false, asked = false, wake = 0, zapped = false;
+  const calm = () => document.body.classList.contains('reduce-motion');
   const itemAt = { ...ITEM_HOME }, hold = new THREE.Vector3();
   const alertEl = document.createElement('div'); alertEl.className = 'walk-alert hidden'; root.appendChild(alertEl);
   const cellEl = document.createElement('div'); cellEl.className = 'walk-console walk-talk hidden'; root.appendChild(cellEl);
@@ -53,13 +55,14 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   function putDown() { carrying = false; Object.assign(itemAt, { x: me.x - Math.sin(me.yaw) * 0.9, z: me.z - Math.cos(me.yaw) * 0.9 }); if (!ok(itemAt.x, itemAt.z)) Object.assign(itemAt, { x: me.x, z: me.z }); say('You put the crystal down.'); }
   function handIn() { carrying = false; Object.assign(itemAt, ITEM_HOME); say('Handed in. Thank you, you may walk through the scanner.'); }
   function raiseAlarm() {
-    alarm = 0; closeConsole(); closeTalk(); if (document.exitPointerLock) document.exitPointerLock();
-    warn('⚠ ALARM · forbidden item detected · security is removing you'); siren();
+    alarm = 0; zapped = false; closeConsole(); closeTalk(); if (document.exitPointerLock) document.exitPointerLock();
+    warn('⚠ ALARM · forbidden item detected'); siren(1.6);
   }
   function toCell() {
-    alarm = -1; jail = 30; carrying = false; helped = asked = false; accessKey = ''; keyEl.classList.add('hidden'); Object.assign(itemAt, ITEM_HOME);
+    alarm = -1; jail = 30; wake = 4.2; player && player.reset(Math.PI); carrying = false; helped = asked = false; accessKey = ''; keyEl.classList.add('hidden'); Object.assign(itemAt, ITEM_HOME);
     Object.assign(me, { x: CELL.x, z: CELL.z, yaw: 0, pitch: 0.02 });
-    warn(''); flashEl.style.opacity = '0'; say('You are locked up. Your access pass has been cancelled.');
+    warn(''); flashEl.style.background = ''; flashEl.style.transition = 'opacity 1.4s ease'; flashEl.style.opacity = '0';
+    say('You come round in a cell. Your access pass has been cancelled.');
   }
   function release() {
     jail = -1; cellEl.classList.add('hidden'); warn('');
@@ -80,6 +83,53 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     asked = false; helped = true;
     if (b.dataset.r === '1') { jail /= 2; cellTalk('<p>Correct. Your time is cut in half.</p>'); } else cellTalk('<p>No. Your time stays as it is.</p>');
   });
+
+  // ----- you: third person, as in an open-world game, with the camera over your shoulder (V for your own eyes)
+  let player = null, third = true, camD = 3.2;
+  const handAt = new THREE.Vector3();
+  const tools = document.createElement('div'); tools.className = 'walk-tools';
+  tools.innerHTML = '<button type="button" data-view>View (V)</button><button type="button" data-look>My look</button>'; root.appendChild(tools);
+  const lookEl = document.createElement('div'); lookEl.className = 'walk-console walk-look hidden'; root.appendChild(lookEl);
+  const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+  function drawLook() {
+    const l = player.look, dots = (part, list) => list.map((c, i) => `<button class="dot${l[part] === i ? ' on' : ''}" data-${part}="${i}" style="background:${hex(c)}" aria-label="${part} ${i + 1}"></button>`).join('');
+    lookEl.innerHTML = `<div class="wc-head"><b>My look</b><button data-x aria-label="Close">×</button></div><p>Skin</p><div class="wc-go">${dots('skin', SKINS)}</div><p>Head</p><div class="wc-go">${HEADS.map((h) => `<button class="${l.head === h ? 'on' : ''}" data-head="${h}">${{ bald: 'Bald', hair: 'Short hair', cap: 'Cap' }[h]}</button>`).join('')}</div><p>Jacket</p><div class="wc-go">${dots('jacket', JACKETS)}</div>`;
+  }
+  const closeLook = () => lookEl.classList.add('hidden');
+  tools.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || !player) return; b.blur();
+    if ('view' in b.dataset) third = !third;
+    else if (lookEl.classList.contains('hidden')) { if (document.exitPointerLock) document.exitPointerLock(); third = true; drawLook(); lookEl.classList.remove('hidden'); } else closeLook();
+  });
+  lookEl.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset;
+    if ('x' in d) return closeLook();
+    if (d.skin !== undefined) player.set('skin', Number(d.skin)); else if (d.jacket !== undefined) player.set('jacket', Number(d.jacket)); else if (d.head) player.set('head', d.head);
+    drawLook();
+  });
+  // where the camera may be: inside the same rooms you can be in, so it never looks through a wall
+  function roomFor(x, z) {
+    if (jail >= 0) return x > -2.8 && x < 2.8 && z > -1.5 && z < 2.75;
+    if (Math.abs(x) < 12.1 && z > -7.9 && z < 10.05) return true;          // the lobby
+    if (Math.abs(x) < 1.6 && z >= 10.05 && z <= 11) return true;          // the doorway
+    if (Math.abs(x) < 2.35 && z > -24.5 && z <= -7.9) return true;        // the corridor
+    const d = Math.hypot(...rel(x, z));
+    if (d < 13.8) return true;                                            // the hall
+    return d > 14.6 && (z > 10.9 || Math.abs(x) > 12.8 || z < -23.4);     // outdoors
+  }
+  function placeCamera(dt) {
+    const jailed = jail >= 0, far = jailed ? 1.7 : 3.2, narrow = camera.aspect < 0.8;
+    const sy = Math.sin(me.yaw), cy = Math.cos(me.yaw), cp = Math.cos(me.pitch), sp = Math.sin(me.pitch);
+    // over the right shoulder, if there is room for that
+    let side = narrow ? 0.2 : 0.5;
+    if (!roomFor(me.x + cy * side, me.z - sy * side)) side = 0;
+    const px = me.x + cy * side, pz = me.z - sy * side;
+    let d = 0.3;
+    while (d < far && roomFor(px + sy * cp * (d + 0.25), pz + cy * cp * (d + 0.25))) d += 0.1;
+    camD = d < camD ? d : camD + (d - camD) * Math.min(1, dt * 5);   // come in at once, drift out gently
+    camera.position.set(px + sy * cp * camD, Math.max(0.35, Math.min(jailed ? 3.2 : 6, 1.72 - sp * camD)), pz + cy * cp * camD);
+  }
 
   // ---------------------------------------------------------------- where you may stand
   const R = (x, z, x0, x1, z0, z1, m) => x > x0 + m && x < x1 - m && z > z0 + m && z < z1 - m;   // inside a rectangle, kept m away from its edges
@@ -196,8 +246,10 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff3a3a, toneMapped: false })); beacon.position.set(9.5, 16.4, -3); scene.add(beacon);
     tick.push((t) => { beacon.visible = (t % 1.4) < 0.7; });
     // corridor
+    player = createPlayer(); scene.add(player.group);
     lobbyTech = createLobbyTech(); scene.add(lobbyTech.group);   // halo light, scanner arch, floor lanes, holograms, helper drone, window displays
     check = createCheckpoint(sign); scene.add(check.group);
+    zap = createZap(); scene.add(zap.group);
     prison = createPrison(sign);
     const sg2 = sign('LAB HALL  ▸', 'starships · portals · the time machine', 4.6, 0.9); sg2.position.set(0, 4.9, -7.32); sg2.rotation.y = 0; scene.add(sg2);
     // floor arrows leading the way
@@ -288,6 +340,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (e.target && /input|textarea/i.test(e.target.tagName)) return;
     keys[e.code] = true;
     if (e.code === 'KeyE') interact();
+    if (e.code === 'KeyV' && !e.repeat) third = !third;
     if (talking === 'ask' && /^(Digit|Numpad)[123]$/.test(e.code)) answer(Number(e.code.slice(-1)) - 1);
     if (e.code === 'Escape') close();
     if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
@@ -301,7 +354,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     else { const r = canvas.getBoundingClientRect(); at.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); }
     aim.setFromCamera(at, camera);
     const hit = aim.intersectObject(machine, true)[0];
-    if (!hit || hit.distance > 20) return;
+    if (!hit || hit.distance > 20 + (third ? camD : 0)) return;
     if (!powered) { say('Switch the lights on first: the switch is on the wall by the door.'); return; }
     if (document.exitPointerLock) document.exitPointerLock();
     for (const k in keys) keys[k] = false;
@@ -416,27 +469,51 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (keys.KeyW || keys.ArrowUp) fz -= 1; if (keys.KeyS || keys.ArrowDown) fz += 1; if (keys.KeyA) fx -= 1; if (keys.KeyD) fx += 1;
     if (keys.ArrowLeft) me.yaw += dt * 1.9; if (keys.ArrowRight) me.yaw -= dt * 1.9;
     if (stick) { fx += stick.dx; fz += stick.dy; }
-    if (warp >= 0 || alarm >= 0) { fx = fz = 0; }
+    if (warp >= 0 || alarm >= 0 || wake > 0) { fx = fz = 0; }
     const m = Math.hypot(fx, fz); if (m > 1) { fx /= m; fz /= m; }
     const sp = (keys.ShiftLeft || keys.ShiftRight ? 8.5 : 4.4) * dt, c = Math.cos(me.yaw), s = Math.sin(me.yaw);
+    const wasX = me.x, wasZ = me.z;
     const nx = me.x + (fx * c + fz * s) * sp, nz = me.z + (-fx * s + fz * c) * sp;
     if (ok(nx, nz)) { me.x = nx; me.z = nz; } else if (ok(nx, me.z)) me.x = nx; else if (ok(me.x, nz)) me.z = nz;
     if (m > 0.05) me.bob += dt * 9;
-    // the scanner catches the crystal; after the alarm you are shoved back out of the door and taken away
+    const movedX = m > 0 ? me.x - wasX : 0, movedZ = m > 0 ? me.z - wasZ : 0;
+    // the scanner catches the crystal: alarm, an electric shock, you collapse, and you come round in the cell
     if (carrying && alarm < 0 && jail < 0 && Math.abs(me.z - SCAN_Z) < 0.6 && Math.abs(me.x) < 2.3) raiseAlarm();
     if (alarm >= 0) {
       alarm += dt;
-      if (alarm > 1.5) { me.z += dt * 4.5; me.x *= 1 - dt * 3; flashEl.style.transition = 'none'; flashEl.style.background = '#000'; flashEl.style.opacity = String(Math.min(1, (alarm - 1.8) / 0.9)); }
-      if (alarm > 2.9) { flashEl.style.background = ''; toCell(); }
+      me.pitch += (-0.3 - me.pitch) * Math.min(1, dt * 3);
+      if (!zapped && alarm > 0.7) { zapped = true; warn('⚡ ELECTRIC SHOCK'); crackle(1.7); }
+      if (alarm > 3.8) { warn('You are unconscious…'); flashEl.style.transition = 'none'; flashEl.style.background = '#000'; flashEl.style.opacity = String(Math.min(1, (alarm - 3.8) / 1.3)); }
+      if (alarm > 5.4) toCell();
     }
+    // coming round: eyes open on the ceiling, then down at yourself, then ahead as you get up
+    if (wake > 0) { wake -= dt; me.pitch += ((wake > 3 ? 0.85 : wake > 1.4 ? -0.5 : 0) - me.pitch) * Math.min(1, dt * 2.4); if (wake <= 0) camD = 0.1; }
+    // the shock dies away while the legs give, so one movement runs into the next
+    const clamp = (v) => Math.max(0, Math.min(1, v));
+    const shock = alarm > 0.7 && alarm < 2.9 ? clamp((alarm - 0.7) / 0.15) * clamp((2.9 - alarm) / 0.7) : 0;
+    const down = alarm >= 0 ? clamp((alarm - 2.2) / 1.5) : clamp(wake / 2.4);
+    if (zap) zap.update(clock, alarm > 0.7 && alarm < 2.4, me.x, me.z);
     if (jail >= 0) { jail -= dt; if (jail <= 0) release(); }
     camera.position.set(me.x, EYE + Math.sin(me.bob) * 0.012 * Math.min(1, m), me.z);
     camera.rotation.set(me.pitch, me.yaw, 0);
-    if (alarm >= 0) { camera.position.x += (Math.random() - 0.5) * 0.07; camera.position.y += (Math.random() - 0.5) * 0.07; }
+    if (player) {
+      const home = jail >= 0 ? prison.scene : scene;
+      if (player.group.parent !== home) home.add(player.group);
+      // being thrown out walks you backwards while you still face the lab
+      player.update(dt, clock, me.x, me.z, alarm >= 0 ? 0 : movedX, alarm >= 0 ? 0 : movedZ, me.yaw + Math.PI, carrying, shock, down);
+      // the shock is always shown from outside; coming round in the cell is always through your own eyes
+      const waking = jail >= 0 && wake > 0, seen = !waking && (third || alarm >= 0);
+      if (seen) placeCamera(dt);
+      player.head(!waking);
+      if (waking) player.eyes(camera.position, down);
+      if (shock && !calm()) { camera.position.x += (Math.random() - 0.5) * 0.05 * shock; camera.position.y += (Math.random() - 0.5) * 0.05 * shock; }
+      player.group.visible = waking || (seen && camD > 0.75);   // backed against a wall: do not fill the screen with your own head
+    }
+    if (!(jail >= 0 && wake > 0)) camera.position.y -= (EYE - 0.35) * down * down * (3 - 2 * down);   // seen through your own eyes, you go down with the body
     alertEl.classList.toggle('flash', alarm >= 0 && Math.sin(clock * 14) > 0);
     if (check) {   // the crystal: in its crater, or in your hand
       const it = check.item;
-      if (carrying) { it.position.copy(hold.set(camera.aspect < 0.8 ? 0.2 : 0.42, -0.34, -0.85).applyQuaternion(camera.quaternion).add(camera.position)); it.scale.setScalar(0.42); }
+      if (carrying) { if (!(third && player && player.hand(it.position))) it.position.copy(hold.set(camera.aspect < 0.8 ? 0.2 : 0.42, -0.34, -0.85).applyQuaternion(camera.quaternion).add(camera.position)); it.scale.setScalar(third ? 0.36 : 0.42); }
       else { it.position.set(itemAt.x, 0.55 + 0.08 * Math.sin(clock * 2), itemAt.z); it.scale.setScalar(1); }
       check.gem.rotation.y = clock * 1.4; check.halo.scale.setScalar(1 + 0.12 * Math.sin(clock * 4)); check.halo.visible = !carrying;
       check.tag.visible = !carrying && itemAt.x === ITEM_HOME.x && itemAt.z === ITEM_HOME.z; check.tag.lookAt(camera.position.x, check.tag.position.y, camera.position.z);
@@ -489,7 +566,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     root.classList.remove('hidden');
     if (!built) build();
     closeConsole(); closeTalk(); Object.assign(me, { x: 0, z: 27, yaw: 0, pitch: -0.03 }); placeName = '';
-    carrying = false; alarm = jail = -1; Object.assign(itemAt, ITEM_HOME); warn(''); cellEl.classList.add('hidden'); flashEl.style.background = '';
+    carrying = false; alarm = jail = -1; wake = 0; camD = 3.2; player && player.reset(Math.PI); closeLook(); Object.assign(itemAt, ITEM_HOME); warn(''); cellEl.classList.add('hidden'); flashEl.style.background = '';
     resize(); running = true; last = performance.now(); requestAnimationFrame(frame);
     // arriving: the machine drops you on the road in front of the lab, in a fading flash of light
     flashEl.style.transition = 'none'; flashEl.style.opacity = '1'; void flashEl.offsetWidth; flashEl.style.transition = 'opacity 1.6s ease'; flashEl.style.opacity = '0';
@@ -497,5 +574,5 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   }
   function close() { running = false; closeConsole(); closeTalk(); warp = -1; warpAct = null; flashEl.style.opacity = '0'; powered = false; pw = 0; if (camera) { camera.fov = 72; camera.updateProjectionMatrix(); } root.classList.add('hidden'); if (document.exitPointerLock) document.exitPointerLock(); for (const k in keys) keys[k] = false; stick = look = null; }
   document.addEventListener('timemachine:jump', () => { if (running) close(); });
-  return { open, close, isOpen: () => running, me, state: () => ({ carrying, alarm, jail, accessKey }) };   // me, state: for tests
+  return { open, close, isOpen: () => running, me, state: () => ({ carrying, alarm, jail, wake, accessKey, third, camD }) };   // me, state: for tests
 }
