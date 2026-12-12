@@ -57,6 +57,13 @@ export function createLab(parent, opts = {}) {   // opts.door: leave a doorway i
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, r = add(new THREE.CylinderGeometry(0.035, 0.035, 5, 6), steel, -2.5, Math.cos(a) * 1.46, Math.sin(a) * 1.46, ship); r.rotation.z = Math.PI / 2; }
   add(new THREE.CylinderGeometry(1.1, 1.5, 0.9, 24, 1, true), holo(0x6ff2ff, 0.3), -5.5, 0, 0, ship).rotation.z = Math.PI / 2;
   for (const s of [-1, 1]) { const w = add(new THREE.BoxGeometry(2.6, 0.12, 1.6), white, 1.4, -0.35, s * 2.1, ship); w.rotation.y = s * 0.35; }
+  for (const s of [-1, 1]) {   // lit windows and light lines along the finished hull, and twin engines
+    for (let i = 0; i < 9; i++) add(new THREE.BoxGeometry(0.26, 0.17, 0.05), cyan, 0.7 + i * 0.47, 0.42, s * 1.45, ship).rotation.x = -s * 0.29;
+    add(new THREE.BoxGeometry(4.7, 0.05, 0.04), cyan, 2.6, -0.3, s * 1.475, ship); add(new THREE.BoxGeometry(4.7, 0.09, 0.04), orange, 2.6, -0.5, s * 1.42, ship);
+    add(new THREE.CylinderGeometry(0.34, 0.5, 1.3, 20, 1, true), dark, -4.6, -0.6, s * 0.75, ship).rotation.z = Math.PI / 2;
+    add(new THREE.TorusGeometry(0.47, 0.06, 8, 24), orange, -5.25, -0.6, s * 0.75, ship).rotation.y = Math.PI / 2;
+    add(new THREE.BoxGeometry(2.7, 0.04, 0.06), cyan, 1.4, -0.28, s * 2.88, ship).rotation.y = s * 0.35;
+  }
   const scan = add(new THREE.TorusGeometry(1.7, 0.04, 6, 40), cyan, 0, 0, 0, ship); scan.rotation.y = Math.PI / 2;
   live.push((t) => { scan.position.x = -5.4 + ((t * 1.1) % 1) * 11.8; });
   const flame = add(new THREE.ConeGeometry(0.9, 2.4, 20, 1, true), holo(0x6ad8ff, 0.5, false), 7.4, 0, 0, ship); flame.visible = false;
@@ -71,10 +78,20 @@ export function createLab(parent, opts = {}) {   // opts.door: leave a doorway i
   const portal = new THREE.Group(); portal.position.set(7.6, 3.6, -8.6); portal.rotation.y = -0.5; g.add(portal);
   add(new THREE.TorusGeometry(2.7, 0.22, 14, 64, Math.PI * 1.55), gold, 0, 0, 0, portal);
   const ghost = add(new THREE.TorusGeometry(2.7, 0.22, 14, 40, Math.PI * 0.45), holo(0x6ff2ff, 0.55), 0, 0, 0, portal); ghost.rotation.z = Math.PI * 1.55;
-  const core = add(new THREE.CircleGeometry(2.4, 48), holo(0x8fe0ff, 0.22, false), 0, 0, 0, portal);
+  const vortex = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 } },
+    vertexShader: 'varying vec2 vP; void main() { vP = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uT; varying vec2 vP;
+      void main() {
+        float r = length(vP), a = atan(vP.y, vP.x);
+        float arms = pow(0.5 + 0.5 * sin(a * 3.0 + r * 13.0 - uT * 3.2), 3.0), fine = pow(0.5 + 0.5 * sin(a * 7.0 - r * 21.0 + uT * 5.0), 5.0);
+        float fade = smoothstep(1.0, 0.72, r);
+        vec3 col = mix(vec3(0.1, 0.35, 0.9), vec3(0.45, 0.95, 1.0), arms) * (0.2 + 0.8 * arms + 0.5 * fine) + vec3(1.0, 0.95, 0.85) * smoothstep(0.34, 0.0, r);
+        gl_FragColor = vec4(col, fade * 0.85);
+      }` });
+  add(new THREE.CircleGeometry(2.1, 64), vortex, 0, 0, 0, portal);
   add(new THREE.TorusGeometry(2.1, 0.05, 6, 64), cyan, 0, 0, 0, portal);
   for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(0.3, 4.3 + i * 0.3, 0.3), steel, 0, -2.4 - i * 0.2, -0.9 + i * 0.9, portal);
-  live.push((t) => { ghost.material.opacity = 0.25 + 0.3 * Math.abs(Math.sin(t * 1.4)); core.material.opacity = 0.14 + 0.1 * Math.sin(t * 2); portal.rotation.z = 0.04 * Math.sin(t * 0.5); });
+  live.push((t) => { ghost.material.opacity = 0.25 + 0.3 * Math.abs(Math.sin(t * 1.4)); vortex.uniforms.uT.value = t; portal.rotation.z = 0.04 * Math.sin(t * 0.5); });
   arm(10.8, -5.0, -0.9, 1.1, 1); arm(4.4, -6.2, 0.7, 1.0, 3);
 
   // ----- conveyor belts with parts riding along them

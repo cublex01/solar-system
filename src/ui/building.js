@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createLab } from './lab.js';
 import { createLightPanel } from './lightpanel.js';
+import { createHallTech } from './halltech.js';
 
 const HALL = { x: 0, z: -36 };
 const EYE = 1.7;
@@ -22,7 +23,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const tick = [];     // things that animate: (t, dt) => void
   let lab = null, machine = null, doorL, doorR, doorK = 0, placeName = '';
   const machineParts = { spinX: [], spinZ: [] };
-  let hallGlowM = null, powered = false, pw = 0, consoleOpen = false, year = 0, warp = -1, warpAct = null, hl, hl2, emer, domeMat, lightPanel, hint = '', hintT = 0;
+  let hallGlowM = null, powered = false, pw = 0, consoleOpen = false, year = 0, warp = -1, warpAct = null, hl, hl2, emer, domeMat, lightPanel, hallTech, hint = '', hintT = 0;
   const SW = { x: HALL.x + 4.6, z: HALL.z + 12.75 };
   // reception: the officer asks one question before handing over the access key that opens the gate to the corridor (kept until the page reloads)
   const DESK = { x: -6.5, z: -3.9 };
@@ -162,6 +163,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     hl2 = new THREE.PointLight(0xffd8a0, 5, 30, 1.4); hl2.position.set(0, 4, 9); hall.add(hl2);
     emer = new THREE.PointLight(0xff3a3a, 4, 22, 1.5); emer.position.set(0, 6, 7); hall.add(emer);
     lab = createLab(hall, { door: true, floor: false }); lab.group.visible = false;   // the workshop wakes up when somebody turns the lights on
+    hallTech = createHallTech(); hall.add(hallTech.group);
     // the light control on the hall wall by the door
     lightPanel = createLightPanel(); lightPanel.group.position.set(4.5, 1.65, 12.5); lightPanel.group.lookAt(0, 1.65, 0); hall.add(lightPanel.group);
     const sg3 = sign('TIME MACHINE', 'switch the lights on first →', 3.6, 0.8); sg3.position.set(0, 7.8, 13.4); sg3.rotation.y = Math.PI; hall.add(sg3);
@@ -362,6 +364,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     }
     tick.forEach((f) => f(clock, dt));
     if (lab) lab.update(dt, 0.55 + 0.25 * Math.sin(clock * 0.5));
+    if (hallTech) hallTech.update(clock, dt, pw, spool);
     for (const o of machineParts.spinX) o.rotation.x += dt * (1 + 24 * spool); for (const o of machineParts.spinZ) o.rotation.z += dt * (0.4 + 6 * spool);
     const p = where(); if (p !== placeName) { placeName = p; placeEl.textContent = p === 'Outside, in the desert' && me.z > 14 ? 'Walk forward (W) to the glowing door' : p; }
     const atSwitch = nearSwitch(), atMachine = nearMachine();
