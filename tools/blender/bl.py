@@ -107,10 +107,12 @@ def empty(name, loc, parent=None):
     return o
 
 def export(path, morph=False):
-    import os
+    import os, sys
     os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_active_scene=True, export_apply=True, export_yup=True, export_cameras=False, export_lights=False, export_morph=morph, export_morph_normal=False, export_morph_tangent=False, export_animations=False)
-    print('wrote', path, os.path.getsize(path))
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+    import shrink
+    print('wrote', path, os.path.getsize(path), 'small copy', shrink.pack(path)[1])
 
 
 def turned_y(name, profile, m, at=(0, 0, 0), seg=32, squash=(1, 1), smooth=True, parent=None):

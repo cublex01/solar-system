@@ -2,7 +2,7 @@
 // through sliding doors into a lobby where an officer checks you and hands you an access key, through the locked gate, down a corridor and into the round futuristic lab hall where the time machine stands.
 // First person: WASD / arrows to walk, Shift to run, drag or mouse to look, E (or tap the prompt) to use the time machine. Phones: left side walks, the rest looks.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from '../world/glb.js';
 import { createLab } from './lab.js';
 import { createLightPanel } from './lightpanel.js';
 import { createHallTech } from './halltech.js';
@@ -345,13 +345,13 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       Floor: std({ ...real.floor, roughness: 0.95, metalness: 0.18 }), HallSteel: std({ ...real.metal, color: 0x8c9aac, metalness: 0.85, roughness: 0.75 }),
       HallFloor: std({ ...real.floor, color: 0x35465c, metalness: 0.45, roughness: 0.9 }), Glow: glowM(0x6ff2ff), Warm: glowM(0xffa040), Lamp: glowM(0xf2fbff), HallGlow: hallGlowM,
     };
-    new GLTFLoader().load('models/lab.glb', (gltf) => {
+    loadModel('models/lab.glb', (gltf) => {
       gltf.scene.traverse((o) => { if (o.isMesh && skins[o.material.name]) o.material = skins[o.material.name]; });
       gltf.scene.position.y = 0.012;   // a hair above the sand
       scene.add(gltf.scene);
     }, undefined, (err) => console.warn('The lab building model could not be loaded.', err));
 
-    new GLTFLoader().load('models/lab-officer.glb', (gltf) => {
+    loadModel('models/lab-officer.glb', (gltf) => {
       const officer = gltf.scene; officer.position.set(DESK.x, 0.012, DESK.z - 0.82); scene.add(officer);
       officerHead = officer.getObjectByName('HeadPivot');
       officerArm = officer.getObjectByName('ReachArm'); officerGrip = officer.getObjectByName('ReachHand');
@@ -368,7 +368,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       return { g, sx };
     }) };
 
-    new GLTFLoader().load('models/time-machine.glb', (gltf) => {
+    loadModel('models/time-machine.glb', (gltf) => {
       try {
         machine = gltf.scene; machine.position.set(1, 0, 0);
         machine.traverse((o) => { if (/^SpinX/.test(o.name)) machineParts.spinX.push(o); if (/^SpinZ/.test(o.name)) machineParts.spinZ.push(o); if (o.isMesh && o.material && o.material.name === 'Plasma') o.material.toneMapped = false; });

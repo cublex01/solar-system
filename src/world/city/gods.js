@@ -5,7 +5,7 @@
 // drawn in code, in a fine form for close by and a light one for far off.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from '../glb.js';
 import { TAU, V, lerp, soft, clamp, chance, once, city, canvasTexture, halo, SMALL } from './kit.js';
 import { buildThrone, DAIS } from './thrones.js';
 
@@ -632,7 +632,7 @@ function adopt(scene) {
   return geo;
 }
 for (const name of ['god1', 'god2', 'god3', 'goddess1', 'goddess2', 'goddess3', 'sage', 'eagle']) {
-  for (const [into, tail] of [[MODELLED, ''], [FAR, '-far']]) new GLTFLoader().load(`models/citizen-${name}${tail}.glb`, (gltf) => { try { into[name] = adopt(gltf.scene); } catch (e) { console.warn('citizen model', name, e); } }, undefined, () => {});
+  for (const [into, tail] of [[MODELLED, ''], [FAR, '-far']]) loadModel(`models/citizen-${name}${tail}.glb`, (gltf) => { try { into[name] = adopt(gltf.scene); } catch (e) { console.warn('citizen model', name, e); } }, undefined, () => {});
 }
 // level: 0 fine, 1 light, 2 sketch
 const figure = (name, level) => once(`god-${name}-${level}`, () => {

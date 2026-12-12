@@ -2,7 +2,7 @@
 // cabs, magnet trains and glass domes. One unit is one metre. Everything is drawn in code.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from '../glb.js';
 
 export const TAU = Math.PI * 2;
 export const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, soft = THREE.MathUtils.smoothstep;
@@ -450,7 +450,7 @@ function foliage(rx, ry, y, count, size, seed) {
 // trees modelled in Blender (tools/blender/make_trees.py): real limbs and a crown of leaf sprays; they replace the drawn ones once loaded
 const MODELLED = {};
 for (const kind of ['round', 'tall', 'bush']) {
-  new GLTFLoader().load(`models/tree-${kind}.glb`, (gltf) => {
+  loadModel(`models/tree-${kind}.glb`, (gltf) => {
     gltf.scene.updateMatrixWorld(true);
     const bark = [], leaf = [];
     gltf.scene.traverse((m) => {

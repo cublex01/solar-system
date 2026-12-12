@@ -3,7 +3,7 @@
 // circle the field and land again. Every craft is shaped from what witnesses described (see data/ufos.js); Nibiru and
 // its airport are imaginary, and none of these craft has been shown to be an alien craft.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from '../glb.js';
 import { TAU, V, soft, chance, rough, site, shapes, matte, lamp, halo, city, once, BOX as BOXG, groundMaterial, terrain, traffic, maglev, dome, SMALL } from './kit.js';
 import { people } from './gods.js';
 import { MODELS, tag, tagText, tapArea } from './ufos.js';
@@ -397,7 +397,7 @@ function aliens(group, picks, ticks, X, Z) {
     // a figure modelled in Blender (tools/blender/make_people.py) when it loads; the picture-built one stays if it cannot
     const fig = photoFigure(SHEETS[file] || `textures/aliens/${file}.webp`, tall); fig.position.set(x, 1.5, z); group.add(fig); figures.push(fig);
     fig.userData.full = !!SHEETS[file];
-    new GLTFLoader().load(`models/alien-${file}.glb`, (gltf) => {
+    loadModel(`models/alien-${file}.glb`, (gltf) => {
       const solid = new THREE.Group(); solid.position.copy(fig.position); solid.userData.full = true;
       gltf.scene.scale.setScalar(tall / MODEL_HEIGHT[file]);
       gltf.scene.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });

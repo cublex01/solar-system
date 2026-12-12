@@ -2,7 +2,7 @@
 // searchlights, two landing pads with ships hovering over them, patrol drones, an aurora and a ringed planet.
 // update(t, me) animates it; solids lists what a walker cannot pass through, as [x, z, radius].
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from '../world/glb.js';
 
 const CYAN = 0x5ff4ff, AMBER = 0xffa040;
 const PADS = [[-25, 30], [25, 30]];
@@ -77,7 +77,6 @@ export function createOutside() {
   });
 
   // ----- landing pads, each with a ship hovering over it
-  const loader = new GLTFLoader();
   PADS.forEach(([x, z], i) => {
     add(new THREE.CylinderGeometry(6.2, 6.8, 0.5, 8), dark, x, 0.25, z);
     for (const [r0, r1, m] of [[5.4, 5.65, cyan], [3.2, 3.32, amber], [1.1, 1.3, cyan]]) flat(add(new THREE.RingGeometry(r0, r1, 8), m, x, 0.52, z));
@@ -85,7 +84,7 @@ export function createOutside() {
     const up = new THREE.PointLight(0xcfeeff, 34, 18, 1.4); up.position.set(x, 8, z + 4); group.add(up);   // lights the ship so its plating shows
     const lift = [0, 1, 2].map(() => flat(add(new THREE.RingGeometry(2.3, 2.45, 48), air(CYAN, 0.6), x, 0.7, z)));
     const ship = new THREE.Group(); ship.position.set(x, 4, z); ship.rotation.y = i ? -0.7 : 0.7; group.add(ship);
-    loader.load(i ? 'models/ship-courier.glb' : 'models/ship-cruiser.glb', (gltf) => {
+    loadModel(i ? 'models/ship-courier.glb' : 'models/ship-cruiser.glb', (gltf) => {
       const model = gltf.scene, size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()), k = 10 / Math.max(size.x, size.y, size.z);
       model.scale.setScalar(k); model.position.copy(new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3())).negate(); ship.add(model);
     }, undefined, () => {});

@@ -1,7 +1,7 @@
 // You in the walk-in lab: the person the camera follows (models/player.glb, built by tools/blender/make_player.py),
 // with a walk and run made here by swinging its joints, and a look you can change (skin, hair, jacket).
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from '../world/glb.js';
 
 export const SKINS = [0xf1c7a5, 0xd8a178, 0xb27a52, 0x8d5a3b, 0x6b4128, 0x472a1a];
 export const JACKETS = [0x252a33, 0x1f3a5f, 0x5c1f26, 0x2f4a33, 0xb5651d, 0xd9d9d4];
@@ -23,7 +23,7 @@ export function createPlayer() {
     if (joints.Hair) joints.Hair.visible = look.head === 'hair';
     if (joints.Cap) joints.Cap.visible = look.head === 'cap';
   }
-  new GLTFLoader().load('models/player.glb', (gltf) => {
+  loadModel('models/player.glb', (gltf) => {
     gltf.scene.traverse((o) => {
       if (o.name) joints[o.name] = o;
       if (o.isMesh && o.material) mats[o.material.name] = o.material;

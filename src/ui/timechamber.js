@@ -9,7 +9,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from '../world/glb.js';
 import { WIKI } from '../data/wiki.js';
 import { createLab } from './lab.js';
 import { createRoomTech } from './features.js';
@@ -284,7 +284,7 @@ export function createChamber(ctx) {
     }, { passive: false });
     addEventListener('resize', () => open_ && resize());
     resize();
-    new GLTFLoader().load('models/time-machine.glb', (gltf) => { try { useModel(gltf); } catch (e) { console.warn('The time machine model could not be used; keeping the built-in machine.', e); } }, undefined, () => {});
+    loadModel('models/time-machine.glb', (gltf) => { try { useModel(gltf); } catch (e) { console.warn('The time machine model could not be used; keeping the built-in machine.', e); } }, undefined, () => {});
   }
   let open_ = false;
 

@@ -5,7 +5,7 @@
 // costs very little to draw.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from './glb.js';
 
 // ---------- surfaces ----------
 // hull plating painted in code: uneven panels, dark seams, rivets, vents and streaks of wear
@@ -370,12 +370,11 @@ const SHAPES = {
 // hulls built in Blender (tools/blender/make_ships.py); ships made before one arrives keep the hull drawn in code
 const MODELS = {};
 export function loadShipModels() {
-  const loader = new GLTFLoader();
   for (const key of ['cruiser', 'shuttle', 'courier', 'freighter', 'clipper']) {
-    loader.load(`models/ship-${key}.glb`, (gltf) => { MODELS[key] = gltf.scene; }, undefined, () => {});
+    loadModel(`models/ship-${key}.glb`, (gltf) => { MODELS[key] = gltf.scene; }, undefined, () => {});
   }
   for (const key of ['hub', 'tip', 'yard', 'ark', 'gate', 'ziggurat']) { // the stations (tools/blender/make_stations.py)
-    loader.load(`models/station-${key}.glb`, (gltf) => { MODELS[key] = gltf.scene; }, undefined, () => {});
+    loadModel(`models/station-${key}.glb`, (gltf) => { MODELS[key] = gltf.scene; }, undefined, () => {});
   }
 }
 
