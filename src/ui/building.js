@@ -7,6 +7,7 @@ import { createLab } from './lab.js';
 import { createLightPanel } from './lightpanel.js';
 import { createHallTech } from './halltech.js';
 import { createOutside } from './outside.js';
+import { createLobbyTech } from './features.js';
 
 const HALL = { x: 0, z: -36 };
 const EYE = 1.7;
@@ -24,7 +25,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const tick = [];     // things that animate: (t, dt) => void
   let lab = null, machine = null, doorL, doorR, doorK = 0, placeName = '';
   const machineParts = { spinX: [], spinZ: [] };
-  let hallGlowM = null, powered = false, pw = 0, consoleOpen = false, year = 0, warp = -1, warpAct = null, hl, hl2, emer, domeMat, lightPanel, hallTech, outside, hint = '', hintT = 0;
+  let hallGlowM = null, powered = false, pw = 0, consoleOpen = false, year = 0, warp = -1, warpAct = null, hl, hl2, emer, domeMat, lightPanel, hallTech, outside, lobbyTech, hint = '', hintT = 0;
   const SW = { x: HALL.x + 4.6, z: HALL.z + 12.75 };
   // reception: the officer asks one question before handing over the access key that opens the gate to the corridor (kept until the page reloads)
   const DESK = { x: -6.5, z: -3.9 };
@@ -53,6 +54,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   }
   function ok(x, z) {
     if (!accessKey && z < -6.6 && z > -25 && Math.abs(x) < 3) return false;           // the gate to the corridor is locked
+    if (lobbyTech && lobbyTech.solids.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r)) return false;
     if (R(x, z, -12.3, 12.3, -8, 10, 0.4)) return !(Math.abs(x - 5) < 1.1 && Math.abs(z) < 1.1) && !R(x, z, -9.5, -3.5, -5.6, -3.4, -0.2);   // the lobby (minus the globe and the desk)
     if (R(x, z, -1.8, 1.8, 9, 11.6, 0.4)) return true;                                  // the doorway
     if (R(x, z, -2.6, 2.6, -25, -6, 0.4)) return true;                                // the corridor
@@ -132,7 +134,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff3a3a, toneMapped: false })); beacon.position.set(9.5, 16.4, -3); scene.add(beacon);
     tick.push((t) => { beacon.visible = (t % 1.4) < 0.7; });
     // corridor
-    for (let z = -9; z > -24; z -= 3) { for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.7), new THREE.MeshBasicMaterial({ color: (z / 3) % 2 ? 0xffa040 : 0x6ff2ff, transparent: true, opacity: 0.55, toneMapped: false })); w.position.set(sx * 2.57, 2, z - 1.5); w.rotation.y = -sx * Math.PI / 2; scene.add(w); } }
+    lobbyTech = createLobbyTech(); scene.add(lobbyTech.group);   // halo light, scanner arch, floor lanes, holograms, helper drone, window displays
     const sg2 = sign('LAB HALL  ▸', 'starships · portals · the time machine', 4.6, 0.9); sg2.position.set(0, 4.9, -7.32); sg2.rotation.y = 0; scene.add(sg2);
     // floor arrows leading the way
     for (let z = 8; z > -22; z -= 3) { const a = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0.7), new THREE.Vector2(0.55, 0), new THREE.Vector2(0.28, 0), new THREE.Vector2(0, 0.32), new THREE.Vector2(-0.28, 0), new THREE.Vector2(-0.55, 0)])), new THREE.MeshBasicMaterial({ color: 0x6ff2ff, toneMapped: false, transparent: true, opacity: 0.8 })); a.rotation.x = -Math.PI / 2; a.position.set(0, 0.03, z); scene.add(a); tick.push((t) => { a.material.opacity = 0.35 + 0.55 * Math.max(0, Math.sin(t * 4 - z * 0.5)); }); }
@@ -364,6 +366,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       for (const { g, sx } of gate.leaves) { g.scale.x = 1 - 0.97 * gateK; g.position.x = sx * (1.27 + 1.27 * gateK); }
     }
     if (outside) outside.update(clock);
+    if (lobbyTech) lobbyTech.update(clock, dt, me);
     tick.forEach((f) => f(clock, dt));
     if (lab) lab.update(dt, 0.55 + 0.25 * Math.sin(clock * 0.5));
     if (hallTech) hallTech.update(clock, dt, pw, spool);

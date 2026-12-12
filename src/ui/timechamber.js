@@ -12,6 +12,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { WIKI } from '../data/wiki.js';
 import { createLab } from './lab.js';
+import { createRoomTech } from './features.js';
 
 const ARC = Math.PI * 1.7; // how far round the wheel the whole of time goes
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -62,7 +63,7 @@ export function createChamber(ctx) {
   let year = NOW, pos = posOf(NOW), built = false, openState = false, raf = 0, selected = null;
   let energy = 0, wheelRot = 0, wheelTarget = 0, lastPos = pos, shownKey = '', shown = null, lever = [0, 0], leverGo = [-1, -1];
   let fx = null, hubCtx, hubTex, hubMesh, zoomK = 1, gyros = null, numShown = false, plateMat, faceMesh, procParts, composer, bloom, field, renderer, scene, camera, controls, rig, wheel, crystal, light, stars, starPos, ring, readout, readCtx, readTex, screenCv, screenCtx, screenTex;
-  let labFx = null, descent = 0, descOff = 0, cave = null, caveMats = [], spinX = [], plasmaMats = [], flame = null, flameLight = null, warpT = -1, warpK = 0, flash = null, curPic = null, hits = [], wheelRim, dialDrag = null, picTimer = 0, picToken = 0, staticUntil = 0, clock = 0;
+  let roomTech = null, labFx = null, descent = 0, descOff = 0, cave = null, caveMats = [], spinX = [], plasmaMats = [], flame = null, flameLight = null, warpT = -1, warpK = 0, flash = null, curPic = null, hits = [], wheelRim, dialDrag = null, picTimer = 0, picToken = 0, staticUntil = 0, clock = 0;
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
 
   // ----- the page around the machine
@@ -141,7 +142,9 @@ export function createChamber(ctx) {
     const lampRing2 = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.16, 8, 48), ringM); lampRing2.rotation.x = Math.PI / 2; lampRing2.position.y = 9.6; cave.add(lampRing2);
     const lampL = new THREE.PointLight(0xe6f4ff, 40, 44, 1.2); lampL.position.set(0, 8.2, 0); cave.add(lampL);
     for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.78, pl = new THREE.PointLight(0xdff0ff, 14, 26, 1.4); pl.position.set(Math.cos(a) * 8, 7.5, Math.sin(a) * 8); cave.add(pl); }
-    try { labFx = createLab(scene); } catch (err) { console.warn('The workshop could not be built.', err); }   // the busy futuristic workshop round the machine
+    try { labFx = createLab(scene, { crate: false }); } catch (err) { console.warn('The workshop could not be built.', err); }   // the busy futuristic workshop round the machine
+
+    try { roomTech = createRoomTech(); scene.add(roomTech.group); } catch (err) { console.warn('The room fittings could not be built.', err); }
 
     const brass = new THREE.MeshStandardMaterial({ color: 0x1b2638, metalness: 0.95, roughness: 0.28 });
     const neon = new THREE.MeshStandardMaterial({ color: 0x35e6ff, emissive: 0x35e6ff, emissiveIntensity: 0.9, roughness: 0.4 });
@@ -563,6 +566,7 @@ export function createChamber(ctx) {
     if (flame) { flame.material.uniforms.uTime.value = clock; flame.material.uniforms.uK.value = 0.18 + energy * 0.7 + warpE; flame.scale.set(1.2 + energy * 3.2 + warpE * 11, 1 + warpE * 0.9, 1 + warpE * 0.9); flameLight.intensity = 2 + energy * 9 + warpE * 25; }
     if (warpT >= 0) warpFrame(dt, wp);
     if (labFx) { labFx.group.visible = wp < 0.55; if (labFx.group.visible) labFx.update(dt, energy); }
+    if (roomTech) { roomTech.group.visible = wp < 0.55; if (roomTech.group.visible) roomTech.update(dt, energy); }
     if (cave) { const fade = 1 - Math.min(1, wp * 1.6); cave.visible = fade > 0.02; caveMats.forEach((m) => { m.transparent = fade < 1; m.opacity = fade; }); }
     crystal.rotation.y += dt * (0.6 + energy * 9); crystal.rotation.x = Math.sin(clock * 0.7) * 0.2;
     crystal.material.emissiveIntensity = 0.7 + energy * 1.6 + Math.sin(clock * 3) * 0.1;

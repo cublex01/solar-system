@@ -118,7 +118,7 @@ export function createHallTech() {
   function update(t, dt, power, spool = 0) {
     group.visible = power > 0.04;
     if (!group.visible) return;
-    clock += dt * (1 + spool * 3);   // everything hurries when the machine spools up
+    clock += Math.max(0, dt) * (1 + spool * 3);   // everything hurries when the machine spools up
     if (Math.abs(power - shown) > 0.002) { shown = power; for (const [m, o] of faded) m.opacity = o * power; }
     for (const p of planets) { const a = p.a + clock * p.speed * 0.5; p.p.position.set(Math.cos(a) * p.r, 0, -Math.sin(a) * p.r); }
     orrery.rotation.x = 0.16; orrery.rotation.y = clock * 0.04;

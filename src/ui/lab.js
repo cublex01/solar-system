@@ -129,6 +129,7 @@ export function createLab(parent, opts = {}) {   // opts.door: leave a doorway i
   const trolley = new THREE.Group(); bridge.add(trolley); add(new THREE.BoxGeometry(1.2, 0.6, 1.0), dark, 0, -0.5, 0, trolley);
   const rope = add(new THREE.CylinderGeometry(0.03, 0.03, 1, 6), steel, 0, 0, 0, trolley), crate = new THREE.Group(); trolley.add(crate);
   add(new THREE.BoxGeometry(1.1, 0.8, 1.1), gold, 0, -0.4, 0, crate); add(new THREE.BoxGeometry(1.14, 0.1, 1.14), cyan, 0, -0.4, 0, crate); add(new THREE.TorusGeometry(0.2, 0.04, 6, 14), steel, 0, 0.1, 0, crate);
+  if (opts.crate === false) { crate.visible = false; rope.visible = false; }   // where it would swing in front of a screen
   live.push((t, dt, e) => { bridge.position.z = -6 + Math.sin(t * 0.22 * (1 + e)) * 5; trolley.position.x = Math.sin(t * 0.31 * (1 + e) + 1) * 8; const drop = 2.4 + 1.6 * Math.sin(t * 0.5); crate.position.y = -1.3 - drop; rope.scale.y = drop + 1.0; rope.position.y = -1.0 - drop / 2 + 0.2; });
 
   // ----- energy columns round the wall, with light rings rising up them
