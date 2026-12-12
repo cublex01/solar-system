@@ -7,7 +7,7 @@ import { people, greatGod } from './gods.js';
 
 const pickFrom = (r) => (list) => list[Math.floor(r() * list.length)];
 const ring = (parent, rad, tube, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.TorusGeometry(rad, tube, 8, Math.max(48, Math.round(rad * 2))).rotateX(Math.PI / 2), mat); m.position.set(x, y, z); parent.add(m); return m; };
-const people_ = (at, list) => at.ticks.push(people(at.group, list));
+const people_ = (at, list) => { at.group.userData.blocked = at.walls.hit; at.ticks.push(people(at.group, list)); };
 // a few more along the way ahead of where visitors arrive (z), keeping to its sides
 const walkersNear = (r, z, n) => Array.from({ length: n }, (_, i) => { const x = (i % 2 ? 1 : -1) * (2.4 + r() * 4.6), from = z - 12 - r() * 46; return [x, from, x + (r() - 0.5) * 2, from - 8 - r() * 16, 0.08]; });
 // walkers going round a circle in short straight pieces

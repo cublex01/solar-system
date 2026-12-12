@@ -493,6 +493,7 @@ export function buildCapital({ sky }) {
   for (let i = 0; i < 400 && walks.length < 90; i++) { const a = r() * TAU, d = 80 + r() * 66, x = Math.sin(a) * d, z = Math.cos(a) * d, len = 10 + r() * 24; walk(x, z, x + Math.cos(a) * len, z - Math.sin(a) * len); }
   for (let i = 0; i < 80 && walks.length < 122; i++) { const x = -12 + r() * 24, z = 128 + r() * 190; walk(x, z, x + (r() - 0.5) * 3, z + 14 + r() * 26); }
   for (let i = 0; i < 200 && walks.length < 170; i++) { const a = r() * TAU, d = 215 + r() * 4, x = Math.sin(a) * d, z = Math.cos(a) * d; walk(x, z, x + Math.cos(a) * 18, z - Math.sin(a) * 18); }
+  group.userData.blocked = walls.hit; // where nobody may step aside to
   ticks.push(people(group, walks));
 
   // ---------- the sky elevator on the horizon and starships ----------

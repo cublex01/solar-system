@@ -652,7 +652,7 @@ export function people(parent, paths, COMMON = CROWD, SHARE = CROWD_SHARE) {
     let k = r(), kind = 0;
     while (kind < COMMON.length - 1 && k > SHARE[kind]) k -= SHARE[kind++];
     const stands = p[5] || r() < 0.14;
-    return { p, kind, len: Math.hypot(p[2] - p[0], p[3] - p[1]) || 1, ph: r(), speed: stands ? 0 : 1.0 + r() * 0.55, size: 1.14 + r() * 0.14 };
+    return { p, kind, len: Math.hypot(p[2] - p[0], p[3] - p[1]) || 1, ph: r(), speed: stands ? 0 : 1.0 + r() * 0.55, size: 1.14 + r() * 0.14, x: 0, y: 0, z: 0, yaw: 0, step: 0, go: 0, ox: 0, oz: 0, vx: 0, vz: 0, px: 0, pz: 0, extra: 0 };
   });
   // three sets of copies for every kind: fine for those close by, light further off, a sketch in the distance
   const sets = COMMON.map((name, kind) => {
@@ -670,8 +670,13 @@ export function people(parent, paths, COMMON = CROWD, SHARE = CROWD_SHARE) {
     });
   });
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), at = V(0, 0, 0), size = V(1, 1, 1), used = COMMON.map(() => [0, 0, 0]);
+  let last = 0;
+  const live = [];
   return (t) => {
     for (const u of used) u.fill(0);
+    const dt = clamp(t - last, 0, 0.05); last = t;
+    live.length = 0;
+    // where each one's own path has them now
     for (const w of walkers) {
       let step, go = 0, yaw;
       const dx = w.p[2] - w.p[0], dz = w.p[3] - w.p[1];
@@ -692,20 +697,69 @@ export function people(parent, paths, COMMON = CROWD, SHARE = CROWD_SHARE) {
         yaw = Math.atan2(dx, dz) + (w.p[5] || s < 1 ? 0 : Math.PI);
         at.set(lerp(w.p[0], w.p[2], f), w.p[4] || 0, lerp(w.p[1], w.p[3], f));
       }
-      for (const [kx, kz, kr] of parent.userData.keepOut || []) {
-        const ox = at.x - kx, oz = at.z - kz, d = Math.hypot(ox, oz);
-        if (d < kr) { at.x = kx + (ox / Math.max(d, 0.01)) * kr; at.z = kz + (oz / Math.max(d, 0.01)) * kr; }
-      }
-      const away = at.distanceTo(city.eye);
-      if (away > 280) continue;
-      q.setFromAxisAngle(UP, yaw);
+      keepOut(at);
+      if (at.distanceTo(city.eye) > 280) continue;
+      w.x = at.x; w.y = at.y; w.z = at.z; w.yaw = yaw; w.step = step; w.go = go; w.px = w.pz = 0;
+      live.push(w);
+    }
+    steer(dt);
+    for (const w of live) {
+      at.set(w.x + w.ox, w.y, w.z + w.oz);
+      keepOut(at);
+      const away = at.distanceTo(city.eye), aside = w.vz * Math.sin(w.yaw) - w.vx * Math.cos(w.yaw), pace = Math.hypot(w.vx, w.vz);
+      w.extra += w.speed ? 0 : pace * dt * (TAU / 1.8); // someone standing takes real steps to move aside
+      q.setFromAxisAngle(UP, w.yaw - clamp(aside * 0.3, -0.45, 0.45));
       m.compose(at, q, size.setScalar(w.size));
       const level = away < (SMALL ? 12 : 20) ? 0 : away < (SMALL ? 34 : 55) ? 1 : 2, i = used[w.kind][level]++, copy = sets[w.kind][level];
       copy.mesh.setMatrixAt(i, m);
-      copy.step.setXY(i, step, go);
+      copy.step.setXY(i, w.step + w.extra, w.speed ? w.go : clamp(pace, 0, 1));
     }
     sets.forEach((set, kind) => set?.forEach((copy, level) => { copy.mesh.count = used[kind][level]; copy.mesh.instanceMatrix.needsUpdate = true; copy.step.needsUpdate = true; }));
   };
+
+  function keepOut(pos) {
+    for (const [kx, kz, kr] of parent.userData.keepOut || []) {
+      const ox = pos.x - kx, oz = pos.z - kz, d = Math.hypot(ox, oz);
+      if (d < kr) { pos.x = kx + (ox / Math.max(d, 0.01)) * kr; pos.z = kz + (oz / Math.max(d, 0.01)) * kr; }
+    }
+  }
+
+  // nobody walks through anybody: each keeps a step aside from their own path (ox, oz), moves over to their right for
+  // someone ahead, is pushed off by anyone too close, and drifts back to the path once the way is clear
+  function steer(dt) {
+    const LOOK = 3.6;
+    for (let i = 0; i < live.length; i++) {
+      const a = live[i];
+      for (let j = i + 1; j < live.length; j++) {
+        const b = live[j], dx = b.x + b.ox - a.x - a.ox, dz = b.z + b.oz - a.z - a.oz;
+        if (Math.abs(dx) > LOOK || Math.abs(dz) > LOOK || Math.abs(a.y - b.y) > 1) continue;
+        let d = Math.hypot(dx, dz);
+        if (d > LOOK) continue;
+        const nx = d > 0.01 ? dx / d : 1, nz = d > 0.01 ? dz / d : 0, room = 0.66 * (a.size + b.size);
+        d = Math.max(d, 0.01);
+        for (const [w, other, sx, sz] of [[a, b, nx, nz], [b, a, -nx, -nz]]) {
+          if (!w.speed && other.speed) continue; // those standing are walked round
+          if (d < room) { w.px -= sx * (room - d) * 2.6; w.pz -= sz * (room - d) * 2.6; }
+          if (d < 1.05) { const give = (1.05 - d) * Math.min(1, dt * 4); w.ox -= sx * give; w.oz -= sz * give; } // shoulder to shoulder: ease apart at once
+          const hx = Math.sin(w.yaw), hz = Math.cos(w.yaw);
+          if (w.speed && hx * sx + hz * sz > 0.3) { const k = (LOOK - d) / LOOK; w.px -= hz * k * 1.6; w.pz += hx * k * 1.6; }
+        }
+      }
+    }
+    const blocked = parent.userData.blocked, follow = Math.min(1, dt * 7);
+    for (const w of live) {
+      const clear = !w.px && !w.pz;
+      let vx = clear ? -w.ox * 0.6 : w.px, vz = clear ? -w.oz * 0.6 : w.pz;
+      const fast = Math.hypot(vx, vz);
+      if (fast > 1.8) { vx *= 1.8 / fast; vz *= 1.8 / fast; }
+      w.vx += (vx - w.vx) * follow; w.vz += (vz - w.vz) * follow;
+      let ox = w.ox + w.vx * dt, oz = w.oz + w.vz * dt;
+      const far = Math.hypot(ox, oz);
+      if (far > 2.2) { ox *= 2.2 / far; oz *= 2.2 / far; }
+      if (blocked && blocked(w.x + ox, w.z + oz) && !blocked(w.x + w.ox, w.z + w.oz)) { w.vx = w.vz = 0; continue; } // not into a wall
+      w.ox = ox; w.oz = oz;
+    }
+  }
 }
 
 // ---------- the great gods ----------
