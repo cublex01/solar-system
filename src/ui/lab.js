@@ -28,7 +28,7 @@ export function createLab(parent, opts = {}) {   // opts.door: leave a doorway i
     for (let i = 0; i <= 8; i++) { c.beginPath(); c.moveTo(i * 64, 0); c.lineTo(i * 64, 512); c.moveTo(0, i * 64); c.lineTo(512, i * 64); c.stroke(); }
   }
   const gridTex = new THREE.CanvasTexture(grid); gridTex.wrapS = gridTex.wrapT = THREE.RepeatWrapping; gridTex.repeat.set(10, 10); gridTex.colorSpace = THREE.SRGBColorSpace; gridTex.anisotropy = 4;
-  const floor = add(new THREE.CircleGeometry(13.5, 72), new THREE.MeshStandardMaterial({ map: gridTex, metalness: 0.6, roughness: 0.5 }), 0, -0.012, 0); floor.rotation.x = -Math.PI / 2;
+  if (opts.floor !== false) { const floor = add(new THREE.CircleGeometry(13.5, 72), new THREE.MeshStandardMaterial({ map: gridTex, metalness: 0.6, roughness: 0.5 }), 0, -0.012, 0); floor.rotation.x = -Math.PI / 2; }
   add(new THREE.TorusGeometry(13.4, 0.12, 8, 96), cyan, 0, 0.1, 0).rotation.x = Math.PI / 2;
   for (const y of [8.6]) add(new THREE.TorusGeometry(13.3, 0.2, 8, 96), steel, 0, y, 0).rotation.x = Math.PI / 2;
 

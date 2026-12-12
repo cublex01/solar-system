@@ -21,7 +21,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const tick = [];     // things that animate: (t, dt) => void
   let lab = null, machine = null, doorL, doorR, doorK = 0, placeName = '';
   const machineParts = { spinX: [], spinZ: [] };
-  let powered = false, pw = 0, consoleOpen = false, year = 0, warp = -1, warpAct = null, hl, hl2, emer, domeMat, swLamp, swLever, hint = '', hintT = 0;
+  let hallGlowM = null, powered = false, pw = 0, consoleOpen = false, year = 0, warp = -1, warpAct = null, hl, hl2, emer, domeMat, swLamp, swLever, hint = '', hintT = 0;
   const SW = { x: HALL.x + 4.6, z: HALL.z + 12.75 };
 
   // ---------------------------------------------------------------- where you may stand
@@ -99,47 +99,29 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
 
     // ----- the building
     const wallTex = tex(256, 256, (c, W, H) => { c.fillStyle = '#d7dde3'; c.fillRect(0, 0, W, H); c.strokeStyle = 'rgba(80,95,110,0.55)'; c.lineWidth = 2; c.strokeRect(1, 1, W - 2, H - 2); c.beginPath(); c.moveTo(W / 2, 0); c.lineTo(W / 2, H); c.moveTo(0, H / 2); c.lineTo(W, H / 2); c.stroke(); for (let i = 0; i < 400; i++) { c.fillStyle = `rgba(90,100,110,${Math.random() * 0.06})`; c.fillRect(Math.random() * W, Math.random() * H, 8, 8); } }, [1, 1]);
-    const wallM = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.55, metalness: 0.25 });
-    const inner = new THREE.MeshStandardMaterial({ color: 0xcfd8e2, roughness: 0.5, metalness: 0.3 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x1a222e, metalness: 0.8, roughness: 0.4 });
     const steel = new THREE.MeshStandardMaterial({ color: 0x8a97a8, metalness: 0.9, roughness: 0.3 });
     const glass = new THREE.MeshStandardMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.26, metalness: 0.9, roughness: 0.08, depthWrite: false });
     const cyanM = new THREE.MeshBasicMaterial({ color: 0x6ff2ff, toneMapped: false }), orangeM = new THREE.MeshBasicMaterial({ color: 0xffa040, toneMapped: false }), lightM = new THREE.MeshBasicMaterial({ color: 0xf2fbff, toneMapped: false });
-    const box = (w, h, d, x, y, z, m = wallM, par = scene) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); par.add(o); return o; };
-    const tile = tex(256, 256, (c, W, H) => { c.fillStyle = '#e4eaf0'; c.fillRect(0, 0, W, H); c.fillStyle = '#c9d2dc'; c.fillRect(0, 0, W / 2, H / 2); c.fillRect(W / 2, H / 2, W / 2, H / 2); }, [11, 9]);
-    const floorM = new THREE.MeshStandardMaterial({ map: tile, roughness: 0.18, metalness: 0.35 });
-    const f1 = box(24, 0.1, 18.6, 0, 0.0, 1, floorM); f1.position.y = -0.03;
-    // lobby shell: front wall with a glass front and a doorway, side walls, a back wall with the corridor opening, roof
-    box(10.8, 1.2, 0.6, -7.2, 0.6, 10.3); box(10.8, 1.2, 0.6, 7.2, 0.6, 10.3);
+    const box = (w, h, d, x, y, z, m, par = scene) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); par.add(o); return o; };
+    // the walls, floors, beams and furniture are one Blender model (tools/blender/make_lab.py); here are its glass panes
     box(10.8, 4.0, 0.2, -7.2, 3.2, 10.3, glass); box(10.8, 4.0, 0.2, 7.2, 3.2, 10.3, glass);
-    box(10.8, 1.8, 0.6, -7.2, 6.1, 10.3); box(10.8, 1.8, 0.6, 7.2, 6.1, 10.3); box(3.6, 3.2, 0.6, 0, 5.4, 10.3);
-    for (const x of [-12.5, -1.9, 1.9, 12.5]) box(0.5, 7, 0.7, x, 3.5, 10.35, steel);
-    box(0.6, 7, 18.6, -12.3, 3.5, 1, wallM); box(0.6, 7, 18.6, 12.3, 3.5, 1, wallM);
-    box(10.2, 7, 0.6, -7.5, 3.5, -8, wallM); box(10.2, 7, 0.6, 7.5, 3.5, -8, wallM); box(5.2, 3, 0.6, 0, 5.5, -8, wallM);
-    box(25.2, 0.5, 19.4, 0, 7.25, 1, dark);
-    const ceil = box(24, 0.1, 18.6, 0, 6.97, 1, inner);
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) box(3.2, 0.06, 1.2, -7.5 + i * 7.5, 6.9, 6 - j * 4.2, lightM);
     // doors: two panels that slide apart when somebody comes close
     doorL = box(1.8, 3.8, 0.12, -0.9, 1.9, 10.3, glass); doorR = box(1.8, 3.8, 0.12, 0.9, 1.9, 10.3, glass);
     for (const d of [doorL, doorR]) { box(1.8, 0.1, 0.16, 0, 1.85, 0, cyanM, d); box(1.8, 0.1, 0.16, 0, -1.85, 0, steel, d); }
-    // canopy over the entrance and the sign
-    box(10, 0.4, 4.2, 0, 4.6, 12.6, dark); box(10, 0.07, 4, 0, 4.38, 12.6, lightM);
-    for (const x of [-3, 3]) box(0.4, 4.4, 0.4, x, 2.2, 14.4, steel);
     const sg1 = sign('SECRET LAB', 'time machine workshop · imaginary', 7.6, 1.5); sg1.position.set(0, 5.95, 10.64); scene.add(sg1);
     const gl = new THREE.PointLight(0x9fe8ff, 6, 16, 1.6); gl.position.set(0, 3.8, 13); scene.add(gl);
     for (const x of [-9, 9]) { const fl = new THREE.PointLight(0xdff4ff, 40, 30, 1.3); fl.position.set(x, 6, 18); scene.add(fl); }   // floodlights so the front shows from the road
     // an antenna tower on the roof with a blinking beacon, and a few roof units
-    box(1.2, 9, 1.2, 9.5, 11.5, -3, steel); const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff3a3a, toneMapped: false })); beacon.position.set(9.5, 16.4, -3); scene.add(beacon);
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff3a3a, toneMapped: false })); beacon.position.set(9.5, 16.4, -3); scene.add(beacon);
     tick.push((t) => { beacon.visible = (t % 1.4) < 0.7; });
-    for (const [x, z] of [[-6, 2], [-6, -4], [3, -5]]) { box(3.2, 1.2, 2.4, x, 7.9, z, dark); box(3.2, 0.08, 2.4, x, 8.54, z, cyanM); }
     // corridor
-    box(5.2, 0.1, 17, 0, -0.03, -15.6, floorM); box(0.6, 4, 17, -2.9, 2, -15.6, wallM); box(0.6, 4, 17, 2.9, 2, -15.6, wallM); box(6.4, 0.5, 17, 0, 4.25, -15.6, dark); box(5.2, 0.1, 17, 0, 3.95, -15.6, inner);
-    for (let z = -9; z > -24; z -= 3) { box(3.6, 0.05, 0.5, 0, 3.9, z, lightM); for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.7), new THREE.MeshBasicMaterial({ color: (z / 3) % 2 ? 0xffa040 : 0x6ff2ff, transparent: true, opacity: 0.55, toneMapped: false })); w.position.set(sx * 2.57, 2, z - 1.5); w.rotation.y = -sx * Math.PI / 2; scene.add(w); } }
+    for (let z = -9; z > -24; z -= 3) { for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.7), new THREE.MeshBasicMaterial({ color: (z / 3) % 2 ? 0xffa040 : 0x6ff2ff, transparent: true, opacity: 0.55, toneMapped: false })); w.position.set(sx * 2.57, 2, z - 1.5); w.rotation.y = -sx * Math.PI / 2; scene.add(w); } }
     const sg2 = sign('LAB HALL  ▸', 'starships · portals · the time machine', 4.6, 0.9); sg2.position.set(0, 3.2, -7.66); sg2.rotation.y = 0; scene.add(sg2);
     // floor arrows leading the way
     for (let z = 8; z > -22; z -= 3) { const a = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0.7), new THREE.Vector2(0.55, 0), new THREE.Vector2(0.28, 0), new THREE.Vector2(0, 0.32), new THREE.Vector2(-0.28, 0), new THREE.Vector2(-0.55, 0)])), new THREE.MeshBasicMaterial({ color: 0x6ff2ff, toneMapped: false, transparent: true, opacity: 0.8 })); a.rotation.x = -Math.PI / 2; a.position.set(0, 0.03, z); scene.add(a); tick.push((t) => { a.material.opacity = 0.35 + 0.55 * Math.max(0, Math.sin(t * 4 - z * 0.5)); }); }
     // lobby furniture: reception desk, a hologram globe, pillars, screens, benches
-    box(6, 1.1, 1.4, -6.5, 0.55, -4.5, dark); box(6.1, 0.08, 1.5, -6.5, 1.12, -4.5, cyanM); box(2.2, 0.9, 0.08, -6.5, 1.9, -4.9, new THREE.MeshBasicMaterial({ map: tex(512, 200, (c, W, H) => { c.fillStyle = '#05202c'; c.fillRect(0, 0, W, H); c.fillStyle = '#6ff2ff'; c.font = '700 54px Arial'; c.textAlign = 'center'; c.fillText('RECEPTION', W / 2, 90); c.font = '28px Arial'; c.fillStyle = '#dff9ff'; c.fillText('Welcome · visitors this way', W / 2, 150); }), toneMapped: false }));
+    box(2.2, 0.9, 0.08, -6.5, 1.9, -4.9, new THREE.MeshBasicMaterial({ map: tex(512, 200, (c, W, H) => { c.fillStyle = '#05202c'; c.fillRect(0, 0, W, H); c.fillStyle = '#6ff2ff'; c.font = '700 54px Arial'; c.textAlign = 'center'; c.fillText('RECEPTION', W / 2, 90); c.font = '28px Arial'; c.fillStyle = '#dff9ff'; c.fillText('Welcome · visitors this way', W / 2, 150); }), toneMapped: false }));
     const gp = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.9, 28), dark); gp.position.set(5, 0.45, 0); scene.add(gp); const gr = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.05, 6, 40), cyanM); gr.rotation.x = Math.PI / 2; gr.position.set(5, 0.92, 0); scene.add(gr);
     const globe = new THREE.Group(); globe.position.set(5, 2.2, 0); scene.add(globe);
     globe.add(new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0x4fd8ff, wireframe: true, transparent: true, opacity: 0.55, toneMapped: false })));
@@ -148,7 +130,6 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     tick.push((t, dt) => { globe.rotation.y += dt * 0.5; ring2.rotation.x = 1.2 + Math.sin(t * 0.7) * 0.3; ring2.rotation.y += dt * 0.6; });
     const gLight = new THREE.PointLight(0x6ad8ff, 5, 12, 1.6); gLight.position.set(5, 2.4, 0); scene.add(gLight);
     for (const [x, z] of [[-9, 6], [9, 6], [-9, -6], [9, -6]]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 7, 20), new THREE.MeshStandardMaterial({ color: 0xb8e6ff, transparent: true, opacity: 0.28, metalness: 0.8, roughness: 0.1, depthWrite: false })); p.position.set(x, 3.5, z); scene.add(p); const core = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 6.6, 8), cyanM); core.position.set(x, 3.5, z); scene.add(core); }
-    for (const [x, z, ry] of [[-8, 1.5, 0], [8, 6.5, Math.PI]]) { const b = box(3, 0.45, 0.8, x, 0.25, z, dark); b.rotation.y = ry; box(3, 0.1, 0.9, 0, 0.28, 0, cyanM, b); }
     const screenArt = (lines, color) => new THREE.MeshBasicMaterial({ toneMapped: false, map: tex(1024, 512, (c, W, H) => { c.fillStyle = '#05101a'; c.fillRect(0, 0, W, H); c.strokeStyle = color; c.lineWidth = 6; c.strokeRect(10, 10, W - 20, H - 20); c.fillStyle = color; c.font = '700 64px Arial'; c.textAlign = 'left'; c.fillText(lines[0], 50, 110); c.fillStyle = '#dff9ff'; c.font = '38px Arial'; lines.slice(1).forEach((l, i) => c.fillText(l, 50, 190 + i * 62)); }) });
     const s1 = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.5), screenArt(['NOW BUILDING', '▸ Starship  ·  Dock 1', '▸ Portal ring  ·  Bay 2', '▸ Time machine  ·  Hall centre', '(an imaginary lab)'], '#6ff2ff')); s1.position.set(-11.95, 3.6, 2); s1.rotation.y = Math.PI / 2; scene.add(s1);
     const s2 = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.5), screenArt(['LAB MAP', '▸ Lobby  ·  here', '▸ Corridor  ·  workshop windows', '▸ Hall  ·  walk straight ahead', 'Press E at the machine'], '#ffa040')); s2.position.set(11.95, 3.6, 2); s2.rotation.y = -Math.PI / 2; scene.add(s2);
@@ -157,17 +138,16 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
 
     // ----- the lab hall: a round shell with a doorway, a dome, the whole workshop and the time machine
     const hallMat = new THREE.MeshStandardMaterial({ color: 0x8a97a8, metalness: 0.85, roughness: 0.35, side: THREE.DoubleSide });
-    const hall = new THREE.Group(); hall.position.set(HALL.x, 0.06, HALL.z); scene.add(hall);   // a hair above the sand so the hall floor shows
+    const hall = new THREE.Group(); hall.position.set(HALL.x, 0.02, HALL.z); scene.add(hall);   // a hair above the sand so the hall floor shows
     const hg = 0.2;
     const shell = new THREE.Mesh(new THREE.CylinderGeometry(14.2, 14.2, 9, 72, 1, true, hg, Math.PI * 2 - hg * 2), hallMat); shell.position.y = 4.5; hall.add(shell);
     const domeTex = tex(512, 256, (c, W, H) => { c.fillStyle = '#0c141e'; c.fillRect(0, 0, W, H); c.strokeStyle = 'rgba(111,242,255,0.55)'; c.lineWidth = 3; for (let i = 0; i <= 16; i++) { c.beginPath(); c.moveTo(i * W / 16, 0); c.lineTo(i * W / 16, H); c.stroke(); } for (let j = 1; j < 6; j++) { c.beginPath(); c.moveTo(0, j * H / 6); c.lineTo(W, j * H / 6); c.stroke(); } });
     domeMat = new THREE.MeshStandardMaterial({ map: domeTex, emissiveMap: domeTex, emissive: 0xffffff, emissiveIntensity: 0, metalness: 0.8, roughness: 0.4, side: THREE.DoubleSide });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(14.2, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2), domeMat); dome.scale.y = 0.5; dome.position.y = 9; hall.add(dome);
-    const hallFloor = new THREE.Mesh(new THREE.RingGeometry(0, 14.2, 72), new THREE.MeshStandardMaterial({ color: 0x0a1018, roughness: 0.6, metalness: 0.5 })); hallFloor.rotation.x = -Math.PI / 2; hallFloor.position.y = -0.04; hall.add(hallFloor);
     hl = new THREE.PointLight(0xbfe8ff, 9, 44, 1.2); hl.position.set(0, 8.4, 0); hall.add(hl);
     hl2 = new THREE.PointLight(0xffd8a0, 5, 30, 1.4); hl2.position.set(0, 4, 9); hall.add(hl2);
     emer = new THREE.PointLight(0xff3a3a, 4, 22, 1.5); emer.position.set(0, 6, 7); hall.add(emer);
-    lab = createLab(hall, { door: true }); lab.group.visible = false;   // the workshop wakes up when somebody turns the lights on
+    lab = createLab(hall, { door: true, floor: false }); lab.group.visible = false;   // the workshop wakes up when somebody turns the lights on
     // the light switch on the hall wall by the door
     const sw = new THREE.Group(); sw.position.set(4.6, 1.5, 12.75); sw.lookAt(0, 1.5, 0); hall.add(sw);
     sw.add(new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.2, 0.1), dark));
@@ -179,6 +159,23 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const swSign = sign('LIGHTS', null, 0.9, 0.34); swSign.position.set(0, 0.95, 0.07); sw.add(swSign);
     const swGlow = new THREE.PointLight(0xff5a4a, 1.5, 6, 1.6); swGlow.position.set(0, 0.2, 0.6); sw.add(swGlow);
     const sg3 = sign('TIME MACHINE', 'switch the lights on first →', 3.6, 0.8); sg3.position.set(0, 7.8, 13.4); sg3.rotation.y = Math.PI; hall.add(sg3);
+
+    // the building itself: each material gets its look by the name the model gives it, shaded by the corner shadows baked into it
+    const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
+    const glowM = (c) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
+    const slab = tex(256, 256, (c, W, H) => { c.fillStyle = '#d6dee7'; c.fillRect(0, 0, W, H); for (let i = 0; i < 1400; i++) { const v = 150 + Math.random() * 90; c.fillStyle = `rgba(${v},${v + 8},${v + 18},0.18)`; c.fillRect(Math.random() * W, Math.random() * H, 2 + Math.random() * 7, 1 + Math.random() * 3); } }, [1, 1]);
+    hallGlowM = glowM(0x6ff2ff);
+    const skins = {
+      Wall: std({ map: wallTex, roughness: 0.55, metalness: 0.25 }), Concrete: std({ map: wallTex, color: 0xb9c0c8, roughness: 0.8, metalness: 0.1 }),
+      Trim: std({ color: 0x8a97a8, metalness: 0.85, roughness: 0.32 }), Dark: std({ color: 0x222c3a, metalness: 0.75, roughness: 0.42 }),
+      Floor: std({ map: slab, roughness: 0.2, metalness: 0.35 }), HallSteel: std({ color: 0x8c9aac, metalness: 0.8, roughness: 0.34 }),
+      HallFloor: std({ color: 0x2b3848, metalness: 0.6, roughness: 0.36 }), Glow: glowM(0x6ff2ff), Warm: glowM(0xffa040), Lamp: glowM(0xf2fbff), HallGlow: hallGlowM,
+    };
+    new GLTFLoader().load('models/lab.glb', (gltf) => {
+      gltf.scene.traverse((o) => { if (o.isMesh && skins[o.material.name]) o.material = skins[o.material.name]; });
+      gltf.scene.position.y = 0.012;   // a hair above the sand
+      scene.add(gltf.scene);
+    }, undefined, (err) => console.warn('The lab building model could not be loaded.', err));
 
     new GLTFLoader().load('models/time-machine.glb', (gltf) => {
       try {
@@ -284,6 +281,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     pw += ((powered ? 1 : 0) - pw) * Math.min(1, dt * 2.2);
     const flick = powered && pw < 0.92 ? 0.7 + 0.3 * Math.sin(clock * 53) : 1;
     if (hl) { hl.intensity = 9 * pw * flick; hl2.intensity = 0.8 + 4.2 * pw; emer.intensity = (1 - pw) * (2.5 + 1.5 * Math.sin(clock * 3)); domeMat.emissiveIntensity = 0.5 * pw; }
+    if (hallGlowM) hallGlowM.color.setHex(0x6ff2ff).multiplyScalar(0.06 + 0.94 * pw * flick);
     if (lab) lab.group.visible = pw > 0.12;
     if (swLamp) { swLamp.material.color.setHex(powered ? 0x45ff8a : 0xff3a3a); swLever.rotation.x = powered ? 0.9 : -0.9; }
     // using the machine: the engine spools up while the console is open, and the jump is a short rush of light
