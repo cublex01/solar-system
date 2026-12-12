@@ -8,6 +8,7 @@ import { createLightPanel } from './lightpanel.js';
 import { createHallTech } from './halltech.js';
 import { createOutside } from './outside.js';
 import { createLobbyTech } from './features.js';
+import { surfaces, reflections, contactShadow, wallShadow, forecourt, makeGlow } from './realism.js';
 import { createPlayer, SKINS, JACKETS, HEADS } from './player.js';
 import { createCheckpoint, createPrison, createZap, crackle, siren, SCAN_Z, ITEM_HOME, BIN, CELL } from './security.js';
 
@@ -131,6 +132,9 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     camera.position.set(px + sy * cp * camD, Math.max(0.35, Math.min(jailed ? 3.2 : 6, 1.72 - sp * camD)), pz + cy * cp * camD);
   }
 
+  // the glow round the lights costs some speed: it is left off on touch screens, and switched off if the frames drag
+  let glow = null, slow = 0, shade = null;
+
   // ---------------------------------------------------------------- where you may stand
   const R = (x, z, x0, x1, z0, z1, m) => x > x0 + m && x < x1 - m && z > z0 + m && z < z1 - m;   // inside a rectangle, kept m away from its edges
   const rel = (x, z) => [x - HALL.x, z - HALL.z];
@@ -184,6 +188,9 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; renderer.outputColorSpace = THREE.SRGBColorSpace;
     scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b1226); scene.fog = new THREE.FogExp2(0x0e1730, 0.0105);
     camera = new THREE.PerspectiveCamera(72, 1, 0.1, 900); camera.rotation.order = 'YXZ';
+    const real = surfaces(), env = reflections(renderer);
+    scene.environment = env; scene.environmentIntensity = 0.14; renderer.toneMappingExposure = 0.95;
+    if (!('ontouchstart' in window)) glow = makeGlow(renderer, scene, camera);
 
     // ----- night sky, stars and moon
     const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), new THREE.MeshBasicMaterial({ fog: false, side: THREE.BackSide, map: tex(4, 256, (c, W, H) => { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#02040c'); g.addColorStop(0.5, '#0a1430'); g.addColorStop(0.78, '#25365e'); g.addColorStop(0.92, '#6a5a6a'); g.addColorStop(1, '#8a6a58'); c.fillStyle = g; c.fillRect(0, 0, W, H); }) }));
@@ -196,8 +203,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     scene.add(new THREE.HemisphereLight(0x7f96d8, 0x3a2c20, 0.85));
 
     // ----- ground: sand, dunes, rocks, the lit road
-    const sand = tex(256, 256, (c, W, H) => { c.fillStyle = '#9a8060'; c.fillRect(0, 0, W, H); for (let i = 0; i < 5000; i++) { const v = 100 + Math.random() * 70; c.fillStyle = `rgba(${v + 30},${v + 8},${v - 30},0.25)`; c.fillRect(Math.random() * W, Math.random() * H, 2 + Math.random() * 3, 1 + Math.random() * 2); } }, [90, 90]);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ map: sand, roughness: 1 })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ ...real.sand, roughness: 1, envMapIntensity: 0.25 })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
     const duneMat = new THREE.MeshStandardMaterial({ color: 0x8a7050, roughness: 1 });
     for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + Math.random() * 0.3, r = 120 + Math.random() * 90; const d = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8), duneMat); d.scale.set(40 + Math.random() * 40, 7 + Math.random() * 9, 28 + Math.random() * 25); d.position.set(Math.cos(a) * r, -2, Math.sin(a) * r - 20); scene.add(d); }
     const rockGeo = new THREE.DodecahedronGeometry(1, 0), rocks = new THREE.InstancedMesh(rockGeo, new THREE.MeshStandardMaterial({ color: 0x6a5a48, roughness: 1, flatShading: true }), 90), mx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
@@ -208,6 +214,8 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     } scene.add(rocks);
     const road = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 150), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0.1, map: tex(64, 256, (c, W, H) => { c.fillStyle = '#4a5260'; c.fillRect(0, 0, W, H); c.fillStyle = '#6ff2ff'; for (let y = 0; y < H; y += 64) c.fillRect(W / 2 - 2, y + 8, 4, 30); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(2, 0, 2, H); c.fillRect(W - 4, 0, 2, H); }, [1, 30]) }));
     road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, 89); scene.add(road);
+    road.material.normalMap = real.asphalt.normalMap; road.material.roughnessMap = real.asphalt.roughnessMap; road.material.roughness = 1;
+    scene.add(forecourt(real.paving));
     outside = createOutside(); scene.add(outside.group);
 
     // ----- the building
@@ -250,10 +258,10 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     lobbyTech = createLobbyTech(); scene.add(lobbyTech.group);   // halo light, scanner arch, floor lanes, holograms, helper drone, window displays
     check = createCheckpoint(sign); scene.add(check.group);
     zap = createZap(); scene.add(zap.group);
-    prison = createPrison(sign);
+    prison = createPrison(sign); prison.scene.environment = env; prison.scene.environmentIntensity = 0.1;
     const sg2 = sign('LAB HALL  ▸', 'starships · portals · the time machine', 4.6, 0.9); sg2.position.set(0, 4.9, -7.32); sg2.rotation.y = 0; scene.add(sg2);
     // floor arrows leading the way
-    for (let z = 8; z > -22; z -= 3) { const a = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0.7), new THREE.Vector2(0.55, 0), new THREE.Vector2(0.28, 0), new THREE.Vector2(0, 0.32), new THREE.Vector2(-0.28, 0), new THREE.Vector2(-0.55, 0)])), new THREE.MeshBasicMaterial({ color: 0x6ff2ff, toneMapped: false, transparent: true, opacity: 0.8 })); a.rotation.x = -Math.PI / 2; a.position.set(0, 0.03, z); scene.add(a); tick.push((t) => { a.material.opacity = 0.35 + 0.55 * Math.max(0, Math.sin(t * 4 - z * 0.5)); }); }
+    for (let z = 8; z > -22; z -= 3) { const a = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0.7), new THREE.Vector2(0.55, 0), new THREE.Vector2(0.28, 0), new THREE.Vector2(0, 0.32), new THREE.Vector2(-0.28, 0), new THREE.Vector2(-0.55, 0)])), new THREE.MeshBasicMaterial({ color: 0x6ff2ff, toneMapped: false, transparent: true, opacity: 0.4 })); a.rotation.x = -Math.PI / 2; a.position.set(0, 0.03, z); scene.add(a); tick.push((t) => { a.material.opacity = 0.12 + 0.3 * Math.max(0, Math.sin(t * 4 - z * 0.5)); }); }
     // lobby furniture: reception desk, a hologram globe, pillars, screens, benches
     box(2.8, 1.1, 0.08, -6.5, 2.95, -7.56, new THREE.MeshBasicMaterial({ map: tex(512, 200, (c, W, H) => { c.fillStyle = '#05202c'; c.fillRect(0, 0, W, H); c.fillStyle = '#6ff2ff'; c.font = '700 54px Arial'; c.textAlign = 'center'; c.fillText('RECEPTION', W / 2, 90); c.font = '28px Arial'; c.fillStyle = '#dff9ff'; c.fillText('Welcome · visitors this way', W / 2, 150); }), toneMapped: false }));
     const gp = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.9, 28), dark); gp.position.set(5, 0.45, 0); scene.add(gp); const gr = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.05, 6, 40), cyanM); gr.rotation.x = Math.PI / 2; gr.position.set(5, 0.92, 0); scene.add(gr);
@@ -287,16 +295,25 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     lightPanel = createLightPanel(); lightPanel.group.position.set(4.5, 1.65, 12.5); lightPanel.group.lookAt(0, 1.65, 0); hall.add(lightPanel.group);
     const sg3 = sign('TIME MACHINE', 'switch the lights on first →', 3.6, 0.8); sg3.position.set(0, 7.8, 13.4); sg3.rotation.y = Math.PI; hall.add(sg3);
 
+    // shadows where the furniture, posts and walls meet the floor
+    for (let i = 0; i <= 8; i++) { const a = -0.72 + i * 0.18; contactShadow(scene, -6.5 + Math.sin(a) * 4.6, -8.5 + Math.cos(a) * 4.6, 1.9, 1.9, 0.4); }   // the desk
+    contactShadow(scene, -6.5, -4.75, 1.5, 1.5, 0.55);                                                            // the officer's chair
+    for (const [x, z, w] of [[5, 0, 3.4], [8.8, -3.4, 2.6], [-9.4, 4.4, 2.6], [-9, 6, 2], [9, 6, 2], [-9, -6, 2], [9, -6, 2], [-2.35, 7.6, 1.3], [2.35, 7.6, 1.3], [-3.4, 8.75, 1.7]]) contactShadow(scene, x, z, w, w, 0.55);
+    wallShadow(scene, -12, -7.9, -12, 10.2, 1, 0, 1.1); wallShadow(scene, 12, -7.9, 12, 10.2, -1, 0, 1.1);
+    wallShadow(scene, -12, -7.6, -2.6, -7.6, 0, 1, 1); wallShadow(scene, 2.6, -7.6, 12, -7.6, 0, 1, 1);
+    wallShadow(scene, -2.55, -23, -2.55, -8, 1, 0, 0.6, 0.5); wallShadow(scene, 2.55, -23, 2.55, -8, -1, 0, 0.6, 0.5);
+    contactShadow(hall, 0.2, 0, 17, 6.4, 0.6, 0.03);                                                                   // the time machine
+    shade = contactShadow(scene, 0, 27, 1, 1, 0.55, 0.045);                                                           // and you
+
     // the building itself: each material gets its look by the name the model gives it, shaded by the corner shadows baked into it
     const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
     const glowM = (c) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
-    const slab = tex(256, 256, (c, W, H) => { c.fillStyle = '#d6dee7'; c.fillRect(0, 0, W, H); for (let i = 0; i < 1400; i++) { const v = 150 + Math.random() * 90; c.fillStyle = `rgba(${v},${v + 8},${v + 18},0.18)`; c.fillRect(Math.random() * W, Math.random() * H, 2 + Math.random() * 7, 1 + Math.random() * 3); } }, [1, 1]);
     hallGlowM = glowM(0x6ff2ff);
     const skins = {
-      Wall: std({ map: wallTex, roughness: 0.55, metalness: 0.25 }), Concrete: std({ map: wallTex, color: 0xb9c0c8, roughness: 0.8, metalness: 0.1 }),
-      Trim: std({ color: 0x8a97a8, metalness: 0.85, roughness: 0.32 }), Dark: std({ color: 0x222c3a, metalness: 0.75, roughness: 0.42 }),
-      Floor: std({ map: slab, roughness: 0.2, metalness: 0.35 }), HallSteel: std({ color: 0x8c9aac, metalness: 0.8, roughness: 0.34 }),
-      HallFloor: std({ color: 0x2b3848, metalness: 0.6, roughness: 0.36 }), Glow: glowM(0x6ff2ff), Warm: glowM(0xffa040), Lamp: glowM(0xf2fbff), HallGlow: hallGlowM,
+      Wall: std({ ...real.wall, roughness: 1, metalness: 0.08 }), Concrete: std({ ...real.concrete, roughness: 1, metalness: 0.02 }),
+      Trim: std({ ...real.metal, color: 0x8a97a8, metalness: 0.9, roughness: 0.8 }), Dark: std({ ...real.metal, color: 0x2a3442, metalness: 0.75, roughness: 0.9 }),
+      Floor: std({ ...real.floor, roughness: 0.95, metalness: 0.18 }), HallSteel: std({ ...real.metal, color: 0x8c9aac, metalness: 0.85, roughness: 0.75 }),
+      HallFloor: std({ ...real.floor, color: 0x35465c, metalness: 0.45, roughness: 0.9 }), Glow: glowM(0x6ff2ff), Warm: glowM(0xffa040), Lamp: glowM(0xf2fbff), HallGlow: hallGlowM,
     };
     new GLTFLoader().load('models/lab.glb', (gltf) => {
       gltf.scene.traverse((o) => { if (o.isMesh && skins[o.material.name]) o.material = skins[o.material.name]; });
@@ -332,7 +349,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   }
 
   // ---------------------------------------------------------------- input
-  function resize() { if (!renderer) return; const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 0.8 ? 84 : 72; camera.updateProjectionMatrix(); }
+  function resize() { if (!renderer) return; const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 0.8 ? 84 : 72; camera.updateProjectionMatrix(); glow && glow.resize(w, h); }
   addEventListener('resize', resize);
   const chamberOpen = () => !!document.querySelector('#chamber:not(.hidden)');
   addEventListener('keydown', (e) => {
@@ -551,6 +568,11 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (lab) lab.update(dt, 0.55 + 0.25 * Math.sin(clock * 0.5));
     if (hallTech) hallTech.update(clock, dt, pw, spool);
     for (const o of machineParts.spinX) o.rotation.x += dt * (1 + 24 * spool); for (const o of machineParts.spinZ) o.rotation.z += dt * (0.4 + 6 * spool);
+    if (shade) {   // your own shadow, longer when you lie down
+      const home = jail >= 0 ? prison.scene : scene; if (shade.parent !== home) home.add(shade);
+      const lying = player ? Math.min(1, Math.abs(player.group.rotation.x) / 1.4) : 0;
+      shade.position.set(me.x, 0.045, me.z + 0.85 * lying); shade.scale.set(1, 1 + 1.4 * lying, 1);
+    }
     const p = where(); if (p !== placeName) { placeName = p; placeEl.textContent = p === 'Outside, in the desert' && me.z > 14 ? 'Walk forward (W) to the glowing door' : p; }
     const free = jail < 0;
     const atSwitch = free && nearSwitch(), atMachine = free && nearMachine();
@@ -559,7 +581,9 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     useBtn.textContent = !free ? 'Speak to the guard (E)' : atBin ? 'Hand it in (E)' : atItem ? 'Pick up the crystal (E)' : carrying ? 'Put the crystal down (E)' : atOfficer ? 'Talk to the officer (E)' : atGate ? 'Locked · see reception (E)' : atSwitch ? (powered ? 'Turn the lights off (E)' : 'Turn the lights on (E)') : (powered ? 'Use the time machine (E) · click it to see it' : 'Use the time machine (E) · lights are off');
     if (hintT > 0) { hintT -= dt; placeEl.textContent = hint; if (hintT <= 0) placeEl.textContent = placeName; }
     else if (placeEl.textContent !== placeName && !(placeName === 'Outside, in the desert' && me.z > 14)) placeEl.textContent = placeName;
-    if (jail >= 0) { prison.update(clock, jail); renderer.render(prison.scene, camera); } else renderer.render(scene, camera);
+    if (jail >= 0) prison.update(clock, jail);
+    const shown = jail >= 0 ? prison.scene : scene;
+    if (glow) { glow.render(shown); slow = Math.max(0, slow + (dt > 0.034 ? dt : -dt * 2)); if (slow > 3) glow = null; } else renderer.render(shown, camera);
   }
 
   function open() {
