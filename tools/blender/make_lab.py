@@ -146,14 +146,15 @@ for i in range(3):
     for j in range(4):
         x, z = -7.5 + i * 7.5, 6 - j * 4.2
         box(3.6, 0.16, 1.6, x, 6.9, z, 'Dark'); box(3.2, 0.04, 1.2, x, 6.81, z, 'Lamp', bevel=0)
-# reception desk: a curved counter
+# reception desk: a curved counter that bulges towards the visitor and wraps round whoever stands behind it
 for k in range(9):
     a = -0.62 + k * 0.155
-    x, z = -6.5 + math.sin(a) * 4.6, -0.55 - math.cos(a) * 4.6 + 0.6
-    box(0.74, 1.0, 0.55, x, 0.5, z, 'Dark', ry=-a, bevel=0.06)
-    box(0.76, 0.08, 0.78, x, 1.05, z + 0.04, 'Trim', ry=-a, bevel=0.03)
-    box(0.7, 0.05, 0.04, x, 0.72, z + 0.3, 'Glow', ry=-a, bevel=0)
-    box(0.74, 0.1, 0.45, x, 0.05, z, 'Trim', ry=-a)
+    nx, nz = math.sin(a), math.cos(a)
+    x, z = -6.5 + nx * 4.6, -8.5 + nz * 4.6
+    box(0.74, 1.0, 0.55, x, 0.5, z, 'Dark', ry=a, bevel=0.06)
+    box(0.76, 0.08, 0.78, x + nx * 0.04, 1.05, z + nz * 0.04, 'Trim', ry=a, bevel=0.03)
+    box(0.7, 0.05, 0.04, x + nx * 0.3, 0.72, z + nz * 0.3, 'Glow', ry=a, bevel=0)
+    box(0.74, 0.1, 0.45, x, 0.05, z, 'Trim', ry=a)
 # benches
 for x, z in ((-8, 1.5), (8, 6.5)):
     box(3.0, 0.14, 0.85, x, 0.47, z, 'Trim', bevel=0.06)
@@ -193,7 +194,7 @@ for r0, r1, n in ((0.0, 2.6, 1), (2.6, 5.6, 12), (5.6, 9.0, 24), (9.0, 11.8, 30)
         outer = [(math.sin(a0 + g + (a1 - a0 - 2 * g) * k / steps) * (r1 - 0.02), math.cos(a0 + g + (a1 - a0 - 2 * g) * k / steps) * (r1 - 0.02)) for k in range(steps + 1)]
         inner = [] if n == 1 else [(math.sin(a0 + g + (a1 - a0 - 2 * g) * k / steps) * (r0 + 0.02), math.cos(a0 + g + (a1 - a0 - 2 * g) * k / steps) * (r0 + 0.02)) for k in range(steps, -1, -1)]
         ring = outer[:-1] if n == 1 else outer + inner
-        v = [(x, 0.0, HALL_Z + z) for x, z in ring]
+        v = [(x, -0.006, HALL_Z + z) for x, z in ring]   # a little under the corridor tiles where they overlap, or the two flicker
         bl._link('plate', v, [tuple(range(len(v)))], M['HallFloor'], False)
 for r in (2.6, 9.0):
     for i in range(48):
@@ -245,6 +246,10 @@ for bm in groups.values():
         if not long: break
         bmesh.ops.subdivide_edges(bm, edges=long, cuts=1, use_grid_fill=True)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+
+# the hall floor plates are single faces, which the recalculation above can turn either way: make every one face up
+bm = groups['HallFloor']; bm.normal_update()
+bmesh.ops.reverse_faces(bm, faces=[f for f in bm.faces if f.normal.z < 0])
 
 verts, polys = [], []
 for bm in groups.values():

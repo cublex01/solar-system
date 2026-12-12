@@ -1,5 +1,5 @@
 // The secret lab as a real building you can walk into (imaginary): out on the desert at night, a lit road leads to a glass-fronted entrance,
-// through sliding doors into a lobby, down a corridor and into the round futuristic lab hall where the time machine stands.
+// through sliding doors into a lobby where an officer checks you and hands you an access key, through the locked gate, down a corridor and into the round futuristic lab hall where the time machine stands.
 // First person: WASD / arrows to walk, Shift to run, drag or mouse to look, E (or tap the prompt) to use the time machine. Phones: left side walks, the rest looks.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -23,6 +23,18 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const machineParts = { spinX: [], spinZ: [] };
   let hallGlowM = null, powered = false, pw = 0, consoleOpen = false, year = 0, warp = -1, warpAct = null, hl, hl2, emer, domeMat, swLamp, swLever, hint = '', hintT = 0;
   const SW = { x: HALL.x + 4.6, z: HALL.z + 12.75 };
+  // reception: the officer asks one question before handing over the access key that opens the gate to the corridor (kept until the page reloads)
+  const DESK = { x: -6.5, z: -3.9 };
+  const CHECKS = [
+    ['Which planet do you live on?', ['Mars', 'Earth', 'Venus'], 1],
+    ['Which is the largest planet?', ['Jupiter', 'Saturn', 'Neptune'], 0],
+    ['What is the star at the centre of our solar system?', ['Polaris', 'Sirius', 'The Sun'], 2],
+    ['Which planet is closest to the Sun?', ['Mercury', 'Venus', 'Mars'], 0],
+    ['Which planet is famous for its rings?', ['Mars', 'Saturn', 'Mercury'], 1],
+  ];
+  let accessKey = '', talking = null, checkN = Math.floor(Math.random() * CHECKS.length), officerHead = null, gateK = 0, gate = null;
+  const talkEl = document.createElement('div'); talkEl.className = 'walk-console walk-talk hidden'; root.appendChild(talkEl);
+  const keyEl = document.createElement('div'); keyEl.className = 'walk-key hidden'; root.appendChild(keyEl);
 
   // ---------------------------------------------------------------- where you may stand
   const R = (x, z, x0, x1, z0, z1, m) => x > x0 + m && x < x1 - m && z > z0 + m && z < z1 - m;   // inside a rectangle, kept m away from its edges
@@ -37,6 +49,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     return false;
   }
   function ok(x, z) {
+    if (!accessKey && z < -6.6 && z > -25 && Math.abs(x) < 3) return false;           // the gate to the corridor is locked
     if (R(x, z, -12.3, 12.3, -8, 10, 0.4)) return !(Math.abs(x - 5) < 1.1 && Math.abs(z) < 1.1) && !R(x, z, -9.5, -3.5, -5.6, -3.4, -0.2);   // the lobby (minus the globe and the desk)
     if (R(x, z, -1.8, 1.8, 9, 11.6, 0.4)) return true;                                  // the doorway
     if (R(x, z, -2.6, 2.6, -25, -6, 0.4)) return true;                                // the corridor
@@ -117,11 +130,11 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     tick.push((t) => { beacon.visible = (t % 1.4) < 0.7; });
     // corridor
     for (let z = -9; z > -24; z -= 3) { for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.7), new THREE.MeshBasicMaterial({ color: (z / 3) % 2 ? 0xffa040 : 0x6ff2ff, transparent: true, opacity: 0.55, toneMapped: false })); w.position.set(sx * 2.57, 2, z - 1.5); w.rotation.y = -sx * Math.PI / 2; scene.add(w); } }
-    const sg2 = sign('LAB HALL  ▸', 'starships · portals · the time machine', 4.6, 0.9); sg2.position.set(0, 3.2, -7.66); sg2.rotation.y = 0; scene.add(sg2);
+    const sg2 = sign('LAB HALL  ▸', 'starships · portals · the time machine', 4.6, 0.9); sg2.position.set(0, 4.9, -7.32); sg2.rotation.y = 0; scene.add(sg2);
     // floor arrows leading the way
     for (let z = 8; z > -22; z -= 3) { const a = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0.7), new THREE.Vector2(0.55, 0), new THREE.Vector2(0.28, 0), new THREE.Vector2(0, 0.32), new THREE.Vector2(-0.28, 0), new THREE.Vector2(-0.55, 0)])), new THREE.MeshBasicMaterial({ color: 0x6ff2ff, toneMapped: false, transparent: true, opacity: 0.8 })); a.rotation.x = -Math.PI / 2; a.position.set(0, 0.03, z); scene.add(a); tick.push((t) => { a.material.opacity = 0.35 + 0.55 * Math.max(0, Math.sin(t * 4 - z * 0.5)); }); }
     // lobby furniture: reception desk, a hologram globe, pillars, screens, benches
-    box(2.2, 0.9, 0.08, -6.5, 1.9, -4.9, new THREE.MeshBasicMaterial({ map: tex(512, 200, (c, W, H) => { c.fillStyle = '#05202c'; c.fillRect(0, 0, W, H); c.fillStyle = '#6ff2ff'; c.font = '700 54px Arial'; c.textAlign = 'center'; c.fillText('RECEPTION', W / 2, 90); c.font = '28px Arial'; c.fillStyle = '#dff9ff'; c.fillText('Welcome · visitors this way', W / 2, 150); }), toneMapped: false }));
+    box(2.8, 1.1, 0.08, -6.5, 2.95, -7.56, new THREE.MeshBasicMaterial({ map: tex(512, 200, (c, W, H) => { c.fillStyle = '#05202c'; c.fillRect(0, 0, W, H); c.fillStyle = '#6ff2ff'; c.font = '700 54px Arial'; c.textAlign = 'center'; c.fillText('RECEPTION', W / 2, 90); c.font = '28px Arial'; c.fillStyle = '#dff9ff'; c.fillText('Welcome · visitors this way', W / 2, 150); }), toneMapped: false }));
     const gp = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.9, 28), dark); gp.position.set(5, 0.45, 0); scene.add(gp); const gr = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.05, 6, 40), cyanM); gr.rotation.x = Math.PI / 2; gr.position.set(5, 0.92, 0); scene.add(gr);
     const globe = new THREE.Group(); globe.position.set(5, 2.2, 0); scene.add(globe);
     globe.add(new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0x4fd8ff, wireframe: true, transparent: true, opacity: 0.55, toneMapped: false })));
@@ -132,7 +145,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     for (const [x, z] of [[-9, 6], [9, 6], [-9, -6], [9, -6]]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 7, 20), new THREE.MeshStandardMaterial({ color: 0xb8e6ff, transparent: true, opacity: 0.28, metalness: 0.8, roughness: 0.1, depthWrite: false })); p.position.set(x, 3.5, z); scene.add(p); const core = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 6.6, 8), cyanM); core.position.set(x, 3.5, z); scene.add(core); }
     const screenArt = (lines, color) => new THREE.MeshBasicMaterial({ toneMapped: false, map: tex(1024, 512, (c, W, H) => { c.fillStyle = '#05101a'; c.fillRect(0, 0, W, H); c.strokeStyle = color; c.lineWidth = 6; c.strokeRect(10, 10, W - 20, H - 20); c.fillStyle = color; c.font = '700 64px Arial'; c.textAlign = 'left'; c.fillText(lines[0], 50, 110); c.fillStyle = '#dff9ff'; c.font = '38px Arial'; lines.slice(1).forEach((l, i) => c.fillText(l, 50, 190 + i * 62)); }) });
     const s1 = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.5), screenArt(['NOW BUILDING', '▸ Starship  ·  Dock 1', '▸ Portal ring  ·  Bay 2', '▸ Time machine  ·  Hall centre', '(an imaginary lab)'], '#6ff2ff')); s1.position.set(-11.95, 3.6, 2); s1.rotation.y = Math.PI / 2; scene.add(s1);
-    const s2 = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.5), screenArt(['LAB MAP', '▸ Lobby  ·  here', '▸ Corridor  ·  workshop windows', '▸ Hall  ·  walk straight ahead', 'Press E at the machine'], '#ffa040')); s2.position.set(11.95, 3.6, 2); s2.rotation.y = -Math.PI / 2; scene.add(s2);
+    const s2 = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.5), screenArt(['LAB MAP', '▸ Reception  ·  get your access key', '▸ Corridor  ·  behind the gate', '▸ Hall  ·  walk straight ahead', 'Press E at the machine'], '#ffa040')); s2.position.set(11.95, 3.6, 2); s2.rotation.y = -Math.PI / 2; scene.add(s2);
     for (const [x, z] of [[-4, 3], [4, -5], [0, 1]]) { const pl = new THREE.PointLight(0xe8f6ff, 9, 22, 1.4); pl.position.set(x, 6.2, z); scene.add(pl); }
     for (const z of [-12, -19]) { const pl = new THREE.PointLight(0xcfeeff, 5, 11, 1.5); pl.position.set(0, 3.5, z); scene.add(pl); }
 
@@ -177,6 +190,21 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       scene.add(gltf.scene);
     }, undefined, (err) => console.warn('The lab building model could not be loaded.', err));
 
+    new GLTFLoader().load('models/lab-officer.glb', (gltf) => {
+      const officer = gltf.scene; officer.position.set(DESK.x, 0.012, DESK.z - 0.82); scene.add(officer);
+      officerHead = officer.getObjectByName('HeadPivot');
+    }, undefined, (err) => console.warn('The officer could not be loaded.', err));
+    // the security gate across the corridor mouth: two leaves that draw back into the frame for someone carrying a key
+    const gateGlass = new THREE.MeshStandardMaterial({ color: 0x2a3b52, metalness: 0.9, roughness: 0.15, transparent: true, opacity: 0.72, depthWrite: false });
+    const bar = new THREE.MeshBasicMaterial({ color: 0xff4040, toneMapped: false });
+    gate = { bar, leaves: [-1, 1].map((sx) => {
+      const g = new THREE.Group(); g.position.set(sx * 1.27, 0, -7.55); scene.add(g);
+      box(2.54, 3.9, 0.08, 0, 1.97, 0, gateGlass, g);
+      for (const y of [0.9, 1.45, 2.0]) box(2.54, 0.05, 0.1, 0, y, 0, bar, g);
+      box(0.07, 3.9, 0.12, -sx * 1.24, 1.97, 0, steel, g);
+      return { g, sx };
+    }) };
+
     new GLTFLoader().load('models/time-machine.glb', (gltf) => {
       try {
         machine = gltf.scene; machine.position.set(1, 0, 0);
@@ -198,6 +226,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (e.target && /input|textarea/i.test(e.target.tagName)) return;
     keys[e.code] = true;
     if (e.code === 'KeyE') interact();
+    if (talking === 'ask' && /^(Digit|Numpad)[123]$/.test(e.code)) answer(Number(e.code.slice(-1)) - 1);
     if (e.code === 'Escape') close();
     if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
   });
@@ -221,8 +250,42 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   function nearMachine() { const [a, b] = rel(me.x, me.z); return machine && Math.hypot(a, b) < 10.5; }
   function nearSwitch() { return Math.hypot(me.x - SW.x, me.z - SW.z) < 3.4; }
   const say = (t) => { hint = t; hintT = 3.5; };
+  function nearOfficer() { return Math.hypot(me.x - DESK.x, me.z - DESK.z) < 3.3; }
+  function nearGate() { return !accessKey && Math.abs(me.x) < 2.6 && me.z < -5.4 && me.z > -7.6; }
+  function openTalk() { talking = accessKey ? 'done' : 'hello'; if (document.exitPointerLock) document.exitPointerLock(); drawTalk(); talkEl.classList.remove('hidden'); }
+  function closeTalk() { talking = null; talkEl.classList.add('hidden'); }
+  function drawTalk() {
+    const [q, answers] = CHECKS[checkN];
+    const text = {
+      hello: 'Welcome to the lab. This area is restricted, so I need to verify you before I can give you an access key.',
+      ask: q, wrong: 'That does not match. Let us try another one.',
+      scan: 'Thank you. Scanning… please stand still.',
+      done: `You are verified. Your access key is <b>${accessKey}</b>. The gate is open to you.`,
+    }[talking];
+    const buttons = talking === 'hello' ? '<button data-go>Verify me</button>' : talking === 'ask' ? answers.map((a, i) => `<button data-a="${i}">${i + 1}. ${a}</button>`).join('') : talking === 'wrong' ? '<button data-go>Try again</button>' : talking === 'done' ? '<button data-x>Thank you</button>' : '';
+    talkEl.innerHTML = `<div class="wc-head"><b>Security officer</b><button data-x aria-label="Close">×</button></div><p>${text}</p><div class="wc-go">${buttons}</div>`;
+  }
+  function answer(i) {
+    if (talking !== 'ask') return;
+    if (i !== CHECKS[checkN][2]) { talking = 'wrong'; checkN = (checkN + 1) % CHECKS.length; return drawTalk(); }
+    talking = 'scan'; drawTalk();
+    setTimeout(() => {
+      if (talking !== 'scan') return;
+      accessKey = 'LAB-' + Math.random().toString(36).slice(2, 6).toUpperCase(); talking = 'done'; drawTalk();
+      keyEl.textContent = '🔑 Access key ' + accessKey; keyEl.classList.remove('hidden');
+      say('Access granted. Walk to the gate.');
+    }, 1400);
+  }
+  talkEl.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if ('x' in b.dataset) return closeTalk();
+    if (b.dataset.a !== undefined) return answer(Number(b.dataset.a));
+    if ('go' in b.dataset) { talking = 'ask'; drawTalk(); }
+  });
   function interact() {
     if (!running || chamberOpen() || warp >= 0) return;
+    if (nearOfficer()) { talking ? closeTalk() : openTalk(); return; }
+    if (nearGate()) { say('The gate is locked. Ask the officer at reception for an access key.'); return; }
     if (nearSwitch()) { powered = !powered; say(powered ? 'The lights are on.' : 'Lights off.'); if (!powered) closeConsole(); return; }
     if (!nearMachine()) return;
     if (!powered) { say('Switch the lights on first: the switch is on the wall by the door.'); return; }
@@ -275,7 +338,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const nx = me.x + (fx * c + fz * s) * sp, nz = me.z + (-fx * s + fz * c) * sp;
     if (ok(nx, nz)) { me.x = nx; me.z = nz; } else if (ok(nx, me.z)) me.x = nx; else if (ok(me.x, nz)) me.z = nz;
     if (m > 0.05) me.bob += dt * 9;
-    camera.position.set(me.x, EYE + Math.sin(me.bob) * 0.035 * Math.min(1, m), me.z);
+    camera.position.set(me.x, EYE + Math.sin(me.bob) * 0.012 * Math.min(1, m), me.z);
     camera.rotation.set(me.pitch, me.yaw, 0);
     // the lights: the hall starts dark with one red emergency lamp; the switch brings the workshop up
     pw += ((powered ? 1 : 0) - pw) * Math.min(1, dt * 2.2);
@@ -297,13 +360,21 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (consoleOpen && (!nearMachine() || !powered)) closeConsole();
     // doors slide open for people
     const dd = Math.hypot(me.x, me.z - 10.3); doorK += ((dd < 6 ? 1 : 0) - doorK) * Math.min(1, dt * 5); doorL.position.x = -0.9 - doorK * 1.7; doorR.position.x = 0.9 + doorK * 1.7;
+    if (officerHead) { const want = Math.hypot(me.x - DESK.x, me.z - DESK.z) < 9 ? Math.max(-1, Math.min(1, Math.atan2(me.x - DESK.x, me.z - DESK.z + 0.82))) : 0; officerHead.rotation.y += (want - officerHead.rotation.y) * Math.min(1, dt * 4); }
+    if (talking && !nearOfficer()) closeTalk();
+    if (gate) {
+      gateK += ((accessKey && Math.hypot(me.x, me.z + 7.55) < 4.5 ? 1 : 0) - gateK) * Math.min(1, dt * 4);
+      gate.bar.color.setHex(accessKey ? 0x45ff8a : 0xff4040);
+      for (const { g, sx } of gate.leaves) { g.scale.x = 1 - 0.97 * gateK; g.position.x = sx * (1.27 + 1.27 * gateK); }
+    }
     tick.forEach((f) => f(clock, dt));
     if (lab) lab.update(dt, 0.55 + 0.25 * Math.sin(clock * 0.5));
     for (const o of machineParts.spinX) o.rotation.x += dt * (1 + 24 * spool); for (const o of machineParts.spinZ) o.rotation.z += dt * (0.4 + 6 * spool);
     const p = where(); if (p !== placeName) { placeName = p; placeEl.textContent = p === 'Outside, in the desert' && me.z > 14 ? 'Walk forward (W) to the glowing door' : p; }
     const atSwitch = nearSwitch(), atMachine = nearMachine();
-    useBtn.classList.toggle('hidden', !(atSwitch || atMachine) || consoleOpen || warp >= 0);
-    useBtn.textContent = atSwitch ? (powered ? 'Turn the lights off (E)' : 'Turn the lights on (E)') : (powered ? 'Use the time machine (E)' : 'Use the time machine (E) · lights are off');
+    const atOfficer = nearOfficer(), atGate = nearGate();
+    useBtn.classList.toggle('hidden', !(atSwitch || atMachine || atOfficer || atGate) || consoleOpen || !!talking || warp >= 0);
+    useBtn.textContent = atOfficer ? 'Talk to the officer (E)' : atGate ? 'Locked · see reception (E)' : atSwitch ? (powered ? 'Turn the lights off (E)' : 'Turn the lights on (E)') : (powered ? 'Use the time machine (E)' : 'Use the time machine (E) · lights are off');
     if (hintT > 0) { hintT -= dt; placeEl.textContent = hint; if (hintT <= 0) placeEl.textContent = placeName; }
     else if (placeEl.textContent !== placeName && !(placeName === 'Outside, in the desert' && me.z > 14)) placeEl.textContent = placeName;
     renderer.render(scene, camera);
@@ -312,13 +383,13 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   function open() {
     root.classList.remove('hidden');
     if (!built) build();
-    closeConsole(); Object.assign(me, { x: 0, z: 27, yaw: 0, pitch: -0.03 }); placeName = '';
+    closeConsole(); closeTalk(); Object.assign(me, { x: 0, z: 27, yaw: 0, pitch: -0.03 }); placeName = '';
     resize(); running = true; last = performance.now(); requestAnimationFrame(frame);
     // arriving: the machine drops you on the road in front of the lab, in a fading flash of light
     flashEl.style.transition = 'none'; flashEl.style.opacity = '1'; void flashEl.offsetWidth; flashEl.style.transition = 'opacity 1.6s ease'; flashEl.style.opacity = '0';
     say('You have landed at the secret lab. Walk forward (W) to the door.');
   }
-  function close() { running = false; closeConsole(); warp = -1; warpAct = null; flashEl.style.opacity = '0'; powered = false; pw = 0; if (camera) { camera.fov = 72; camera.updateProjectionMatrix(); } root.classList.add('hidden'); if (document.exitPointerLock) document.exitPointerLock(); for (const k in keys) keys[k] = false; stick = look = null; }
+  function close() { running = false; closeConsole(); closeTalk(); warp = -1; warpAct = null; flashEl.style.opacity = '0'; powered = false; pw = 0; if (camera) { camera.fov = 72; camera.updateProjectionMatrix(); } root.classList.add('hidden'); if (document.exitPointerLock) document.exitPointerLock(); for (const k in keys) keys[k] = false; stick = look = null; }
   document.addEventListener('timemachine:jump', () => { if (running) close(); });
   return { open, close, isOpen: () => running, me };   // me: lets tests stand somewhere
 }
