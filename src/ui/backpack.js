@@ -1,8 +1,9 @@
-// Your backpack: a field pack in woven nylon with a lid that opens, rows of webbing, a bulging lower pouch, a pouch on
-// each side, cord zip pulls, a patch and two padded straps over your shoulders.
+// Your backpack, in four kinds. The field pack is a downloaded model (see models/CREDITS.md); the
+// daypack, hiking pack and tech pack are made here, with a lid that opens. All have two padded straps over your shoulders.
 // Sizes are in the body's own metres (player.glb: feet at 0, facing +z), and it hangs on the Spine joint.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { loadModel } from '../world/glb.js';
 
 export const BAGS = [0x9a8760, 0x525c38, 0x2b4a6e, 0x343941];   // sand, olive, navy, black
 export const BAG_STYLES = ['Field', 'Daypack', 'Hiker', 'Tech'];
@@ -49,21 +50,6 @@ function strap(points, width, thick, material) {
   return new THREE.Mesh(flat, material);
 }
 
-// a row of webbing stitched across a pocket: a band lying on its surface, with a bar of stitching every few centimetres
-function webbing(surface, y, from, to, band, stitch) {
-  const row = new THREE.Group(), N = 24, H = 0.017, verts = [], faces = [];
-  for (let i = 0; i <= N; i++) {
-    const a = from + (to - from) * (i / N);
-    for (const dy of [-H / 2, H / 2]) { const p = surface.on(y + dy, a, 0.0038); verts.push(p.x, p.y, p.z); }
-    if (i < N) { const k = i * 2; faces.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
-    if (i % 5 === 2) row.add(tube([-H / 2, 0, H / 2].map((dy) => surface.on(y + dy, a, 0.0048)), 0.0017, stitch));
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3)); g.setIndex(faces); g.computeVertexNormals();
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(verts.flatMap((_, i) => (i % 3 === 0 ? [verts[i] * 4, verts[i + 1] * 4] : [])), 2));
-  row.add(new THREE.Mesh(g, band));
-  return row;
-}
-
 // the weave of the cloth, as a bump map
 function weave() {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
@@ -81,14 +67,22 @@ function patch() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
+// the field pack is read once and copied for each backpack that wants it
+let field = null;
+const fieldModel = () => (field ||= new Promise((done, fail) => loadModel('models/gear_pack.glb', (gltf) => done(gltf.scene), undefined, fail)));
+const FIT = { size: 0.5, y: 0.04, z: -0.02 };   // to the body: its back panel flat against yours, its straps round your shoulders
+
 export function createBackpack() {
   const group = new THREE.Group();
   const bump = weave(), std = (o) => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...o });
-  const cloth = std({ roughness: 0.86, bumpMap: bump, bumpScale: 0.7 }), cloth2 = std({ roughness: 0.86, bumpMap: bump, bumpScale: 0.7 }), band = std({ roughness: 0.75, bumpMap: bump, bumpScale: 2 });
+  const cloth = std({ roughness: 0.86, bumpMap: bump, bumpScale: 0.7 }), cloth2 = std({ roughness: 0.86, bumpMap: bump, bumpScale: 0.7 });
   const trim = std({ color: 0x1b1d1c, roughness: 0.72, bumpMap: bump, bumpScale: 0.8 }), zip = std({ color: 0x8d949c, roughness: 0.35, metalness: 0.85 }), seam = std({ roughness: 0.9 });
   const leather = std({ map: patch(), roughness: 0.6 }), inside = std({ color: 0x06070a, roughness: 1 });
   const shellMat = std({ roughness: 0.28, metalness: 0.55 });
-  const tint = (hex) => { cloth.color.setHex(hex); cloth2.color.setHex(hex).multiplyScalar(0.8); band.color.setHex(hex).multiplyScalar(0.62); seam.color.setHex(hex).multiplyScalar(0.35); shellMat.color.setHex(hex); };
+  const tint = (hex) => { cloth.color.setHex(hex); cloth2.color.setHex(hex).multiplyScalar(0.8); seam.color.setHex(hex).multiplyScalar(0.35); shellMat.color.setHex(hex); dye(hex); };
+  // the model's cloth is already sand: other colours are how far they are from that
+  let skin = null, colour = BAGS[0];
+  const sand = new THREE.Color(BAGS[0]), dye = (hex) => { colour = hex; if (!skin) return; const c = new THREE.Color(hex); skin.color.setRGB(c.r / sand.r, c.g / sand.g, c.b / sand.b); };
   tint(BAGS[0]);
 
   // the bag itself sits on its own pivot at your back, so it can flatten when you lie on it
@@ -98,45 +92,11 @@ export function createBackpack() {
   let cur = kinds[0];
   const add = (m, par = cur) => { par.add(m); return m; };
   const F = Math.PI;   // half turns round the bag: PI..2PI is the face you can see
-  const body = shell([[-0.205, 0.095, 0.036], [-0.19, 0.126, 0.058], [-0.13, 0.136, 0.068], [-0.02, 0.134, 0.066], [0.07, 0.128, 0.06], [0.12, 0.12, 0.055], [0.14, 0.114, 0.051]]);
-  add(new THREE.Mesh(body.geometry, cloth));
-  const mouth = add(new THREE.Mesh(new THREE.CircleGeometry(1, 40), inside)); mouth.rotation.x = -Math.PI / 2; mouth.scale.set(0.108, 0.046, 1); mouth.position.set(0, 0.139, -0.051);
-  // the lid: hinged along your back, with the carry handle on it
-  const lid = new THREE.Group(); lid.position.set(0, 0.14, -0.004); cur.add(lid); lids.push(lid);
-  const crown = shell([[0, 0.117, 0.053], [0.022, 0.108, 0.049], [0.038, 0.088, 0.04], [0.048, 0.052, 0.024], [0.052, 0.008, 0.005]], 0.002);
-  add(new THREE.Mesh(crown.geometry, cloth2), lid);
-  add(tube(Array.from({ length: 24 }, (_, i) => crown.on(0.003, (i / 24) * 2 * F)), 0.0045, seam, true), lid);
-  const handle = add(new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.009, 8, 24, Math.PI), band), lid); handle.position.set(0, 0.043, -0.024); handle.rotation.x = 0.3; handle.scale.z = 0.55;
-  // the long zip round the main compartment, and the seams down the sides
-  add(tube([[-0.14, 1.05], [-0.03, 1.04], [0.06, 1.05], [0.11, 1.12], [0.128, 1.3], [0.132, 1.5], [0.128, 1.7], [0.11, 1.88], [0.06, 1.95], [-0.03, 1.96], [-0.14, 1.95]].map(([y, a]) => body.on(y, a * F, 0.003)), 0.0034, zip));
-  for (const a of [1.0 * F, 2.0 * F]) add(tube([-0.19, -0.1, 0, 0.08, 0.138].map((y) => body.on(y, a, 0.001)), 0.003, seam));
-  // the top pocket with the patch, the middle panel with its webbing, and the bulging pouch at the bottom
-  const top = shell([[0.068, 0.07, 0.01], [0.078, 0.09, 0.022], [0.108, 0.092, 0.025], [0.128, 0.078, 0.018], [0.136, 0.05, 0.008]], -0.096);
-  add(new THREE.Mesh(top.geometry, cloth2));
-  add(tube([1.14, 1.3, 1.5, 1.7, 1.86].map((a) => top.on(0.119, a * F, 0.002)), 0.0033, zip));
-  const badge = add(new THREE.Mesh(new THREE.PlaneGeometry(0.062, 0.041), leather)); badge.position.set(0, 0.092, top.on(0.092, 1.5 * F, 0.0025).z); badge.rotation.y = Math.PI;
-  const mid = shell([[-0.085, 0.08, 0.008], [-0.072, 0.106, 0.019], [-0.01, 0.11, 0.022], [0.045, 0.104, 0.019], [0.062, 0.072, 0.007]], -0.114);
-  add(new THREE.Mesh(mid.geometry, cloth));
-  add(tube([1.1, 1.3, 1.5, 1.7, 1.9].map((a) => mid.on(0.048, a * F, 0.002)), 0.0033, zip));
-  for (const y of [0.022, -0.013, -0.048]) add(webbing(mid, y, 1.14 * F, 1.86 * F, band, seam));
-  const low = shell([[-0.202, 0.075, 0.018], [-0.19, 0.104, 0.038], [-0.15, 0.112, 0.046], [-0.11, 0.104, 0.041], [-0.092, 0.078, 0.018]], -0.108);
-  add(new THREE.Mesh(low.geometry, cloth2));
-  add(tube([1.02, 1.2, 1.5, 1.8, 1.98].map((a) => low.on(-0.11, a * F, 0.002)), 0.0036, zip));
-  for (const y of [-0.142, -0.172]) add(webbing(low, y, 1.16 * F, 1.84 * F, band, seam));
-  // a pouch on each side, under a flap, held by a compression strap
-  for (const s of [-1, 1]) {
-    const side = shell([[-0.165, 0.02, 0.028], [-0.15, 0.029, 0.045], [-0.08, 0.031, 0.048], [-0.02, 0.028, 0.043], [-0.008, 0.016, 0.02]]);
-    const pouch = new THREE.Group(); pouch.position.set(s * 0.152, 0, -0.022); cur.add(pouch);
-    add(new THREE.Mesh(side.geometry, cloth), pouch);
-    add(tube(Array.from({ length: 16 }, (_, i) => side.on(-0.038, (i / 16) * 2 * F, 0.002)), 0.004, seam, true), pouch);
-    for (const y of [-0.072, 0.045]) add(tube([body.on(y, s > 0 ? 1.82 * F : 1.18 * F, 0.004), V(s * (y < 0 ? 0.187 : 0.14), y, -0.07), V(s * (y < 0 ? 0.188 : 0.135), y, -0.035)], 0.0055, trim));
-    const clip = add(new THREE.Mesh(new RoundedBoxGeometry(0.012, 0.026, 0.022, 2, 0.003), trim)); clip.position.set(s * 0.188, -0.072, -0.06);
-  }
-  // knotted cords on the zips
-  for (const p of [body.on(-0.03, 1.04 * F, 0.006), body.on(-0.03, 1.96 * F, 0.006), mid.on(0.048, 1.72 * F, 0.006), low.on(-0.11, 1.28 * F, 0.006), top.on(0.119, 1.68 * F, 0.006)]) {
-    add(tube([p, V(p.x - 0.007, p.y - 0.016, p.z - 0.004), V(p.x - 0.002, p.y - 0.03, p.z - 0.003), V(p.x + 0.006, p.y - 0.018, p.z - 0.002), p], 0.0018, trim));
-    add(new THREE.Mesh(new THREE.SphereGeometry(0.0045, 8, 6), trim)).position.set(p.x - 0.002, p.y - 0.031, p.z - 0.003);
-  }
+  fieldModel().then((scene) => {
+    const model = scene.clone(true);
+    model.traverse((o) => { if (o.isMesh) { skin = o.material = o.material.clone(); skin.side = THREE.DoubleSide; } });
+    model.scale.setScalar(FIT.size); model.position.set(0, FIT.y, FIT.z); kinds[0].add(model); dye(colour);
+  }).catch((err) => console.warn('The field pack could not be loaded.', err));
 
   const newLid = (rows, material, y = 0.14) => {   // a new bag's lid, hinged along your back
     const l = new THREE.Group(); l.position.set(0, y, -0.004); cur.add(l); lids.push(l);
@@ -197,15 +157,17 @@ export function createBackpack() {
   // across the chest, on the two big bags
   const chest = tube([V(-0.122, 1.36 - SPINE_Y, 0.146), V(0, 1.355 - SPINE_Y, 0.15), V(0.122, 1.36 - SPINE_Y, 0.146)], 0.0055, trim);
   straps.add(chest);
-  kinds.forEach((g, i) => { g.visible = i === 0; });
+  let bare = false;   // lying on the table, without the drawn straps
+  const show = (n) => { kinds.forEach((g, i) => { g.visible = i === n; }); straps.visible = !bare; chest.visible = n === 0 || n === 2; };
+  show(0);
   return {
     group,
     color: tint,
     squash(k) { bag.scale.z = 1 - 0.6 * k; },
     open(k) { for (const l of lids) l.rotation.x = 1.15 * k; },
-    style(n) { kinds.forEach((g, i) => { g.visible = i === n; }); chest.visible = n === 0 || n === 2; },
+    style: show,
     // the bag on its own, about its own middle, for the table
-    loose() { straps.visible = false; bag.position.set(0, 0, 0.07); return group; },
+    loose() { bare = true; straps.visible = false; bag.position.set(0, 0, 0.07); return group; },
     mouth(out, depth = 0) { bag.updateWorldMatrix(true, false); return bag.localToWorld(out.set(-0.035, 0.19 - 0.12 * depth, -0.062)); },   // where things go in
   };
 }

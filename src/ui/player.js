@@ -19,10 +19,12 @@ export function createPlayer() {
   let outfit = null, capped = false, ready = false, phase = 0, amp = 0, heading = null, carry = 0;
   const fill = new THREE.PointLight(0xdfeaff, 2.2, 4.5, 1.6); fill.position.set(0.5, 2.1, 1.1); group.add(fill);   // so you can be seen out in the night
 
+  const hands = [], glove = new THREE.MeshStandardMaterial({ color: 0x2b2e25, roughness: 0.8, metalness: 0.1 });
   function paint() {
     if (!ready) return;
+    for (const [mesh, skin] of hands) mesh.material = outfit === 'uniform' ? glove : skin;   // the uniform comes with gloves
     if (mats.Skin) mats.Skin.color.setHex(SKINS[look.skin] ?? SKINS[3]);
-    const wear = { uniform: { Jacket: 0x4b5232, Tee: 0x6b7048, Jeans: 0x454c30, Shoe: 0x3b2e21 }, coat: { Jacket: 0xeef2f4 } }[outfit] || {};
+    const wear = { uniform: { Jacket: 0x555a47, Tee: 0x4a4f3c, Jeans: 0x4c513f, Shoe: 0x2e2a22 }, coat: { Jacket: 0xeef2f4 } }[outfit] || {};
     for (const [name, plain] of [['Jacket', JACKETS[look.jacket] ?? JACKETS[0]], ['Tee', 0xe8e6e0], ['Jeans', 0x2f4a6e], ['Shoe', 0xe9e9e6]]) mats[name]?.color.setHex(wear[name] ?? plain);
     if (joints.Hair) joints.Hair.visible = !capped && look.head === 'hair';   // a helmet covers it
     if (joints.Cap) joints.Cap.visible = !capped && look.head === 'cap';
@@ -34,6 +36,7 @@ export function createPlayer() {
       if (o.name) joints[o.name] = o;
       if (o.isMesh && o.material) mats[o.material.name] = o.material;
     });
+    for (const h of [joints.HandL, joints.HandR]) h?.traverse((o) => { if (o.isMesh && o.material.name === 'Skin') hands.push([o, o.material]); });
     group.add(gltf.scene); joints.Spine?.add(pack.group); ready = true; paint();
   }, undefined, (err) => console.warn('Your character could not be loaded.', err));
 
@@ -137,6 +140,24 @@ export function createPlayer() {
         if (joints.HeadPivot) joints.HeadPivot.rotation.y -= 0.4 * high;
       }
       pack.open(ease(1.15, 1.6) * (1 - ease(2.1, 2.45)));
+    },
+    aimBody(h) { heading = h; group.rotation.y = h; },
+    // the hand goes to target, the elbow toward pole (in chest space), the thumb along thumb (world direction)
+    grip(side, target, thumb, pole, w = 1) {
+      const sp = joints.Spine, sh = joints['Shoulder' + side], el = joints['Elbow' + side], hd = joints['Hand' + side];
+      if (!sp || !sh || !el || !hd || w <= 0) return;
+      group.updateMatrixWorld(true);
+      const a = el.position.length(), b = hd.position.length(), v = sp.worldToLocal(target.clone()).sub(sh.position);
+      const d = Math.max(Math.abs(a - b) + 0.02, Math.min(a + b - 0.02, v.length())), n = v.normalize();
+      const cos = (a * a + d * d - b * b) / (2 * a * d), out = pole.clone().addScaledVector(n, -pole.dot(n)).normalize();
+      const upper = n.clone().multiplyScalar(cos).addScaledVector(out, Math.sqrt(Math.max(0, 1 - cos * cos)));
+      const fore = n.clone().multiplyScalar(d).addScaledVector(upper, -a).normalize();
+      const basis = (x, hint) => { const y = hint.clone().addScaledVector(x, -hint.dot(x)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y))); };
+      const front = new THREE.Vector3(0, 0, 1);
+      const qs = basis(upper, fore).multiply(basis(el.position.clone().normalize(), front).invert());
+      const back = qs.clone().invert(), chest = sp.getWorldQuaternion(new THREE.Quaternion()).invert();
+      const qe = basis(fore.clone().applyQuaternion(back), thumb.clone().applyQuaternion(chest).applyQuaternion(back)).multiply(basis(hd.position.clone().normalize(), front).invert());
+      sh.quaternion.slerp(qs, w); el.quaternion.slerp(qe, w);
     },
     hand(out) { const h = joints.HandR; if (!h) return null; group.updateMatrixWorld(true); return h.getWorldPosition(out); },
   };
