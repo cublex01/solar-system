@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createLab } from './lab.js';
 import { createLightPanel } from './lightpanel.js';
 import { createHallTech } from './halltech.js';
+import { createOutside } from './outside.js';
 
 const HALL = { x: 0, z: -36 };
 const EYE = 1.7;
@@ -23,7 +24,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const tick = [];     // things that animate: (t, dt) => void
   let lab = null, machine = null, doorL, doorR, doorK = 0, placeName = '';
   const machineParts = { spinX: [], spinZ: [] };
-  let hallGlowM = null, powered = false, pw = 0, consoleOpen = false, year = 0, warp = -1, warpAct = null, hl, hl2, emer, domeMat, lightPanel, hallTech, hint = '', hintT = 0;
+  let hallGlowM = null, powered = false, pw = 0, consoleOpen = false, year = 0, warp = -1, warpAct = null, hl, hl2, emer, domeMat, lightPanel, hallTech, outside, hint = '', hintT = 0;
   const SW = { x: HALL.x + 4.6, z: HALL.z + 12.75 };
   // reception: the officer asks one question before handing over the access key that opens the gate to the corridor (kept until the page reloads)
   const DESK = { x: -6.5, z: -3.9 };
@@ -58,6 +59,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const [a, b] = rel(x, z); if (Math.hypot(a, b) < 13.1) return !blocked(x, z);       // the lab hall
     if (R(x, z, -12.6, 12.6, -23, 10.6, -0.4) || Math.hypot(a, b) < 14.5) return false;   // the building from the outside
     if (R(x, z, -4.5, 4.5, 11, 15, -0.2)) return !(Math.abs(x) > 2.4 && Math.abs(x) < 3.6 && z > 13);   // under the canopy
+    if (outside && outside.solids.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r)) return false;
     return Math.abs(x) < 170 && z < 170 && z > -170;
   }
   function where() {
@@ -103,14 +105,13 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + Math.random() * 0.3, r = 120 + Math.random() * 90; const d = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8), duneMat); d.scale.set(40 + Math.random() * 40, 7 + Math.random() * 9, 28 + Math.random() * 25); d.position.set(Math.cos(a) * r, -2, Math.sin(a) * r - 20); scene.add(d); }
     const rockGeo = new THREE.DodecahedronGeometry(1, 0), rocks = new THREE.InstancedMesh(rockGeo, new THREE.MeshStandardMaterial({ color: 0x6a5a48, roughness: 1, flatShading: true }), 90), mx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     for (let i = 0; i < 90; i++) {
-      let x, z; do { x = (Math.random() - 0.5) * 260; z = (Math.random() - 0.5) * 260 - 20; } while (Math.abs(x) < 22 && z > -58 && z < 70);   // keep the building, the hall and the road clear
+      let x, z; do { x = (Math.random() - 0.5) * 260; z = (Math.random() - 0.5) * 260 - 20; } while (Math.abs(x) < 34 && z > -62 && z < 70);   // keep the building, the hall and the road clear
       const s = 0.4 + Math.random() * Math.random() * 3.2; e.set(Math.random() * 3, Math.random() * 6, Math.random() * 3); q.setFromEuler(e);
       mx.compose(new THREE.Vector3(x, s * 0.3, z), q, new THREE.Vector3(s * 1.3, s, s * 1.1)); rocks.setMatrixAt(i, mx);
     } scene.add(rocks);
     const road = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 150), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0.1, map: tex(64, 256, (c, W, H) => { c.fillStyle = '#4a5260'; c.fillRect(0, 0, W, H); c.fillStyle = '#6ff2ff'; for (let y = 0; y < H; y += 64) c.fillRect(W / 2 - 2, y + 8, 4, 30); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(2, 0, 2, H); c.fillRect(W - 4, 0, 2, H); }, [1, 30]) }));
     road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, 89); scene.add(road);
-    const lampPost = new THREE.MeshStandardMaterial({ color: 0x59626f, metalness: 0.8, roughness: 0.4 }), lampHead = new THREE.MeshBasicMaterial({ color: 0xbff6ff, toneMapped: false });
-    for (let z = 16; z < 100; z += 9) for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 4.2, 8), lampPost); p.position.set(sx * 3.9, 2.1, z); scene.add(p); const h = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 8), lampHead); h.position.set(sx * 3.9, 4.3, z); scene.add(h); }
+    outside = createOutside(); scene.add(outside.group);
 
     // ----- the building
     const wallTex = tex(256, 256, (c, W, H) => { c.fillStyle = '#d7dde3'; c.fillRect(0, 0, W, H); c.strokeStyle = 'rgba(80,95,110,0.55)'; c.lineWidth = 2; c.strokeRect(1, 1, W - 2, H - 2); c.beginPath(); c.moveTo(W / 2, 0); c.lineTo(W / 2, H); c.moveTo(0, H / 2); c.lineTo(W, H / 2); c.stroke(); for (let i = 0; i < 400; i++) { c.fillStyle = `rgba(90,100,110,${Math.random() * 0.06})`; c.fillRect(Math.random() * W, Math.random() * H, 8, 8); } }, [1, 1]);
@@ -124,7 +125,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     // doors: two panels that slide apart when somebody comes close
     doorL = box(1.8, 3.8, 0.12, -0.9, 1.9, 10.3, glass); doorR = box(1.8, 3.8, 0.12, 0.9, 1.9, 10.3, glass);
     for (const d of [doorL, doorR]) { box(1.8, 0.1, 0.16, 0, 1.85, 0, cyanM, d); box(1.8, 0.1, 0.16, 0, -1.85, 0, steel, d); }
-    const sg1 = sign('SECRET LAB', 'time machine workshop · imaginary', 7.6, 1.5); sg1.position.set(0, 5.95, 10.64); scene.add(sg1);
+    const sg1 = sign('SECRET LAB', 'time machine workshop · imaginary', 8.4, 1.66); sg1.position.set(0, 9.35, 10.72); scene.add(sg1);
     const gl = new THREE.PointLight(0x9fe8ff, 6, 16, 1.6); gl.position.set(0, 3.8, 13); scene.add(gl);
     for (const x of [-9, 9]) { const fl = new THREE.PointLight(0xdff4ff, 40, 30, 1.3); fl.position.set(x, 6, 18); scene.add(fl); }   // floodlights so the front shows from the road
     // an antenna tower on the roof with a blinking beacon, and a few roof units
@@ -362,6 +363,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       gate.bar.color.setHex(accessKey ? 0x45ff8a : 0xff4040);
       for (const { g, sx } of gate.leaves) { g.scale.x = 1 - 0.97 * gateK; g.position.x = sx * (1.27 + 1.27 * gateK); }
     }
+    if (outside) outside.update(clock);
     tick.forEach((f) => f(clock, dt));
     if (lab) lab.update(dt, 0.55 + 0.25 * Math.sin(clock * 0.5));
     if (hallTech) hallTech.update(clock, dt, pw, spool);

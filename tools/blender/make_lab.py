@@ -116,6 +116,20 @@ for x, z in ((-6, 2), (-6, -4), (3, -5)):
     for k in range(5): box(0.34, 0.06, 2.0, x - 1.2 + k * 0.6, 8.68, z, 'Dark')
     rod((x + 1.6, 7.9, z), (x + 3.0, 7.9, z), 0.16, 'Dark')
 
+# swept blades that rise past the roof at the corners, and an arched crown over the entrance
+for sx in (-1, 1):
+    for x0, lean, top, z in ((12.9, 2.4, 11.6, 10.4), (13.2, 3.6, 9.4, 4.0), (13.2, 3.0, 8.2, -2.4)):
+        path = [(sx * (x0 + lean), 0.0, z), (sx * (x0 + lean * 0.55), 2.6, z), (sx * (x0 + 0.35), 5.6, z), (sx * x0, 7.6, z), (sx * (x0 - 0.7), top - 1.4, z), (sx * (x0 - 2.1), top, z)]
+        sweep(path, 0.42, 0.62, 'Trim')
+        sweep([(px + sx * 0.34, py, pz) for px, py, pz in path], 0.12, 0.07, 'Glow')
+        box(1.3, 0.5, 1.0, sx * (x0 + lean), 0.25, z, 'Dark', bevel=0.14)
+for dz, r, m, w, h in ((10.3, 7.2, 'Trim', 0.55, 0.7), (10.75, 6.6, 'Glow', 0.08, 0.1), (9.4, 6.0, 'Dark', 0.4, 0.5)):
+    path = [(math.cos(math.pi - i / 20 * math.pi) * r, 7.5 + math.sin(i / 20 * math.pi) * r * 0.56, dz) for i in range(21)]
+    sweep(path, w, h, m)
+for k in (-2, -1, 0, 1, 2):                                                # struts that carry the crown
+    a = math.pi / 2 + k * 0.42; x, y = math.cos(a) * 7.0, 7.5 + math.sin(a) * 7.0 * 0.56
+    rod((x, 7.4, 10.0), (x, y, 10.3), 0.09, 'Trim')
+
 # ------------------------------------------------------------------ the lobby
 tiles(-12.0, 12.0, -7.9, 10.3, 1.5, 'Floor')
 for x in (-7.5, 7.5): box(10.2, 7.0, 0.6, x, 3.5, -8, 'Wall', bevel=0.02)
