@@ -9,6 +9,7 @@ import { createHallTech } from './halltech.js';
 import { createOutside } from './outside.js';
 import { createLobbyTech } from './features.js';
 import { surfaces, reflections, contactShadow, wallShadow, forecourt, makeGlow } from './realism.js';
+import { createHandover } from './handover.js';
 import { createPlayer, SKINS, JACKETS, HEADS } from './player.js';
 import { createCheckpoint, createPrison, createZap, crackle, siren, SCAN_Z, ITEM_HOME, BIN, CELL } from './security.js';
 
@@ -135,6 +136,34 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   // the glow round the lights costs some speed: it is left off on touch screens, and switched off if the frames drag
   let glow = null, slow = 0, shade = null;
 
+  // handing your ID over: the officer's moving arm, and the camera swinging round to watch
+  let handover = null, officerArm = null, officerGrip = null;
+  const armRest = new THREE.Vector3(), gripAt = new THREE.Vector3(), mineAt = new THREE.Vector3(), tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
+  const armTurn = new THREE.Quaternion(), camWant = new THREE.Quaternion(), camMat = new THREE.Matrix4();
+  function playHandover(h, dt) {
+    // you step up to the drawer and face the glass
+    me.x = h.from.x + (h.spot.x - h.from.x) * h.walk; me.z = h.from.z + (h.spot.z - h.from.z) * h.walk;
+    me.yaw = h.from.yaw * (1 - h.walk); me.pitch += (-0.12 - me.pitch) * Math.min(1, dt * 3);
+  }
+  function poseHandover(h) {
+    if (player) { player.reach(handover.myTarget(tmpA), h.mine); }
+    if (officerArm && officerGrip) {
+      // turn and stretch his arm from the shoulder so that his hand arrives where it is wanted
+      const shoulder = officerArm.getWorldPosition(tmpA), rest = tmpB.copy(armRest);
+      const want = handover.hisTarget(gripAt, h.lift).sub(shoulder), len = want.length();
+      armTurn.setFromUnitVectors(rest.clone().normalize(), want.normalize());
+      officerArm.quaternion.identity().slerp(armTurn, h.his);
+      officerArm.scale.setScalar(1 + (Math.max(0.85, Math.min(1.25, len / rest.length())) - 1) * h.his);
+      officerArm.updateMatrixWorld(true);
+    }
+    if (officerHead) officerHead.rotation.x = 0.42 * h.look;
+    handover.place(h.t, player?.hand(mineAt), officerGrip?.getWorldPosition(gripAt));
+    if (h.cam > 0) {
+      camMat.lookAt(handover.view, handover.aim, camera.up); camWant.setFromRotationMatrix(camMat);
+      camera.position.lerp(handover.view, h.cam); camera.quaternion.slerp(camWant, h.cam);
+    }
+  }
+
   // ---------------------------------------------------------------- where you may stand
   const R = (x, z, x0, x1, z0, z1, m) => x > x0 + m && x < x1 - m && z > z0 + m && z < z1 - m;   // inside a rectangle, kept m away from its edges
   const rel = (x, z) => [x - HALL.x, z - HALL.z];
@@ -258,6 +287,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     lobbyTech = createLobbyTech(); scene.add(lobbyTech.group);   // halo light, scanner arch, floor lanes, holograms, helper drone, window displays
     check = createCheckpoint(sign); scene.add(check.group);
     zap = createZap(); scene.add(zap.group);
+    handover = createHandover(); scene.add(handover.group);
     prison = createPrison(sign); prison.scene.environment = env; prison.scene.environmentIntensity = 0.1;
     const sg2 = sign('LAB HALL  ▸', 'starships · portals · the time machine', 4.6, 0.9); sg2.position.set(0, 4.9, -7.32); sg2.rotation.y = 0; scene.add(sg2);
     // floor arrows leading the way
@@ -324,6 +354,8 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     new GLTFLoader().load('models/lab-officer.glb', (gltf) => {
       const officer = gltf.scene; officer.position.set(DESK.x, 0.012, DESK.z - 0.82); scene.add(officer);
       officerHead = officer.getObjectByName('HeadPivot');
+      officerArm = officer.getObjectByName('ReachArm'); officerGrip = officer.getObjectByName('ReachHand');
+      if (officerGrip) armRest.copy(officerGrip.position);
     }, undefined, (err) => console.warn('The officer could not be loaded.', err));
     // the security gate across the corridor mouth: two leaves that draw back into the frame for someone carrying a key
     const gateGlass = new THREE.MeshStandardMaterial({ color: 0x2a3b52, metalness: 0.9, roughness: 0.15, transparent: true, opacity: 0.72, depthWrite: false });
@@ -400,17 +432,39 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const say = (t) => { hint = t; hintT = 3.5; };
   function nearOfficer() { return Math.hypot(me.x - DESK.x, me.z - DESK.z) < 3.3; }
   function nearGate() { return !accessKey && Math.abs(me.x) < 2.6 && me.z < -5.4 && me.z > -7.6; }
+  // your visitor ID: the name you type stays on this device, the number is made up for each visit
+  const PURPOSES = ['To see the time machine', 'To see the starships and portals', 'Just to look around', 'To take something from the lab'];
+  const visitorNo = 'VIS-' + String(1000 + Math.floor(Math.random() * 9000));
+  let visitor = '', purpose = 0;
+  try { visitor = localStorage.getItem('lab-name') || ''; } catch (e) { /* the name is just not remembered */ }
+  const safe = (t) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const face = () => '#' + (SKINS[player?.look.skin] ?? SKINS[3]).toString(16).padStart(6, '0');
+  const idCard = () => `<div class="wc-id"><svg viewBox="0 0 44 52" aria-hidden="true"><rect width="44" height="52" rx="5" fill="#1b2b40"/><path d="M6 52c0-12 8-17 16-17s16 5 16 17z" fill="#252a33"/><circle cx="22" cy="22" r="11" fill="${face()}"/><path d="M11 20c0-15 22-15 22 0-6-6-16-6-22 0z" fill="#17120f"/></svg><div><small>Visitor ID · imaginary</small><input type="text" maxlength="24" placeholder="Type your name" aria-label="Your name" value="${safe(visitor)}" autocomplete="off"><span>${visitorNo}</span></div></div>`;
+  function showId() {
+    visitor = (talkEl.querySelector('input').value || '').trim().slice(0, 24);
+    if (!visitor) { talking = 'noname'; return drawTalk(); }
+    try { localStorage.setItem('lab-name', visitor); } catch (e) { /* fine */ }
+    if (!handover) { talking = 'why'; drawTalk(); return; }
+    talking = 'hand'; talkEl.classList.add('hidden'); for (const k in keys) keys[k] = false;
+    if (document.exitPointerLock) document.exitPointerLock();
+    handover.start(visitor, visitorNo, face(), me, () => { talking = 'why'; drawTalk(); talkEl.classList.remove('hidden'); });
+  }
   function openTalk() { talking = accessKey ? 'done' : 'hello'; if (document.exitPointerLock) document.exitPointerLock(); drawTalk(); talkEl.classList.remove('hidden'); }
-  function closeTalk() { talking = null; talkEl.classList.add('hidden'); }
+  function closeTalk() { talking = null; talkEl.classList.add('hidden'); handover?.cancel(); if (officerArm) { officerArm.quaternion.identity(); officerArm.scale.setScalar(1); } if (officerHead) officerHead.rotation.x = 0; }
   function drawTalk() {
     const [q, answers] = CHECKS[checkN];
     const text = {
-      hello: 'Welcome to the lab. This area is restricted, so I need to verify you before I can give you an access key.',
-      ask: q, wrong: 'That does not match. Let us try another one.',
+      hello: 'Welcome to the lab. This area is restricted. May I see your ID, please?',
+      id: 'Put your name on your visitor ID, then hand it to me.' + idCard(),
+      noname: 'There is no name on this card. I cannot accept it.' + idCard(),
+      why: `Thank you, <b>${safe(visitor)}</b>. ${visitorNo} checks out. Why are you coming to the lab today?`,
+      refused: 'I cannot let anybody in for that. Nothing leaves this lab. Why are you really here?',
+      ask: `${['A time machine visit', 'Starships and portals', 'A look around'][purpose] || 'Very well'}, understood. One last check: ${q}`, wrong: 'That does not match. Let us try another one.',
       scan: 'Thank you. Scanning… please stand still.',
-      done: `You are verified. Your access key is <b>${accessKey}</b>. The gate is open to you.`,
+      done: `You are verified, <b>${safe(visitor)}</b>. Your access key is <b>${accessKey}</b>. The gate is open to you.`,
     }[talking];
-    const buttons = talking === 'hello' ? '<button data-go>Verify me</button>' : talking === 'ask' ? answers.map((a, i) => `<button data-a="${i}">${i + 1}. ${a}</button>`).join('') : talking === 'wrong' ? '<button data-go>Try again</button>' : talking === 'done' ? '<button data-x>Thank you</button>' : '';
+    const reasons = PURPOSES.map((p, i) => `<button data-why="${i}">${p}</button>`).join('');
+    const buttons = talking === 'hello' ? '<button data-start>Get my ID out</button>' : talking === 'id' || talking === 'noname' ? '<button data-show>Hand over ID</button>' : talking === 'why' || talking === 'refused' ? reasons : talking === 'ask' ? answers.map((a, i) => `<button data-a="${i}">${i + 1}. ${a}</button>`).join('') : talking === 'wrong' ? '<button data-go>Try again</button>' : talking === 'done' ? '<button data-x>Thank you</button>' : '';
     talkEl.innerHTML = `<div class="wc-head"><b>Security officer</b><button data-x aria-label="Close">×</button></div><p>${text}</p><div class="wc-go">${buttons}</div>`;
   }
   function answer(i) {
@@ -430,10 +484,14 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const b = e.target.closest('button'); if (!b) return;
     if ('x' in b.dataset) return closeTalk();
     if (b.dataset.a !== undefined) return answer(Number(b.dataset.a));
+    if ('start' in b.dataset) { talking = 'id'; return drawTalk(); }
+    if ('show' in b.dataset) return showId();
+    if (b.dataset.why !== undefined) { purpose = Number(b.dataset.why); talking = purpose === PURPOSES.length - 1 ? 'refused' : 'ask'; return drawTalk(); }
     if ('go' in b.dataset) { talking = 'ask'; drawTalk(); }
   });
+  talkEl.addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT') return; e.stopPropagation(); if (e.key === 'Enter') showId(); });
   function interact() {
-    if (!running || chamberOpen() || warp >= 0 || alarm >= 0) return;
+    if (!running || chamberOpen() || warp >= 0 || alarm >= 0 || handover?.active) return;
     if (jail >= 0) return askGuard();
     if (nearBin()) return handIn();
     if (nearItem()) return pickUp();
@@ -486,7 +544,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (keys.KeyW || keys.ArrowUp) fz -= 1; if (keys.KeyS || keys.ArrowDown) fz += 1; if (keys.KeyA) fx -= 1; if (keys.KeyD) fx += 1;
     if (keys.ArrowLeft) me.yaw += dt * 1.9; if (keys.ArrowRight) me.yaw -= dt * 1.9;
     if (stick) { fx += stick.dx; fz += stick.dy; }
-    if (warp >= 0 || alarm >= 0 || wake > 0) { fx = fz = 0; }
+    if (warp >= 0 || alarm >= 0 || wake > 0 || handover?.active) { fx = fz = 0; }
     const m = Math.hypot(fx, fz); if (m > 1) { fx /= m; fz /= m; }
     const sp = (keys.ShiftLeft || keys.ShiftRight ? 8.5 : 4.4) * dt, c = Math.cos(me.yaw), s = Math.sin(me.yaw);
     const wasX = me.x, wasZ = me.z;
@@ -511,20 +569,24 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const down = alarm >= 0 ? clamp((alarm - 2.2) / 1.5) : clamp(wake / 2.4);
     if (zap) zap.update(clock, alarm > 0.7 && alarm < 2.4, me.x, me.z);
     if (jail >= 0) { jail -= dt; if (jail <= 0) release(); }
+    const hand = handover ? handover.update(dt) : null;
+    if (hand) playHandover(hand, dt);
     camera.position.set(me.x, EYE + Math.sin(me.bob) * 0.012 * Math.min(1, m), me.z);
     camera.rotation.set(me.pitch, me.yaw, 0);
     if (player) {
       const home = jail >= 0 ? prison.scene : scene;
       if (player.group.parent !== home) home.add(player.group);
       // being thrown out walks you backwards while you still face the lab
-      player.update(dt, clock, me.x, me.z, alarm >= 0 ? 0 : movedX, alarm >= 0 ? 0 : movedZ, me.yaw + Math.PI, carrying, shock, down);
+      // stepping up to the drawer is walked, not slid
+      const stepX = hand && hand.walk < 1 ? (hand.spot.x - hand.from.x) * dt * 1.6 : movedX, stepZ = hand && hand.walk < 1 ? (hand.spot.z - hand.from.z) * dt * 1.6 : hand ? -0.0001 : movedZ;
+      player.update(dt, clock, me.x, me.z, alarm >= 0 ? 0 : stepX, alarm >= 0 ? 0 : stepZ, me.yaw + Math.PI, carrying, shock, down);
       // the shock is always shown from outside; coming round in the cell is always through your own eyes
       const waking = jail >= 0 && wake > 0, seen = !waking && (third || alarm >= 0);
       if (seen) placeCamera(dt);
       player.head(!waking);
       if (waking) player.eyes(camera.position, down);
       if (shock && !calm()) { camera.position.x += (Math.random() - 0.5) * 0.05 * shock; camera.position.y += (Math.random() - 0.5) * 0.05 * shock; }
-      player.group.visible = waking || (seen && camD > 0.75);   // backed against a wall: do not fill the screen with your own head
+      player.group.visible = waking || (seen && camD > 0.75) || !!hand;   // backed against a wall: do not fill the screen with your own head
     }
     if (!(jail >= 0 && wake > 0)) camera.position.y -= (EYE - 0.35) * down * down * (3 - 2 * down);   // seen through your own eyes, you go down with the body
     alertEl.classList.toggle('flash', alarm >= 0 && Math.sin(clock * 14) > 0);
@@ -556,7 +618,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     // doors slide open for people
     const dd = Math.hypot(me.x, me.z - 10.3); doorK += ((dd < 6 ? 1 : 0) - doorK) * Math.min(1, dt * 5); doorL.position.x = -0.9 - doorK * 1.7; doorR.position.x = 0.9 + doorK * 1.7;
     if (officerHead) { const want = Math.hypot(me.x - DESK.x, me.z - DESK.z) < 9 ? Math.max(-1, Math.min(1, Math.atan2(me.x - DESK.x, me.z - DESK.z + 0.82))) : 0; officerHead.rotation.y += (want - officerHead.rotation.y) * Math.min(1, dt * 4); }
-    if (talking && !nearOfficer()) closeTalk();
+    if (talking && talking !== 'hand' && !nearOfficer()) closeTalk();
     if (gate) {
       gateK += ((accessKey && Math.hypot(me.x, me.z + 7.55) < 4.5 ? 1 : 0) - gateK) * Math.min(1, dt * 4);
       gate.bar.color.setHex(accessKey ? 0x45ff8a : 0xff4040);
@@ -581,6 +643,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     useBtn.textContent = !free ? 'Speak to the guard (E)' : atBin ? 'Hand it in (E)' : atItem ? 'Pick up the crystal (E)' : carrying ? 'Put the crystal down (E)' : atOfficer ? 'Talk to the officer (E)' : atGate ? 'Locked · see reception (E)' : atSwitch ? (powered ? 'Turn the lights off (E)' : 'Turn the lights on (E)') : (powered ? 'Use the time machine (E) · click it to see it' : 'Use the time machine (E) · lights are off');
     if (hintT > 0) { hintT -= dt; placeEl.textContent = hint; if (hintT <= 0) placeEl.textContent = placeName; }
     else if (placeEl.textContent !== placeName && !(placeName === 'Outside, in the desert' && me.z > 14)) placeEl.textContent = placeName;
+    if (hand) poseHandover(hand);
     if (jail >= 0) prison.update(clock, jail);
     const shown = jail >= 0 ? prison.scene : scene;
     if (glow) { glow.render(shown); slow = Math.max(0, slow + (dt > 0.034 ? dt : -dt * 2)); if (slow > 3) glow = null; } else renderer.render(shown, camera);
@@ -598,5 +661,5 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   }
   function close() { running = false; closeConsole(); closeTalk(); warp = -1; warpAct = null; flashEl.style.opacity = '0'; powered = false; pw = 0; if (camera) { camera.fov = 72; camera.updateProjectionMatrix(); } root.classList.add('hidden'); if (document.exitPointerLock) document.exitPointerLock(); for (const k in keys) keys[k] = false; stick = look = null; }
   document.addEventListener('timemachine:jump', () => { if (running) close(); });
-  return { open, close, isOpen: () => running, me, state: () => ({ carrying, alarm, jail, wake, accessKey, third, camD }) };   // me, state: for tests
+  return { open, close, isOpen: () => running, me, state: () => ({ talking, hand: !!handover?.active, carrying, alarm, jail, wake, accessKey, third, camD }) };   // me, state: for tests
 }

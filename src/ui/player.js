@@ -31,7 +31,7 @@ export function createPlayer() {
     group.add(gltf.scene); ready = true; paint();
   }, undefined, (err) => console.warn('Your character could not be loaded.', err));
 
-  const turn = (name, x, z = 0) => { const j = joints[name]; if (j) { j.rotation.x = x; j.rotation.z = z; } };
+  const turn = (name, x, z = 0) => { const j = joints[name]; if (j) j.rotation.set(x, 0, z); };
   return {
     group, look,
     set(part, value) { look[part] = value; paint(); try { localStorage.setItem(KEY, JSON.stringify(look)); } catch (e) { /* fine */ } },
@@ -86,6 +86,20 @@ export function createPlayer() {
     // down: how flat you are lying; then the view sits a little over the chest, so you do not look into your own collar
     eyes(out, down = 0) { const h = joints.HeadPivot; if (!h) return null; group.updateMatrixWorld(true); return h.localToWorld(out.set(0, 0.13 - 0.23 * down, 0.09 + 0.24 * down)); },
     head(on) { if (joints.HeadPivot) joints.HeadPivot.visible = on; },
+    // stretch the right arm so the hand goes to a point: two bones, so the elbow bends as far as the distance asks
+    reach(target, w) {
+      const sh = joints.ShoulderR, el = joints.ElbowR;
+      if (!sh || !el || w <= 0) return;
+      group.updateMatrixWorld(true);
+      const a = el.position.length(), b = 0.37;   // shoulder to elbow, elbow to the middle of the hand
+      const local = sh.parent.worldToLocal(target.clone()).sub(sh.position);
+      const d = Math.max(Math.abs(a - b) + 0.02, Math.min(a + b - 0.005, local.length()));
+      const bend = Math.PI - Math.acos((a * a + b * b - d * d) / (2 * a * b)), off = Math.acos((a * a + d * d - b * b) / (2 * a * d));
+      const rest = el.position.clone().normalize(), q = new THREE.Quaternion().setFromUnitVectors(rest, local.normalize());
+      q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), off));
+      sh.quaternion.slerp(q, w);
+      el.quaternion.slerp(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -bend), w);
+    },
     hand(out) { const h = joints.HandR; if (!h) return null; group.updateMatrixWorld(true); return h.getWorldPosition(out); },
   };
 }

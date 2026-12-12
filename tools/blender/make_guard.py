@@ -96,6 +96,7 @@ for s in (-1, 1):
     blob('Shoulder', (s * 0.22, 1.27, -0.005), (0.082, 0.072, 0.082), suit, 0, 18)
     box('Pauldron', (0.13, 0.05, 0.15), (s * 0.245, 1.335, -0.005), plate, rot=(0, 0, -s * 0.42), bevel=0.022)
     box('PauldronGlow', (0.09, 0.01, 0.012), (s * 0.255, 1.343, 0.074), trim, rot=(0, 0, -s * 0.42))
+    before_arm = set(bpy.context.collection.objects)
     limb('Arm', [(s * 0.23, 1.27, 0), (s * 0.29, 1.11, 0.15), (s * 0.17, 1.13, 0.42)], [0.064, 0.05, 0.036], suit, 16)
     box('ArmPatch', (0.012, 0.055, 0.055), (s * 0.314, 1.2, 0.07), amber, rot=(0.7, 0, -s * 0.2), bevel=0.004)
     limb('Cuff', [(s * 0.185, 1.128, 0.39), (s * 0.168, 1.131, 0.43)], [0.043, 0.043], plate, 16, False)
@@ -104,6 +105,7 @@ for s in (-1, 1):
         x = s * (0.134 + k * 0.015)
         limb('Finger', [(x, 1.128, 0.515), (x - s * 0.006, 1.112, 0.565)], [0.0095, 0.0075], boot, 8)
     limb('Thumb', [(s * 0.128, 1.122, 0.47), (s * 0.095, 1.11, 0.51)], [0.013, 0.01], boot, 8)
+    if s > 0: reach = [o for o in bpy.context.collection.objects if o not in before_arm]   # the arm that takes your ID
 limb('Neck', [(0, 1.37, 0), (0, 1.47, 0.005)], [0.056, 0.052], skin, 16, False)
 
 # the head, in one group
@@ -143,5 +145,11 @@ pivot = empty('HeadPivot', (0, 1.47 + LIFT, 0))
 bpy.context.view_layer.update()
 for o in head:
     o.parent = pivot; o.matrix_parent_inverse = pivot.matrix_world.inverted()
+# "ReachArm" turns at the shoulder; "ReachHand" marks where the hand holds things
+arm = empty('ReachArm', (0.23, 1.27 + LIFT, 0))
+grip = empty('ReachHand', (0.155, 1.128 + LIFT, 0.5))
+bpy.context.view_layer.update()
+for o in reach + [grip]:
+    o.parent = arm; o.matrix_parent_inverse = arm.matrix_world.inverted()
 
 export(OUT)
