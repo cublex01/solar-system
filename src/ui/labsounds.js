@@ -53,6 +53,7 @@ export function createSounds(given = null) {
       noise(t, 0.95, 0.06, 'bandpass', 2600, 2200, 3, 0.1); tone(t, 0.95, 0.02, 210, 240, 'sawtooth', 0.1);
       noise(t + 0.96, 0.07, 0.14, 'lowpass', 900, 250); tone(t + 0.96, 0.1, 0.06, 160, 90);
     },
+    shutter(t) { noise(t, 0.025, 0.2, 'highpass', 3000); noise(t + 0.09, 0.04, 0.16, 'highpass', 1600); },
     tap(t) { noise(t, 0.035, 0.12, 'highpass', 2200); tone(t, 0.05, 0.05, 420, 300); },
     scan(t) { for (let i = 0; i < 6; i++) tone(t + i * 0.21, 0.09, 0.05, 1250 + i * 90, 1250 + i * 90, 'triangle'); tone(t + 1.3, 0.22, 0.07, 1900); },
     beep(t) { tone(t, 0.09, 0.06, 1320, 1320, 'triangle'); tone(t + 0.13, 0.12, 0.06, 1760, 1760, 'triangle'); },

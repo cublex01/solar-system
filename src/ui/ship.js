@@ -124,14 +124,66 @@ export function createShip(env, at, ground, face) {
   rod([-1.2, y(3.9), -2], [-1.2, y(5.4), -2], 0.025, chrome); add(new THREE.SphereGeometry(0.07, 10, 8), lit(0xff5a5a), -1.2, y(5.45), -2);
 
   // ----- inside: the flight deck
-  const desk = new THREE.Group(); desk.position.set(0, y(0.88), -4.62); desk.rotation.x = 0.32; group.add(desk);
-  soft(3.6, 0.12, 0.7, dark, 0, 0, 0, desk, 0.04);
-  for (const s of [-1, 1]) { box(0.85, 0.02, 0.44, lit(0x0d3b46), s * 1.12, 0.07, 0, desk); for (let i = 0; i < 4; i++) box(0.6 - (i % 2) * 0.22, 0.012, 0.03, stripe, s * 1.12, 0.085, -0.14 + i * 0.095, desk); }
-  for (let i = 0; i < 24; i++) box(0.06, 0.04, 0.06, lit([0x6ff2ff, 0xffb648, 0xff5a4a, 0x8dff9e][(i * 7) % 4]), -0.42 + (i % 8) * 0.12, 0.075, -0.14 + Math.floor(i / 8) * 0.14, desk);
-  box(3.4, 0.86, 0.5, grey, 0, y(0.43), -4.75);
-  rod([0.3, y(0.95), -4.45], [0.3, y(1.22), -4.38], 0.028, dark); add(new THREE.SphereGeometry(0.065, 16, 12), lit(0xff5a4a), 0.3, y(1.25), -4.37);
-  const seat = (x) => { soft(0.62, 0.14, 0.6, dark, x, y(0.5), -3.95); soft(0.6, 0.85, 0.12, dark, x, y(0.98), -3.66); box(0.16, 0.45, 0.16, grey, x, y(0.22), -3.95); };
-  seat(-1.35); seat(1.35);
+  const add3 = (color, opacity = 1) => lit(color, { transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const gloss = metal(0x141a27, 0.12, 0.95), shell = metal(0xeef2f8, 0.16, 0.55, { emissive: 0x39404c, emissiveIntensity: 0.3 }), pad = metal(0x222a3a, 0.62, 0.2);
+  const cyan = lit(0x46e8ff), violet = lit(0x9d7bff);
+  const desk = new THREE.Group(); desk.position.set(0, y(0.9), -4.6); desk.rotation.x = 0.32; group.add(desk);
+  soft(3.7, 0.09, 0.74, gloss, 0, 0, 0, desk, 0.04);
+  box(3.6, 0.018, 0.018, cyan, 0, 0.02, 0.375, desk); box(3.6, 0.018, 0.018, violet, 0, -0.03, 0.37, desk);
+  const holo = [-1, 1].map((s) => {   // a moving display at each side
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256; const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+    add(new THREE.PlaneGeometry(1.06, 0.54), lit(0xffffff, { map }), s * 1.18, 0.052, -0.02, desk).rotation.x = -Math.PI / 2;
+    return { s, c, map };
+  });
+  const keys = [];
+  for (let row = 0; row < 3; row++) for (let i = 0; i < 9 - (row % 2); i++) {
+    const m = lit(0x46e8ff), key = add(new THREE.CylinderGeometry(0.044, 0.05, 0.028, 6), m, -0.42 + i * 0.105 + (row % 2) * 0.052, 0.055, -0.17 + row * 0.11, desk);
+    keys.push({ m, key, k: i * 0.5 + row * 1.3 });
+  }
+  for (const s of [-1, 1]) {   // thrust levers with glowing grips
+    rod([s * 0.5, y(1.0), -4.42], [s * 0.5, y(1.2), -4.33], 0.022, chrome); soft(0.07, 0.06, 0.13, s < 0 ? cyan : violet, s * 0.5, y(1.22), -4.32, group, 0.02);
+  }
+  // a turning guidance globe floating over the middle of the desk
+  const gyro = new THREE.Group(); gyro.position.set(0, y(1.36), -4.62); group.add(gyro);
+  const gyros = [0.17, 0.135, 0.1].map((r, i) => add(new THREE.TorusGeometry(r, 0.006, 6, 48), add3(i === 1 ? 0x9d7bff : 0x46e8ff, 0.9), 0, 0, 0, gyro));
+  add(new THREE.SphereGeometry(0.045, 16, 12), add3(0xffffff, 0.8), 0, 0, 0, gyro);
+  // under the desk: two slanted pylons with a line of light
+  for (const s of [-1, 1]) { const leg = soft(0.55, 0.92, 0.3, gloss, s * 1.15, y(0.43), -4.78, group, 0.08); leg.rotation.z = s * 0.16; box(0.03, 0.8, 0.02, cyan, s * 1.15, y(0.43), -4.62).rotation.z = s * 0.16; }
+  soft(1.5, 0.5, 0.2, pad, 0, y(0.55), -4.88, group, 0.08);
+  for (const x of [-1.35, 1.35]) {   // pilot pods, floating over a ring of light
+    const seat = new THREE.Group(); seat.position.set(x, y(0), -3.95); group.add(seat);
+    add(new THREE.CylinderGeometry(0.3, 0.34, 0.04, 40), gloss, 0, 0.02, 0, seat);
+    add(new THREE.TorusGeometry(0.27, 0.014, 8, 48), cyan, 0, 0.055, 0, seat).rotation.x = Math.PI / 2;
+    add(new THREE.CylinderGeometry(0.06, 0.1, 0.36, 24), chrome, 0, 0.22, 0, seat);
+    add(new THREE.CylinderGeometry(0.075, 0.2, 0.34, 32, 1, true), add3(0x46e8ff, 0.3), 0, 0.22, 0, seat);
+    soft(0.6, 0.1, 0.56, shell, 0, 0.45, 0, seat, 0.05); soft(0.48, 0.08, 0.46, pad, 0, 0.52, -0.02, seat, 0.04);
+    const back = new THREE.Group(); back.position.set(0, 0.5, 0.27); back.rotation.x = 0.13; seat.add(back);
+    soft(0.54, 0.74, 0.1, shell, 0, 0.4, 0, back, 0.05); soft(0.42, 0.6, 0.07, pad, 0, 0.38, -0.07, back, 0.035);
+    soft(0.34, 0.2, 0.12, shell, 0, 0.91, 0, back, 0.06); box(0.2, 0.02, 0.01, cyan, 0, 0.91, 0.064, back);
+    box(0.035, 0.6, 0.012, violet, 0, 0.4, 0.055, back);
+    for (const s of [-1, 1]) {
+      const wing = soft(0.09, 0.62, 0.2, shell, s * 0.29, 0.4, -0.05, back, 0.04); wing.rotation.y = s * 0.35;
+      box(0.016, 0.56, 0.012, cyan, s * 0.2, 0.4, 0.054, back);
+      soft(0.09, 0.07, 0.42, shell, s * 0.34, 0.67, -0.02, seat, 0.03); box(0.05, 0.008, 0.12, cyan, s * 0.34, 0.71, -0.12, seat);
+      rod([s * 0.3, 0.47, 0.12], [s * 0.34, 0.65, 0.12], 0.022, chrome, seat);
+    }
+  }
+  let redraw = 0;
+  function deck(dt, t) {
+    keys.forEach(({ m, k }) => { const v = 0.5 + 0.5 * Math.sin(t * 2.4 - k); m.color.setHSL(0.52 + 0.24 * (0.5 + 0.5 * Math.sin(t * 0.7 + k * 0.6)), 0.95, 0.3 + 0.42 * v); });
+    gyros[0].rotation.x = t * 1.1; gyros[1].rotation.y = t * 1.6; gyros[2].rotation.set(t * 0.8, 0, t * 1.3); gyro.position.y = y(1.36) + Math.sin(t * 1.7) * 0.025;
+    redraw -= dt; if (redraw > 0) return; redraw = 0.12;
+    for (const { s, c, map } of holo) {
+      const g = c.getContext('2d'); g.fillStyle = '#04121d'; g.fillRect(0, 0, 512, 256);
+      g.strokeStyle = 'rgba(70,232,255,0.28)'; g.lineWidth = 2; for (let i = 0; i <= 512; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke(); } for (let i = 0; i <= 256; i += 32) { g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); }
+      const cx = s < 0 ? 128 : 384, gx = s < 0 ? 270 : 34;
+      g.strokeStyle = '#46e8ff'; g.lineWidth = 3; for (const r of [96, 64, 32]) { g.beginPath(); g.arc(cx, 128, r, 0, Math.PI * 2); g.stroke(); }
+      const a = t * 1.8 * s; g.lineWidth = 5; g.strokeStyle = '#b6f6ff'; g.beginPath(); g.moveTo(cx, 128); g.lineTo(cx + Math.cos(a) * 96, 128 + Math.sin(a) * 96); g.stroke();
+      g.fillStyle = '#ffb648'; for (const [r, o] of [[52, 0.7], [78, 3.4], [40, 5.1]]) { g.beginPath(); g.arc(cx + Math.cos(o) * r, 128 + Math.sin(o) * r, 6, 0, Math.PI * 2); g.fill(); }
+      for (let i = 0; i < 8; i++) { const h = 34 + 150 * Math.abs(Math.sin(t * 0.9 + i * 0.8 + s)); g.fillStyle = i % 3 ? '#46e8ff' : '#9d7bff'; g.fillRect(gx + i * 26, 232 - h, 16, h); }
+      map.needsUpdate = true;
+    }
+  }
   // ----- inside: the things to do, each with a screen over it
   const screens = {};
   function screen(id, x, h, z, ry) {
@@ -155,8 +207,41 @@ export function createShip(env, at, ground, face) {
   const rock = add(new THREE.DodecahedronGeometry(0.13, 0), std(0xb9a7ff, 0.35, 0.4, { emissive: 0x4a36a8, flatShading: true }), -2.75, y(1.1), -2.5);
   // the planet map: a round table with the planet turning over it
   screen('map', 3.14, 2.15, -2.9, -Math.PI / 2);
-  add(new THREE.CylinderGeometry(0.16, 0.26, 0.85, 20), grey, 2.45, y(0.42), -2.9); add(new THREE.CylinderGeometry(0.55, 0.5, 0.1, 40), dark, 2.45, y(0.88), -2.9);
-  add(new THREE.TorusGeometry(0.5, 0.018, 8, 60), stripe, 2.45, y(0.94), -2.9).rotation.x = Math.PI / 2;
+  const MX = 2.45, MZ = -2.9;
+  // the pedestal: a six-sided glass column with lines of light
+  add(new THREE.CylinderGeometry(0.34, 0.4, 0.06, 6), gloss, MX, y(0.03), MZ); add(new THREE.CylinderGeometry(0.2, 0.3, 0.78, 6), gloss, MX, y(0.45), MZ);
+  add(new THREE.TorusGeometry(0.37, 0.012, 6, 6), cyan, MX, y(0.07), MZ).rotation.x = Math.PI / 2;
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; rod([MX + Math.sin(a) * 0.3, y(0.08), MZ + Math.cos(a) * 0.3], [MX + Math.sin(a) * 0.205, y(0.83), MZ + Math.cos(a) * 0.205], 0.008, i % 2 ? violet : cyan); }
+  add(new THREE.CylinderGeometry(0.6, 0.46, 0.08, 48), gloss, MX, y(0.88), MZ);
+  add(new THREE.TorusGeometry(0.6, 0.014, 8, 72), cyan, MX, y(0.925), MZ).rotation.x = Math.PI / 2;
+  add(new THREE.TorusGeometry(0.5, 0.008, 8, 72), violet, MX, y(0.845), MZ).rotation.x = Math.PI / 2;
+  // on top: a model of the solar system with the planet you are on picked out
+  const top = document.createElement('canvas'); top.width = top.height = 512; const topMap = new THREE.CanvasTexture(top); topMap.colorSpace = THREE.SRGBColorSpace; topMap.anisotropy = 8;
+  add(new THREE.CircleGeometry(0.575, 64), lit(0xffffff, { map: topMap }), MX, y(0.922), MZ).rotation.x = -Math.PI / 2;
+  const HUES = ['#b9b0a6', '#e8c27a', '#4a9bff', '#e06a3c', '#d9b48a', '#e8d49a', '#9ae8f0', '#4a6aff'];
+  function orrery(t) {
+    const g = top.getContext('2d'); g.fillStyle = '#05111e'; g.fillRect(0, 0, 512, 512);
+    g.fillStyle = '#ffd56a'; g.beginPath(); g.arc(256, 256, 18, 0, Math.PI * 2); g.fill();
+    for (let i = 0; i < 8; i++) {
+      const r = 44 + i * 27, a = i * 2.3 + t * 0.9 / (1 + i * 0.55), x = 256 + Math.cos(a) * r, z = 256 + Math.sin(a) * r, on = i === turns;
+      g.strokeStyle = on ? '#6ff2ff' : 'rgba(111,242,255,0.22)'; g.lineWidth = on ? 4 : 2; g.beginPath(); g.arc(256, 256, r, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = HUES[i]; g.beginPath(); g.arc(x, z, on ? 14 : 8, 0, Math.PI * 2); g.fill();
+      if (on) { g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.arc(x, z, 22 + 3 * Math.sin(t * 5), 0, Math.PI * 2); g.stroke(); }
+    }
+    topMap.needsUpdate = true;
+  }
+  // dark glass on the wall behind, two rings around the planet, a little probe going round, and a beam from below
+  add(new THREE.CircleGeometry(0.56, 64), gloss, 3.17, y(1.4), MZ).rotation.y = -Math.PI / 2;
+  add(new THREE.TorusGeometry(0.57, 0.012, 8, 72), cyan, 3.165, y(1.4), MZ).rotation.y = Math.PI / 2;
+  add(new THREE.CylinderGeometry(0.34, 0.1, 0.34, 40, 1, true), add3(0x46e8ff, 0.14), MX, y(1.1), MZ);
+  const orbits = [[0.46, 0x46e8ff, 1.3], [0.52, 0x9d7bff, -0.5]].map(([r, color, lean]) => { const g = new THREE.Group(); g.position.set(MX, y(1.46), MZ); g.rotation.set(lean, 0, lean * 0.35); group.add(g); add(new THREE.TorusGeometry(r, 0.005, 6, 80), lit(color), 0, 0, 0, g); const dot = add(new THREE.SphereGeometry(0.022, 12, 10), lit(0xffffff), r, 0, 0, g); return { g, dot, r }; });
+  // corners of light around the screen, and eight dots under it
+  for (const s of [-1, 1]) for (const v of [-1, 1]) { box(0.012, 0.022, 0.24, cyan, 3.1, y(2.15 + v * 0.57), MZ + s * 0.79); box(0.012, 0.2, 0.022, cyan, 3.1, y(2.15 + v * 0.48), MZ + s * 0.9); }
+  let chartT = 0;
+  function chart(dt) {
+    orbits.forEach(({ dot, r }, i) => { const a = spin * (i ? -0.8 : 1.3); dot.position.set(Math.cos(a) * r, Math.sin(a) * r, 0); });
+    chartT -= dt; if (chartT <= 0) { chartT = 0.1; orrery(spin); }
+  }
   const loader = new THREE.TextureLoader(), photos = {};
   const photo = (file) => { if (!photos[file]) { const map = loader.load(`textures/${file}`); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; photos[file] = map; } return photos[file]; };
   const world3 = new THREE.Group(); world3.position.set(2.45, y(1.46), -2.9); group.add(world3);
@@ -173,13 +258,36 @@ export function createShip(env, at, ground, face) {
     clouds.visible = name === 'Earth'; if (clouds.visible) { clouds.material.map = photo('earth_clouds.jpg'); clouds.material.needsUpdate = true; }
     ring.visible = name === 'Saturn'; if (ring.visible) { ring.material.map = photo('saturn_ring.png'); ring.material.needsUpdate = true; }
     world3.rotation.x = -tilt * Math.PI / 180 * 0.9; world3.rotation.z = tilt * Math.PI / 180 * 0.45;
+    orrery(0);
   }
-  // the radio
+  // the radio: the Earth as a hologram over an emitter, rings going out and a voice wave
   screen('radio', -3.14, 2.15, 2.3, Math.PI / 2);
-  soft(0.75, 0.1, 1.5, chrome, -2.8, y(0.9), 2.3); for (const z of [1.65, 2.95]) box(0.6, 0.86, 0.08, grey, -2.8, y(0.43), z);
-  soft(0.4, 0.3, 0.7, dark, -2.85, y(1.1), 2.45); for (let i = 0; i < 5; i++) box(0.02, 0.05, 0.08, i < 3 ? green : lit(0xffb648), -2.64, y(1.14), 2.2 + i * 0.12);
-  rod([-2.75, y(0.95), 1.85], [-2.75, y(1.22), 1.85], 0.022, dark); add(new THREE.SphereGeometry(0.06, 12, 10), grey, -2.75, y(1.26), 1.85);
-  const lamp = lit(0x1c3b28); add(new THREE.SphereGeometry(0.055, 12, 10), lamp, -2.85, y(1.32), 2.45);
+  const RadX = -2.78, RadZ = 2.3;
+  soft(0.7, 0.1, 1.5, gloss, -2.8, y(0.88), RadZ, group, 0.045);
+  box(0.016, 0.018, 1.42, cyan, -2.445, y(0.9), RadZ); box(0.016, 0.018, 1.42, violet, -2.45, y(0.85), RadZ);
+  for (const z of [1.72, 2.88]) { const leg = soft(0.5, 0.84, 0.16, gloss, -2.85, y(0.42), z, group, 0.06); leg.rotation.x = (z - RadZ) * -0.18; box(0.015, 0.74, 0.02, cyan, -2.59, y(0.42), z).rotation.x = (z - RadZ) * -0.18; }
+  add(new THREE.CylinderGeometry(0.22, 0.27, 0.07, 40), chrome, RadX, y(0.96), RadZ);
+  add(new THREE.TorusGeometry(0.17, 0.012, 8, 48), cyan, RadX, y(1.0), RadZ).rotation.x = Math.PI / 2;
+  add(new THREE.CylinderGeometry(0.24, 0.15, 0.38, 40, 1, true), add3(0x46e8ff, 0.1), RadX, y(1.19), RadZ);
+  soft(0.04, 0.66, 1.46, gloss, -3.18, y(1.27), RadZ, group, 0.02);   // dark glass behind, so the hologram shows up
+  box(0.012, 0.012, 1.3, cyan, -3.152, y(1.56), RadZ);
+  const earth = new THREE.Group(); earth.position.set(RadX, y(1.33), RadZ); group.add(earth);
+  const globe = add(new THREE.SphereGeometry(0.19, 40, 28), lit(0xc4f4ff, { map: photo('earth.jpg') }), 0, 0, 0, earth);
+  add(new THREE.SphereGeometry(0.2, 18, 12), new THREE.MeshBasicMaterial({ color: 0x46e8ff, wireframe: true, transparent: true, opacity: 0.3, depthWrite: false }), 0, 0, 0, earth);
+  const waves = [0, 1, 2].map(() => { const m = add(new THREE.TorusGeometry(0.23, 0.007, 6, 48), lit(0x46e8ff, { transparent: true, opacity: 0.5, depthWrite: false }), RadX, y(1.33), RadZ); m.rotation.x = Math.PI / 2; return m; });
+  const voice = [];
+  for (let i = 0; i < 15; i++) for (const s of [-1, 1]) voice.push({ i, m: box(0.022, 1, 0.018, lit(i % 3 ? 0x46e8ff : 0x9d7bff), -2.55, y(0.96), RadZ + s * (0.27 + i * 0.026)) });
+  for (const z of [1.66, 2.94]) { rod([-2.95, y(0.93), z], [-2.95, y(1.42), z], 0.012, chrome); soft(0.03, 0.14, 0.03, cyan, -2.95, y(1.47), z, group, 0.012); }
+  const lamp = lit(0x1c3b28); add(new THREE.SphereGeometry(0.035, 14, 10), lamp, -2.55, y(0.98), RadZ);
+  let talk = 0;
+  function radio(dt, t) {
+    talk = Math.max(0, talk - dt);
+    const busy = call >= 0 || talk > 0;
+    globe.rotation.y = t * 0.5; earth.children[1].rotation.y = -t * 0.3; earth.position.y = y(1.33) + Math.sin(t * 2) * 0.015;
+    waves.forEach((w, i) => { const f = (t * (busy ? 1.3 : 0.35) + i / 3) % 1; w.scale.setScalar(0.8 + f * (busy ? 1.5 : 0.7)); w.material.opacity = (1 - f) * (busy ? 0.9 : 0.35); });
+    for (const { i, m } of voice) { const h = 0.012 + (busy ? 0.17 : 0.035) * Math.abs(Math.sin(t * (busy ? 11 : 2) + i * 0.9) * Math.sin(t * 3.1 + i * 0.37)) * (1 - i / 22); m.scale.y = h; m.position.y = y(0.95) + h / 2; }
+  }
+
   // the gravity runner: a glowing belt under two arches of light, cords to hold you down and a readout in the air
   screen('run', 3.14, 2.15, 2.2, -Math.PI / 2);
   const RX = 2.35, RZ = 2.2;
@@ -191,8 +299,8 @@ export function createShip(env, at, ground, face) {
   const belt = canvas(128, 256, (g) => { g.fillStyle = '#0a0f18'; g.fillRect(0, 0, 128, 256); g.strokeStyle = '#ffffff'; g.lineWidth = 9; g.lineCap = 'round'; for (let i = 0; i < 5; i++) { const v = i * 51.2 + 10; g.beginPath(); g.moveTo(22, v); g.lineTo(64, v + 24); g.lineTo(106, v); g.stroke(); } });
   belt.wrapS = belt.wrapT = THREE.RepeatWrapping;
   const beltMat = lit(0x35d5ee, { map: belt }); add(new THREE.PlaneGeometry(0.8, 1.76), beltMat, RX, y(0.103), RZ).rotation.x = -Math.PI / 2;
-  // a tall slim arch ahead of him and a low one behind, so neither hides him
-  for (const [dz, tall] of [[0.84, 2.95], [-0.84, 1.15]]) {
+  // two slim arches of the same height, thin enough to see him through
+  for (const [dz, tall] of [[0.84, 2.95], [-0.84, 2.95]]) {
     const arch = new THREE.Group(); arch.position.set(RX, y(0.08), RZ + dz); arch.scale.y = tall; group.add(arch);
     add(new THREE.TorusGeometry(0.66, 0.018, 10, 56, Math.PI), metal(0xdfe6ee, 0.2, 1), 0, 0, 0, arch);
     add(new THREE.TorusGeometry(0.635, 0.009, 8, 56, Math.PI), neon, 0, 0, 0, arch);
@@ -314,13 +422,13 @@ export function createShip(env, at, ground, face) {
     },
     // returns something to tell you when there is news: the Earth's answer, or how far you have run
     update(t, dt, boost) {
-      spin += dt; rock.rotation.y = spin * 1.1; planet.rotation.y = spin * 0.45; clouds.rotation.y = spin * 0.58;
-      const news = runner(dt, boost);
+      spin += dt; rock.rotation.y = spin * 1.1; planet.rotation.y = spin * 0.45; clouds.rotation.y = spin * 0.58; chart(dt);
+      const news = runner(dt, boost); deck(dt, spin); radio(dt, spin);
       lamp.color.setHex(call >= 0 && spin % 0.4 < 0.2 ? 0x8dff9e : 0x1c3b28);
       if (call < 0) return news;
       call += dt;
       if (call < 2.6) return news;   // there and back
-      call = -1; const reply = REPLIES[calls++ % REPLIES.length]; screens.radio('EARTH SAYS', reply); return `Earth: ${reply}`;
+      call = -1; talk = 4; const reply = REPLIES[calls++ % REPLIES.length]; screens.radio('EARTH SAYS', reply); return `Earth: ${reply}`;
     },
   };
 }
