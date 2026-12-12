@@ -2465,7 +2465,6 @@ async function boot() {
   renderer.domElement.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
   renderer.domElement.addEventListener('pointerup', (e) => {
     if (!down || !api.earthClick || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 500) return;
-    if (epochs.pickLab(e)) { api.openLab && api.openLab(); return; }
     const hit = epochs.pick(e);
     if (hit) api.earthClick(hit);
   });

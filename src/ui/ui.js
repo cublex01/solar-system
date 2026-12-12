@@ -432,7 +432,7 @@ export function initTools(api) {
   const building = createBuilding({ jump: timeMachine.jump, home: timeMachine.home, yearText: timeMachine.yearText, yearNow: timeMachine.yearNow, parseYear, jumps: JUMPS, now: 2026, openRoom: () => timeMachine.toggle() });   // inside the lab hall, E at the machine opens the time machine room on top
   document.addEventListener('lab:walk', () => { if (document.querySelector('#chamber:not(.hidden)')) timeMachine.toggle(); if (!building.isOpen()) building.open(); });   // the room's "Walk the lab" button
   api.building = building;
-  api.openLab = () => { if (!building.isOpen() && !document.querySelector('#chamber:not(.hidden)')) building.open(); };   // a tap on the secret lab opens its walk-in building
+  api.openLab = () => { if (!building.isOpen() && !document.querySelector('#chamber:not(.hidden)')) building.open(); };   // opens the walk-in lab building
 
   // ---------- share ----------
   const toast = $('#toast');

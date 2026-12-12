@@ -325,9 +325,6 @@ body.visiting .topbar, body.visiting .bottom, body.visiting .panel, body.visitin
 .chamber.full .ch-info, .chamber.full .ch-bottom, .chamber.full .ch-act { display: none; }
 
 /* the tag over the secret lab on the Earth */
-.lab-tag { position: fixed; left: 0; top: 0; z-index: 4; pointer-events: none; padding: 5px 10px; border-radius: 10px; background: rgba(6, 16, 26, 0.78); border: 1px solid rgba(111, 242, 255, 0.5); color: #dff9ff; font: 600 12px 'Space Grotesk', Arial, sans-serif; white-space: nowrap; text-align: center; }
-.lab-tag b { display: block; color: #6ff2ff; letter-spacing: 0.06em; text-transform: uppercase; font-size: 11px; }
-.lab-tag span { display: block; font-weight: 400; opacity: 0.8; font-size: 11px; }
 
 /* the walk-in secret lab building */
 .walk { position: fixed; inset: 0; z-index: 80; background: #05080f; color: #e6fbff; font-family: var(--body, Inter, sans-serif); touch-action: none; user-select: none; }
