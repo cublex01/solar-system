@@ -428,7 +428,8 @@ export function initTools(api) {
 
   // ---------- time machine ----------
   const timeMachine = initTimeMachine(api, byId);
-  const toggleTimeline = () => timeMachine.toggle();
+  // "Time machine" takes you to the lab: you walk to the machine, and from there you can open the room to look at it closely
+  const toggleTimeline = () => { if (document.querySelector('#chamber:not(.hidden)')) timeMachine.toggle(); else if (!building.isOpen()) building.open(); };
   const building = createBuilding({ jump: timeMachine.jump, home: timeMachine.home, yearText: timeMachine.yearText, yearNow: timeMachine.yearNow, parseYear, jumps: JUMPS, now: 2026, openRoom: () => timeMachine.toggle() });   // inside the lab hall, E at the machine opens the time machine room on top
   document.addEventListener('lab:walk', () => { if (document.querySelector('#chamber:not(.hidden)')) timeMachine.toggle(); if (!building.isOpen()) building.open(); });   // the room's "Walk the lab" button
   api.building = building;

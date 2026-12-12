@@ -55,7 +55,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   function ok(x, z) {
     if (!accessKey && z < -6.6 && z > -25 && Math.abs(x) < 3) return false;           // the gate to the corridor is locked
     if (lobbyTech && lobbyTech.solids.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r)) return false;
-    if (R(x, z, -12.3, 12.3, -8, 10, 0.4)) return !(Math.abs(x - 5) < 1.1 && Math.abs(z) < 1.1) && !R(x, z, -9.5, -3.5, -5.6, -3.4, -0.2);   // the lobby (minus the globe and the desk)
+    if (R(x, z, -12.3, 12.3, -8, 10, 0.4)) return !(Math.abs(x - 5) < 1.1 && Math.abs(z) < 1.1) && !R(x, z, -10, -3, -8, -3.6, -0.22);   // the lobby (minus the globe and the glassed-in security desk)
     if (R(x, z, -1.8, 1.8, 9, 11.6, 0.4)) return true;                                  // the doorway
     if (R(x, z, -2.6, 2.6, -25, -6, 0.4)) return true;                                // the corridor
     const [a, b] = rel(x, z); if (Math.hypot(a, b) < 13.1) return !blocked(x, z);       // the lab hall
@@ -124,6 +124,23 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const box = (w, h, d, x, y, z, m, par = scene) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); par.add(o); return o; };
     // the walls, floors, beams and furniture are one Blender model (tools/blender/make_lab.py); here are its glass panes
     box(10.8, 4.0, 0.2, -7.2, 3.2, 10.3, glass); box(10.8, 4.0, 0.2, 7.2, 3.2, 10.3, glass);
+    // the security booth: armoured glass on the counter and down both sides to the back wall, so nobody gets behind the officer
+    const armour = new THREE.MeshStandardMaterial({ color: 0x9fe4ff, transparent: true, opacity: 0.13, metalness: 0.95, roughness: 0.04, depthWrite: false });
+    const edge = new THREE.MeshBasicMaterial({ color: 0x5ff4ff, toneMapped: false }), rail = new THREE.MeshStandardMaterial({ color: 0x6b7a90, metalness: 0.92, roughness: 0.28 });
+    const pane = (x0, z0, x1, z1, y0) => {
+      const g = new THREE.Group(), len = Math.hypot(x1 - x0, z1 - z0), top = 2.75;
+      g.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); g.rotation.y = Math.atan2(-(z1 - z0), x1 - x0); scene.add(g);
+      box(len - 0.04, top - y0, 0.04, 0, (top + y0) / 2, 0, armour, g);
+      box(len, 0.09, 0.11, 0, top, 0, rail, g); box(len, 0.018, 0.12, 0, top - 0.06, 0, edge, g); box(len, 0.06, 0.1, 0, y0 + 0.03, 0, rail, g);
+      box(0.07, top - y0, 0.09, -len / 2, (top + y0) / 2, 0, rail, g); box(0.07, top - y0, 0.09, len / 2, (top + y0) / 2, 0, rail, g);
+    };
+    const arc = (a) => [-6.5 + Math.sin(a) * 4.66, -8.5 + Math.cos(a) * 4.66];
+    for (let i = 0; i < 5; i++) pane(...arc(-0.69 + i * 0.276), ...arc(-0.69 + (i + 1) * 0.276), 1.09);
+    for (const [a, x] of [[-0.69, -9.95], [0.69, -3.05]]) { const [ex, ez] = arc(a); pane(ex, ez, x, ez, 0); pane(x, ez, x, -7.66, 0); }
+    const grille = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.02, 8, 36), rail); grille.position.set(-5.55, 1.42, -3.9); scene.add(grille);
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (i * i + j * j <= 4) box(0.022, 0.022, 0.015, -5.55 + i * 0.045, 1.42 + j * 0.045, -3.91, edge);
+    const secure = sign('SECURE AREA · NO ENTRY', null, 1.9, 0.24, '#ffa040'); secure.position.set(-6.5, 2.99, -3.8); scene.add(secure);
+
     // doors: two panels that slide apart when somebody comes close
     doorL = box(1.8, 3.8, 0.12, -0.9, 1.9, 10.3, glass); doorR = box(1.8, 3.8, 0.12, 0.9, 1.9, 10.3, glass);
     for (const d of [doorL, doorR]) { box(1.8, 0.1, 0.16, 0, 1.85, 0, cyanM, d); box(1.8, 0.1, 0.16, 0, -1.85, 0, steel, d); }
@@ -229,7 +246,23 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
-  canvas.addEventListener('click', () => { if (running && canvas.requestPointerLock && !('ontouchstart' in window)) try { canvas.requestPointerLock(); } catch (err) { /* dragging still works */ } });
+  let tap = null;
+  const aim = new THREE.Raycaster(), at = new THREE.Vector2();
+  function tapScene(e) {   // a tap or click on the machine itself opens the room where you see it close up
+    if (!running || chamberOpen() || warp >= 0 || consoleOpen || talking || !machine) return;
+    if (document.pointerLockElement === canvas) at.set(0, 0);
+    else { const r = canvas.getBoundingClientRect(); at.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); }
+    aim.setFromCamera(at, camera);
+    const hit = aim.intersectObject(machine, true)[0];
+    if (!hit || hit.distance > 20) return;
+    if (!powered) { say('Switch the lights on first: the switch is on the wall by the door.'); return; }
+    if (document.exitPointerLock) document.exitPointerLock();
+    for (const k in keys) keys[k] = false;
+    M.openRoom && M.openRoom();
+  }
+  canvas.addEventListener('pointerdown', (e) => { tap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; });
+  canvas.addEventListener('pointerup', (e) => { if (tap && tap.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 8 && performance.now() - tap.t < 500) tapScene(e); tap = null; });
+  canvas.addEventListener('click', () => { if (running && !chamberOpen() && canvas.requestPointerLock && !('ontouchstart' in window)) try { canvas.requestPointerLock(); } catch (err) { /* dragging still works */ } });
   document.addEventListener('mousemove', (e) => { if (!running || document.pointerLockElement !== canvas) return; me.yaw -= e.movementX * 0.0022; me.pitch = Math.max(-1.3, Math.min(1.3, me.pitch - e.movementY * 0.0022)); });
   canvas.addEventListener('pointerdown', (e) => {
     canvas.setPointerCapture(e.pointerId);
@@ -375,7 +408,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const atSwitch = nearSwitch(), atMachine = nearMachine();
     const atOfficer = nearOfficer(), atGate = nearGate();
     useBtn.classList.toggle('hidden', !(atSwitch || atMachine || atOfficer || atGate) || consoleOpen || !!talking || warp >= 0);
-    useBtn.textContent = atOfficer ? 'Talk to the officer (E)' : atGate ? 'Locked · see reception (E)' : atSwitch ? (powered ? 'Turn the lights off (E)' : 'Turn the lights on (E)') : (powered ? 'Use the time machine (E)' : 'Use the time machine (E) · lights are off');
+    useBtn.textContent = atOfficer ? 'Talk to the officer (E)' : atGate ? 'Locked · see reception (E)' : atSwitch ? (powered ? 'Turn the lights off (E)' : 'Turn the lights on (E)') : (powered ? 'Use the time machine (E) · click it to see it' : 'Use the time machine (E) · lights are off');
     if (hintT > 0) { hintT -= dt; placeEl.textContent = hint; if (hintT <= 0) placeEl.textContent = placeName; }
     else if (placeEl.textContent !== placeName && !(placeName === 'Outside, in the desert' && me.z > 14)) placeEl.textContent = placeName;
     renderer.render(scene, camera);
