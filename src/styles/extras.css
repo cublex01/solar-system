@@ -363,3 +363,6 @@ body.visiting .topbar, body.visiting .bottom, body.visiting .panel, body.visitin
 .wc-set input { flex: 1; min-width: 0; padding: 7px 10px; border-radius: 10px; border: 1px solid rgba(111, 242, 255, 0.4); background: rgba(0, 0, 0, 0.4); color: #fff; font: 13px inherit; }
 .wc-go { display: flex; flex-wrap: wrap; gap: 6px; }
 .wc-go .wc-travel { flex: 1 1 100%; padding: 12px; font-size: 15px; background: linear-gradient(135deg, #1a8fd8, #6a4de0); border-color: #6ff2ff; }
+.walk-alert { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; padding: 10px 18px; border-radius: 12px; background: rgba(60, 6, 10, 0.9); border: 1px solid #ff5a5a; color: #ffe3e3; font: 700 14px 'Space Grotesk', Arial, sans-serif; letter-spacing: 0.04em; text-align: center; pointer-events: none; z-index: 3; }
+.walk-alert.flash { background: rgba(200, 20, 30, 0.95); box-shadow: 0 0 30px rgba(255, 60, 60, 0.8); }
+.walk-alert.hidden { display: none; }

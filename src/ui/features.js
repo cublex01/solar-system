@@ -88,9 +88,9 @@ export function createLobbyTech() {
   }
   add(new THREE.BoxGeometry(5.04, 0.36, 0.6), dark, 0, 3.75, 7.6); add(new THREE.BoxGeometry(4.3, 0.04, 0.08), cyan, 0, 3.54, 7.6);
   const scanMat = air(CYAN, 0.35), sweep = add(new THREE.PlaneGeometry(4.3, 0.06), scanMat, 0, 1, 7.6), veil = add(new THREE.PlaneGeometry(4.3, 3.45), air(CYAN, 0.035), 0, 1.8, 7.6);
-  live.push((t, dt, me) => {
-    const through = Math.abs(me.z - 7.6) < 1.3 && Math.abs(me.x) < 2.3;
-    scanMat.color.setHex(through ? 0x45ff8a : CYAN); veil.material.color.setHex(through ? 0x45ff8a : CYAN);
+  live.push((t, dt, me, alarm) => {
+    const through = Math.abs(me.z - 7.6) < 1.3 && Math.abs(me.x) < 2.3, hue = alarm ? 0xff2a2a : through ? 0x45ff8a : CYAN;
+    scanMat.color.setHex(hue); veil.material.color.setHex(hue);
     sweep.position.y = 0.2 + Math.abs(((t * (through ? 1.6 : 0.45)) % 2) - 1) * 3.2;
     veil.visible = Math.abs(me.z - 7.6) > 0.5; sweep.visible = veil.visible;   // never a sheet across the eyes
   });
@@ -166,7 +166,7 @@ export function createLobbyTech() {
   group.add(new THREE.Points(dg, new THREE.PointsMaterial({ color: 0x8ff6ff, size: 0.035, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })));
   live.push((t, dt) => { for (let i = 0; i < 180; i++) { dust[i * 3 + 2] -= dt * (0.5 + (i % 5) * 0.12); if (dust[i * 3 + 2] < -23.2) dust[i * 3 + 2] = -8; } dg.attributes.position.needsUpdate = true; });
 
-  return { group, solids, update: (t, dt, me) => live.forEach((f) => f(t, dt, me)) };
+  return { group, solids, update: (t, dt, me, alarm) => live.forEach((f) => f(t, dt, me, alarm)) };
 }
 
 export function createRoomTech() {

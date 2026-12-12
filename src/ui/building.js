@@ -8,6 +8,7 @@ import { createLightPanel } from './lightpanel.js';
 import { createHallTech } from './halltech.js';
 import { createOutside } from './outside.js';
 import { createLobbyTech } from './features.js';
+import { createCheckpoint, createPrison, siren, SCAN_Z, ITEM_HOME, BIN, CELL } from './security.js';
 
 const HALL = { x: 0, z: -36 };
 const EYE = 1.7;
@@ -40,6 +41,46 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const talkEl = document.createElement('div'); talkEl.className = 'walk-console walk-talk hidden'; root.appendChild(talkEl);
   const keyEl = document.createElement('div'); keyEl.className = 'walk-key hidden'; root.appendChild(keyEl);
 
+  // ----- security: nothing from outside may come in. Walking the crystal through the scanner ends in the detention cell
+  let check = null, prison = null, carrying = false, alarm = -1, jail = -1, helped = false, asked = false;
+  const itemAt = { ...ITEM_HOME }, hold = new THREE.Vector3();
+  const alertEl = document.createElement('div'); alertEl.className = 'walk-alert hidden'; root.appendChild(alertEl);
+  const cellEl = document.createElement('div'); cellEl.className = 'walk-console walk-talk hidden'; root.appendChild(cellEl);
+  const warn = (t) => { alertEl.textContent = t; alertEl.classList.toggle('hidden', !t); };
+  const nearItem = () => !carrying && Math.hypot(me.x - itemAt.x, me.z - itemAt.z) < 2.3;
+  const nearBin = () => carrying && Math.hypot(me.x - BIN.x, me.z - BIN.z) < 1.8;
+  function pickUp() { carrying = true; say('You picked up a strange crystal. Nothing from outside is allowed in.'); }
+  function putDown() { carrying = false; Object.assign(itemAt, { x: me.x - Math.sin(me.yaw) * 0.9, z: me.z - Math.cos(me.yaw) * 0.9 }); if (!ok(itemAt.x, itemAt.z)) Object.assign(itemAt, { x: me.x, z: me.z }); say('You put the crystal down.'); }
+  function handIn() { carrying = false; Object.assign(itemAt, ITEM_HOME); say('Handed in. Thank you, you may walk through the scanner.'); }
+  function raiseAlarm() {
+    alarm = 0; closeConsole(); closeTalk(); if (document.exitPointerLock) document.exitPointerLock();
+    warn('⚠ ALARM · forbidden item detected · security is removing you'); siren();
+  }
+  function toCell() {
+    alarm = -1; jail = 30; carrying = false; helped = asked = false; accessKey = ''; keyEl.classList.add('hidden'); Object.assign(itemAt, ITEM_HOME);
+    Object.assign(me, { x: CELL.x, z: CELL.z, yaw: 0, pitch: 0.02 });
+    warn(''); flashEl.style.opacity = '0'; say('You are locked up. Your access pass has been cancelled.');
+  }
+  function release() {
+    jail = -1; cellEl.classList.add('hidden'); warn('');
+    Object.assign(me, { x: 0, z: 20, yaw: 0, pitch: 0 });
+    say('You are free. Leave outside things outside, then see reception for a new pass.');
+  }
+  function cellTalk(html) { cellEl.innerHTML = `<div class="wc-head"><b>Guard drone</b><button data-x aria-label="Close">×</button></div>${html}`; cellEl.classList.remove('hidden'); if (document.exitPointerLock) document.exitPointerLock(); }
+  function askGuard() {
+    if (!cellEl.classList.contains('hidden')) { cellEl.classList.add('hidden'); return; }
+    if (helped) return cellTalk('<p>You have had your one chance. Wait for the clock.</p>');
+    asked = true;
+    cellTalk('<p>Answer well and I will halve your time. What should you do with something you found outside?</p><div class="wc-go"><button data-r="0">Hide it in a pocket</button><button data-r="1">Put it in the hand-in box</button><button data-r="0">Run through the scanner</button></div>');
+  }
+  cellEl.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if ('x' in b.dataset) return cellEl.classList.add('hidden');
+    if (b.dataset.r === undefined || !asked) return;
+    asked = false; helped = true;
+    if (b.dataset.r === '1') { jail /= 2; cellTalk('<p>Correct. Your time is cut in half.</p>'); } else cellTalk('<p>No. Your time stays as it is.</p>');
+  });
+
   // ---------------------------------------------------------------- where you may stand
   const R = (x, z, x0, x1, z0, z1, m) => x > x0 + m && x < x1 - m && z > z0 + m && z < z1 - m;   // inside a rectangle, kept m away from its edges
   const rel = (x, z) => [x - HALL.x, z - HALL.z];
@@ -53,6 +94,9 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     return false;
   }
   function ok(x, z) {
+    if (jail >= 0) return prison.ok(x, z);
+    if (Math.abs(z - SCAN_Z) < 0.45 && Math.abs(x) > 1.85 && Math.abs(x) < 12.6) return false;   // the scanner is the only way in
+    if (check && check.solids.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r)) return false;
     if (!accessKey && z < -6.6 && z > -25 && Math.abs(x) < 3) return false;           // the gate to the corridor is locked
     if (lobbyTech && lobbyTech.solids.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r)) return false;
     if (R(x, z, -12.3, 12.3, -8, 10, 0.4)) return !(Math.abs(x - 5) < 1.1 && Math.abs(z) < 1.1) && !R(x, z, -10, -3, -8, -3.6, -0.22);   // the lobby (minus the globe and the glassed-in security desk)
@@ -65,6 +109,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     return Math.abs(x) < 170 && z < 170 && z > -170;
   }
   function where() {
+    if (jail >= 0) return 'Detention cell';
     const { x, z } = me;
     if (z > 10.6 || Math.abs(x) > 12.6 || z < -23) { const [a, b] = rel(x, z); return Math.hypot(a, b) < 14.5 ? 'The lab hall' : 'Outside, in the desert'; }
     if (z > 9) return 'The entrance';
@@ -152,6 +197,8 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     tick.push((t) => { beacon.visible = (t % 1.4) < 0.7; });
     // corridor
     lobbyTech = createLobbyTech(); scene.add(lobbyTech.group);   // halo light, scanner arch, floor lanes, holograms, helper drone, window displays
+    check = createCheckpoint(sign); scene.add(check.group);
+    prison = createPrison(sign);
     const sg2 = sign('LAB HALL  ▸', 'starships · portals · the time machine', 4.6, 0.9); sg2.position.set(0, 4.9, -7.32); sg2.rotation.y = 0; scene.add(sg2);
     // floor arrows leading the way
     for (let z = 8; z > -22; z -= 3) { const a = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0.7), new THREE.Vector2(0.55, 0), new THREE.Vector2(0.28, 0), new THREE.Vector2(0, 0.32), new THREE.Vector2(-0.28, 0), new THREE.Vector2(-0.55, 0)])), new THREE.MeshBasicMaterial({ color: 0x6ff2ff, toneMapped: false, transparent: true, opacity: 0.8 })); a.rotation.x = -Math.PI / 2; a.position.set(0, 0.03, z); scene.add(a); tick.push((t) => { a.material.opacity = 0.35 + 0.55 * Math.max(0, Math.sin(t * 4 - z * 0.5)); }); }
@@ -249,7 +296,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   let tap = null;
   const aim = new THREE.Raycaster(), at = new THREE.Vector2();
   function tapScene(e) {   // a tap or click on the machine itself opens the room where you see it close up
-    if (!running || chamberOpen() || warp >= 0 || consoleOpen || talking || !machine) return;
+    if (!running || chamberOpen() || warp >= 0 || consoleOpen || talking || !machine || jail >= 0 || alarm >= 0) return;
     if (document.pointerLockElement === canvas) at.set(0, 0);
     else { const r = canvas.getBoundingClientRect(); at.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); }
     aim.setFromCamera(at, camera);
@@ -316,10 +363,14 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if ('go' in b.dataset) { talking = 'ask'; drawTalk(); }
   });
   function interact() {
-    if (!running || chamberOpen() || warp >= 0) return;
+    if (!running || chamberOpen() || warp >= 0 || alarm >= 0) return;
+    if (jail >= 0) return askGuard();
+    if (nearBin()) return handIn();
+    if (nearItem()) return pickUp();
     if (nearOfficer()) { talking ? closeTalk() : openTalk(); return; }
     if (nearGate()) { say('The gate is locked. Ask the officer at reception for an access key.'); return; }
     if (nearSwitch()) { powered = !powered; say(powered ? 'The lights are on.' : 'Lights off.'); if (!powered) closeConsole(); return; }
+    if (carrying) return putDown();
     if (!nearMachine()) return;
     if (!powered) { say('Switch the lights on first: the switch is on the wall by the door.'); return; }
     consoleOpen ? closeConsole() : openConsole();
@@ -365,14 +416,31 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (keys.KeyW || keys.ArrowUp) fz -= 1; if (keys.KeyS || keys.ArrowDown) fz += 1; if (keys.KeyA) fx -= 1; if (keys.KeyD) fx += 1;
     if (keys.ArrowLeft) me.yaw += dt * 1.9; if (keys.ArrowRight) me.yaw -= dt * 1.9;
     if (stick) { fx += stick.dx; fz += stick.dy; }
-    if (warp >= 0) { fx = fz = 0; }
+    if (warp >= 0 || alarm >= 0) { fx = fz = 0; }
     const m = Math.hypot(fx, fz); if (m > 1) { fx /= m; fz /= m; }
     const sp = (keys.ShiftLeft || keys.ShiftRight ? 8.5 : 4.4) * dt, c = Math.cos(me.yaw), s = Math.sin(me.yaw);
     const nx = me.x + (fx * c + fz * s) * sp, nz = me.z + (-fx * s + fz * c) * sp;
     if (ok(nx, nz)) { me.x = nx; me.z = nz; } else if (ok(nx, me.z)) me.x = nx; else if (ok(me.x, nz)) me.z = nz;
     if (m > 0.05) me.bob += dt * 9;
+    // the scanner catches the crystal; after the alarm you are shoved back out of the door and taken away
+    if (carrying && alarm < 0 && jail < 0 && Math.abs(me.z - SCAN_Z) < 0.6 && Math.abs(me.x) < 2.3) raiseAlarm();
+    if (alarm >= 0) {
+      alarm += dt;
+      if (alarm > 1.5) { me.z += dt * 4.5; me.x *= 1 - dt * 3; flashEl.style.transition = 'none'; flashEl.style.background = '#000'; flashEl.style.opacity = String(Math.min(1, (alarm - 1.8) / 0.9)); }
+      if (alarm > 2.9) { flashEl.style.background = ''; toCell(); }
+    }
+    if (jail >= 0) { jail -= dt; if (jail <= 0) release(); }
     camera.position.set(me.x, EYE + Math.sin(me.bob) * 0.012 * Math.min(1, m), me.z);
     camera.rotation.set(me.pitch, me.yaw, 0);
+    if (alarm >= 0) { camera.position.x += (Math.random() - 0.5) * 0.07; camera.position.y += (Math.random() - 0.5) * 0.07; }
+    alertEl.classList.toggle('flash', alarm >= 0 && Math.sin(clock * 14) > 0);
+    if (check) {   // the crystal: in its crater, or in your hand
+      const it = check.item;
+      if (carrying) { it.position.copy(hold.set(camera.aspect < 0.8 ? 0.2 : 0.42, -0.34, -0.85).applyQuaternion(camera.quaternion).add(camera.position)); it.scale.setScalar(0.42); }
+      else { it.position.set(itemAt.x, 0.55 + 0.08 * Math.sin(clock * 2), itemAt.z); it.scale.setScalar(1); }
+      check.gem.rotation.y = clock * 1.4; check.halo.scale.setScalar(1 + 0.12 * Math.sin(clock * 4)); check.halo.visible = !carrying;
+      check.tag.visible = !carrying && itemAt.x === ITEM_HOME.x && itemAt.z === ITEM_HOME.z; check.tag.lookAt(camera.position.x, check.tag.position.y, camera.position.z);
+    }
     // the lights: the hall starts dark with one red emergency lamp; the switch brings the workshop up
     pw += ((powered ? 1 : 0) - pw) * Math.min(1, dt * 2.2);
     const flick = powered && pw < 0.92 ? 0.7 + 0.3 * Math.sin(clock * 53) : 1;
@@ -401,25 +469,27 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       for (const { g, sx } of gate.leaves) { g.scale.x = 1 - 0.97 * gateK; g.position.x = sx * (1.27 + 1.27 * gateK); }
     }
     if (outside) outside.update(clock);
-    if (lobbyTech) lobbyTech.update(clock, dt, me);
+    if (lobbyTech) lobbyTech.update(clock, dt, me, alarm >= 0);
     tick.forEach((f) => f(clock, dt));
     if (lab) lab.update(dt, 0.55 + 0.25 * Math.sin(clock * 0.5));
     if (hallTech) hallTech.update(clock, dt, pw, spool);
     for (const o of machineParts.spinX) o.rotation.x += dt * (1 + 24 * spool); for (const o of machineParts.spinZ) o.rotation.z += dt * (0.4 + 6 * spool);
     const p = where(); if (p !== placeName) { placeName = p; placeEl.textContent = p === 'Outside, in the desert' && me.z > 14 ? 'Walk forward (W) to the glowing door' : p; }
-    const atSwitch = nearSwitch(), atMachine = nearMachine();
-    const atOfficer = nearOfficer(), atGate = nearGate();
-    useBtn.classList.toggle('hidden', !(atSwitch || atMachine || atOfficer || atGate) || consoleOpen || !!talking || warp >= 0);
-    useBtn.textContent = atOfficer ? 'Talk to the officer (E)' : atGate ? 'Locked · see reception (E)' : atSwitch ? (powered ? 'Turn the lights off (E)' : 'Turn the lights on (E)') : (powered ? 'Use the time machine (E) · click it to see it' : 'Use the time machine (E) · lights are off');
+    const free = jail < 0;
+    const atSwitch = free && nearSwitch(), atMachine = free && nearMachine();
+    const atOfficer = free && nearOfficer(), atGate = free && nearGate(), atItem = free && nearItem(), atBin = free && nearBin();
+    useBtn.classList.toggle('hidden', !(!free || carrying || atItem || atSwitch || atMachine || atOfficer || atGate) || consoleOpen || !!talking || warp >= 0 || alarm >= 0 || !cellEl.classList.contains('hidden'));
+    useBtn.textContent = !free ? 'Speak to the guard (E)' : atBin ? 'Hand it in (E)' : atItem ? 'Pick up the crystal (E)' : carrying ? 'Put the crystal down (E)' : atOfficer ? 'Talk to the officer (E)' : atGate ? 'Locked · see reception (E)' : atSwitch ? (powered ? 'Turn the lights off (E)' : 'Turn the lights on (E)') : (powered ? 'Use the time machine (E) · click it to see it' : 'Use the time machine (E) · lights are off');
     if (hintT > 0) { hintT -= dt; placeEl.textContent = hint; if (hintT <= 0) placeEl.textContent = placeName; }
     else if (placeEl.textContent !== placeName && !(placeName === 'Outside, in the desert' && me.z > 14)) placeEl.textContent = placeName;
-    renderer.render(scene, camera);
+    if (jail >= 0) { prison.update(clock, jail); renderer.render(prison.scene, camera); } else renderer.render(scene, camera);
   }
 
   function open() {
     root.classList.remove('hidden');
     if (!built) build();
     closeConsole(); closeTalk(); Object.assign(me, { x: 0, z: 27, yaw: 0, pitch: -0.03 }); placeName = '';
+    carrying = false; alarm = jail = -1; Object.assign(itemAt, ITEM_HOME); warn(''); cellEl.classList.add('hidden'); flashEl.style.background = '';
     resize(); running = true; last = performance.now(); requestAnimationFrame(frame);
     // arriving: the machine drops you on the road in front of the lab, in a fading flash of light
     flashEl.style.transition = 'none'; flashEl.style.opacity = '1'; void flashEl.offsetWidth; flashEl.style.transition = 'opacity 1.6s ease'; flashEl.style.opacity = '0';
@@ -427,5 +497,5 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   }
   function close() { running = false; closeConsole(); closeTalk(); warp = -1; warpAct = null; flashEl.style.opacity = '0'; powered = false; pw = 0; if (camera) { camera.fov = 72; camera.updateProjectionMatrix(); } root.classList.add('hidden'); if (document.exitPointerLock) document.exitPointerLock(); for (const k in keys) keys[k] = false; stick = look = null; }
   document.addEventListener('timemachine:jump', () => { if (running) close(); });
-  return { open, close, isOpen: () => running, me };   // me: lets tests stand somewhere
+  return { open, close, isOpen: () => running, me, state: () => ({ carrying, alarm, jail, accessKey }) };   // me, state: for tests
 }
