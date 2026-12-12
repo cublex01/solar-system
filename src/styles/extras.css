@@ -341,7 +341,14 @@ body.visiting .topbar, body.visiting .bottom, body.visiting .panel, body.visitin
 .walk-fire:active { background: #f0a345; color: #2a1a06; }
 .walk-cross { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.85); box-shadow: 0 0 4px #000; pointer-events: none; }
 .walk-cross::after { content: ''; position: absolute; left: 10.5px; top: 10.5px; width: 3px; height: 3px; border-radius: 50%; background: #ffc46e; }
-.walk-score { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); white-space: nowrap; padding: 8px 18px; border-radius: 12px; background: rgba(8, 18, 30, 0.9); border: 1px solid rgba(255, 196, 110, 0.55); color: #ffd08a; font: 700 14px 'Space Grotesk', Arial, sans-serif; pointer-events: none; }
+.walk-score { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); text-align: center; padding: 8px 18px; border-radius: 12px; background: rgba(8, 18, 30, 0.9); border: 1px solid rgba(255, 196, 110, 0.55); color: #ffd08a; font: 700 14px 'Space Grotesk', Arial, sans-serif; pointer-events: none; }
+/* on the Moon the count and the descent readout sit at the top, clear of the buttons */
+.walk-score.up { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 52px); }
+/* narrow screens have a column of buttons on the right, so it goes under Leave on the left */
+@media (max-width: 700px) { .walk-score.up { left: 12px; transform: none; max-width: calc(100% - 156px); } }
+/* with a keyboard, Space jumps (and sprints on the runner), so the button is only for touch screens */
+@media (hover: hover) and (pointer: fine) { .walk-jump:not(.thrust) { display: none; } }
+.walk-jump { border-color: rgba(185, 167, 255, 0.85); color: #d9ceff; }
 .walk-fire.hidden, .walk-cross.hidden, .walk-score.hidden { display: none; }
 .walk-use.hidden, .walk-stick.hidden { display: none; }
 .walk-stick { position: absolute; width: 90px; height: 90px; border-radius: 50%; border: 2px solid rgba(111, 242, 255, 0.6); background: rgba(111, 242, 255, 0.12); pointer-events: none; }

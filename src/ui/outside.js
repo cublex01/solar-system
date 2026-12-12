@@ -24,7 +24,7 @@ export function createOutside() {
   const halos = [];
   for (let z = 17; z < 104; z += 10) for (const sx of [-1, 1]) {
     const g = new THREE.Group(); g.position.set(sx * 4.3, 0, z); g.scale.x = sx; group.add(g);
-    add(mast, dark, 0, 0, 0, g); add(strip, cyan, -0.115, 0, 0, g);
+    add(mast, dark, 0, 0, 0, g); add(strip, cyan, -0.115, 0, 0, g); solids.push([sx * 4.3, z, 0.55]);
     add(new THREE.CylinderGeometry(0.3, 0.42, 0.22, 16), dark, 0, 0.11, 0, g);
     add(new THREE.SphereGeometry(0.13, 12, 8), white, -1.0, 4.9, 0, g);
     halos.push(add(halo, cyan, -1.0, 4.9, 0, g));

@@ -42,15 +42,16 @@ def paint(o, fn=None, grain=0.0, scale=60):
     return o
 
 
-def loft(name, rings, m, seg=40, wrinkle=0.0, caps=True, pw=1.0, pick=None, grain=0.06, fn=None, snap=None):
+def loft(name, rings, m, seg=40, wrinkle=0.0, caps=True, pw=1.0, pick=None, grain=0.06, fn=None, snap=None, folds=()):
     """Elliptical cross-sections up the body: rings are (y, centre x, centre z, half width, half depth)."""
     # sample smoothly between the given rings so the outline flows
     pts = []
     n = len(rings)
     for j in range(n - 1):
         p0, p1, p2, p3 = rings[max(j - 1, 0)], rings[j], rings[j + 1], rings[min(j + 2, n - 1)]
-        for s in range(5):
-            t = s / 5
+        cuts = max(5, int(abs(p2[0] - p1[0]) / 0.0055)) if folds else 5
+        for s in range(cuts):
+            t = s / cuts
             pts.append(tuple(0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t * t + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t ** 3) for k in range(5)))
     pts.append(rings[-1])
     verts, faces = [], []
@@ -59,6 +60,9 @@ def loft(name, rings, m, seg=40, wrinkle=0.0, caps=True, pw=1.0, pick=None, grai
             a = i / seg * math.tau; c, s = math.cos(a), math.sin(a)
             c, s = math.copysign(abs(c) ** pw, c), math.copysign(abs(s) ** pw, s)
             w = 1 + wrinkle * noise.noise(Vector((c * 2.2, y * 38, s * 2.2)))
+            for at, depth, turn in folds:   # a slanting crease: a ridge with a dip under it
+                d = (y - at - 0.014 * math.sin(a + turn)) / 0.011
+                w += depth * (math.exp(-d * d) - 0.7 * math.exp(-(d + 1.6) ** 2)) * (0.55 + 0.45 * math.sin(2 * a + turn * 3))
             vx, vz = cx + c * rx * w, cz + s * rz * w
             if snap and vz > 0.02 and abs(abs(vx) - snap(y)) < 0.012: vx = math.copysign(snap(y), vx)
             verts.append((vx, y, vz))
@@ -77,6 +81,10 @@ def loft(name, rings, m, seg=40, wrinkle=0.0, caps=True, pw=1.0, pick=None, grai
             c = p.center
             if len(p.vertices) == 4 and test((c.x, c.z, -c.y)): p.material_index = 1
     return paint(o, fn, grain)
+
+
+def fit(kx, kz, rings):   # loosen a piece of clothing without moving its middle
+    return [(y, cx, cz, rx * kx, rz * kz) for y, cx, cz, rx, rz in rings]
 
 
 def tube(name, pts, radii, m, seg=10, grain=0.05):
@@ -115,35 +123,48 @@ def joint(name, at, parent):
     o = empty(name, at); hang([o], parent); return o
 hips = joint('Hips', (0, 0.95, 0), root)
 spine = joint('Spine', (0, 1.03, 0), root)
-head_pivot = joint('HeadPivot', (0, 1.56, 0.0), spine)
+head_pivot = joint('HeadPivot', (0, 1.525, 0.0), spine)
 
 # ------------------------------------------------------------------ pelvis, belt
 def pelvis():
-    loft('Pelvis', [(0.875, 0, -0.012, 0.03, 0.05), (0.9, 0, -0.012, 0.12, 0.088), (0.96, 0, -0.01, 0.165, 0.115), (1.04, 0, 0, 0.15, 0.1)], jeans, wrinkle=0.03)
-    loft('BeltBand', [(1.015, 0, 0, 0.156, 0.107), (1.055, 0, 0, 0.154, 0.106)], leather, caps=False)
-    paint(box('Buckle', (0.05, 0.035, 0.012), (0, 1.035, 0.11), metal, bevel=0.005))
+    loft('Pelvis', [(0.875, 0, -0.012, 0.03, 0.045), (0.9, 0, -0.012, 0.11, 0.08), (0.96, 0, -0.01, 0.16, 0.108), (1.04, 0, 0, 0.152, 0.102)], jeans, wrinkle=0.02)
+    loft('BeltBand', [(1.005, 0, 0, 0.159, 0.11), (1.045, 0, 0, 0.158, 0.109)], leather, caps=False)
+    paint(box('Buckle', (0.05, 0.035, 0.012), (0, 1.025, 0.112), metal, bevel=0.005))
 hang(group_of(pelvis), hips)
 
 # ------------------------------------------------------------------ torso: an open jacket over a T-shirt
 def torso():
-    opening = lambda y: 0.028 + max(0, y - 1.08) * 0.19
+    BODY = [(0.95, 0, 0, 0.172, 0.122), (1.0, 0, 0, 0.17, 0.12), (1.09, 0, 0.002, 0.162, 0.116), (1.19, 0, 0.006, 0.17, 0.124), (1.3, 0, 0.008, 0.196, 0.138),
+            (1.39, 0, 0.0, 0.214, 0.134), (1.455, 0, -0.008, 0.204, 0.108), (1.495, 0, -0.01, 0.14, 0.082), (1.522, 0, -0.008, 0.07, 0.066)]
+    opening = lambda y: 0.014 + max(0, y - 1.16) * 0.17
     front = lambda c: c[2] > 0.02 and abs(c[0]) < opening(c[1])
-    loft('Torso', [(1.0, 0, 0, 0.162, 0.115), (1.08, 0, 0.002, 0.15, 0.108), (1.18, 0, 0.006, 0.162, 0.118), (1.3, 0, 0.008, 0.19, 0.132),
-                   (1.4, 0, 0.0, 0.205, 0.128), (1.465, 0, -0.006, 0.19, 0.105), (1.505, 0, -0.008, 0.12, 0.078), (1.53, 0, -0.006, 0.062, 0.06)],
-         jacket, seg=72, wrinkle=0.022, pw=0.86, pick=(tee, front), snap=opening)
-    for s in (-1, 1):   # the jacket's edges and its zip
-        tube('Zip', [(s * 0.03, 1.03, 0.119), (s * 0.036, 1.15, 0.122), (s * 0.062, 1.28, 0.14), (s * 0.085, 1.4, 0.13), (s * 0.066, 1.49, 0.075), (s * 0.052, 1.525, 0.042)], [0.0045] * 6, jacket, 8)
-        tube('Pocket', [(s * 0.075, 1.14, 0.111), (s * 0.135, 1.11, 0.085)], [0.005, 0.005], jacket, 8)
-        orb('Trapezius', (s * 0.085, 1.475, -0.012), (0.085, 0.042, 0.062), jacket, 20, tilt=-s * 0.3)
-    loft('Hem', [(0.995, 0, 0, 0.167, 0.12), (1.03, 0, 0, 0.162, 0.116)], jacket, caps=False, pw=0.86)
-    loft('Hood', [(1.36, 0, -0.105, 0.06, 0.03), (1.43, 0, -0.118, 0.11, 0.045), (1.49, 0, -0.095, 0.112, 0.05), (1.52, 0, -0.07, 0.085, 0.035)], jacket, wrinkle=0.05)
-    loft('CollarBand', [(1.5, 0, -0.008, 0.075, 0.072), (1.535, 0, -0.008, 0.068, 0.066)], jacket, caps=False)
-    loft('Neck', [(1.48, 0, -0.008, 0.072, 0.066), (1.525, 0, -0.004, 0.057, 0.057), (1.57, 0, 0.0, 0.053, 0.056), (1.62, 0, -0.002, 0.056, 0.06)], skin, seg=36, grain=0.05,
-         fn=lambda p: (1.0, 0.95, 0.94) if p[2] < 0.02 or p[1] < 1.545 else (0.86, 0.8, 0.79))
+    def surf(y, x, lift=0.003):   # a point lying on the front of the jacket
+        for a, b in zip(BODY, BODY[1:]):
+            if a[0] <= y <= b[0]: break
+        t = max(0, min(1, (y - a[0]) / (b[0] - a[0])))
+        cz, rx, rz = (a[k] + (b[k] - a[k]) * t for k in (2, 3, 4))
+        c = min(1, abs(x) / rx) ** (1 / 0.86)
+        return (x, y, cz + rz * math.sqrt(max(0, 1 - c * c)) ** 0.86 + lift)
+    loft('Torso', BODY, jacket, seg=96, wrinkle=0.014, pw=0.86, pick=(tee, front), snap=opening,
+         folds=((1.075, 0.022, 0.4), (1.135, 0.016, 2.6), (1.37, 0.01, 4.0)))
+    for s in (-1, 1):   # the jacket's edges, seams and pockets
+        ys = (0.955, 1.05, 1.16, 1.26, 1.35, 1.43, 1.48)
+        tube('Zip', [surf(y, s * opening(y)) for y in ys], [0.005] * len(ys), jacket, 8)
+        tube('Pocket', [surf(1.13, s * 0.07), surf(1.075, s * 0.12)], [0.0045, 0.0045], jacket, 8)
+        tube('Seam', [surf(1.385, s * opening(1.385)), surf(1.4, s * 0.1), surf(1.42, s * 0.17)], [0.0028] * 3, jacket, 6)
+        # the collar turned down: from the back of the neck round to the chest
+        way = [(0, 1.535, -0.07), (s * 0.052, 1.533, -0.048), (s * 0.072, 1.522, 0.006), (s * 0.062, 1.502, 0.056), surf(1.44, s * 0.052, 0.012), surf(1.385, s * opening(1.385), 0.008)]
+        tube('Collar', way, [0.012, 0.013, 0.015, 0.018, 0.014, 0.004], jacket, 12)
+        orb('Trapezius', (s * 0.085, 1.47, -0.014), (0.09, 0.044, 0.064), jacket, 24, tilt=-s * 0.3)
+    paint(box('Pull', (0.01, 0.026, 0.006), surf(1.158, 0, 0.008), metal, bevel=0.002))
+    loft('Hem', [(0.945, 0, 0, 0.176, 0.126), (0.985, 0, 0, 0.175, 0.125)], jacket, caps=False, pw=0.86, wrinkle=0.012)
+    loft('TeeNeck', [(1.5, 0, -0.006, 0.074, 0.07), (1.522, 0, -0.005, 0.066, 0.066)], tee, caps=False)
+    loft('Neck', [(1.47, 0, -0.01, 0.082, 0.074), (1.505, 0, -0.007, 0.066, 0.065), (1.545, 0, -0.002, 0.061, 0.063), (1.6, 0, -0.002, 0.063, 0.067)], skin, seg=40, grain=0.05,
+         fn=lambda p: (1.0, 0.95, 0.94) if p[2] < 0.02 or p[1] < 1.52 else (0.86, 0.8, 0.79))
 hang(group_of(torso), spine)
 
 # ------------------------------------------------------------------ the head: one sculpted surface
-HY = 1.68   # middle of the head
+HY = 1.645   # middle of the head
 def bump(p, c, r):
     return math.exp(-sum(((p[i] - c[i]) / r[i]) ** 2 for i in range(3)))
 def smooth(a, b, v):
@@ -310,12 +331,14 @@ for s, side in ((1, 'L'), (-1, 'R')):
     shoulder = joint('Shoulder' + side, (s * 0.195, 1.435, -0.008), spine)
     elbow = joint('Elbow' + side, (s * 0.232, 1.145, -0.012), shoulder)
     def upper(s=s):
-        loft('UpperArm', [(1.125, s * 0.234, -0.012, 0.042, 0.042), (1.18, s * 0.231, -0.012, 0.045, 0.047), (1.3, s * 0.222, -0.008, 0.053, 0.056),
-                          (1.39, s * 0.212, -0.008, 0.062, 0.063), (1.45, s * 0.19, -0.008, 0.058, 0.06), (1.478, s * 0.165, -0.008, 0.028, 0.032)], jacket, seg=28, wrinkle=0.07)
+        loft('UpperArm', [(1.12, s * 0.234, -0.012, 0.05, 0.051), (1.18, s * 0.231, -0.012, 0.052, 0.054), (1.3, s * 0.222, -0.008, 0.058, 0.061),
+                          (1.39, s * 0.211, -0.008, 0.066, 0.068), (1.45, s * 0.19, -0.008, 0.061, 0.064), (1.48, s * 0.164, -0.008, 0.028, 0.033)], jacket, seg=40, wrinkle=0.035,
+             folds=((1.165, 0.06, 1.0 + s), (1.21, 0.035, 3.5 - s)))
     hang(group_of(upper), shoulder)
     def fore(s=s):
-        loft('ForeArm', [(0.905, s * 0.245, 0.006, 0.032, 0.031), (0.99, s * 0.242, 0.0, 0.038, 0.039), (1.09, s * 0.236, -0.01, 0.045, 0.047), (1.16, s * 0.232, -0.012, 0.043, 0.044)], jacket, seg=24, wrinkle=0.09)
-        loft('Cuff', [(0.893, s * 0.245, 0.007, 0.035, 0.033), (0.918, s * 0.245, 0.006, 0.036, 0.034)], jacket, seg=24, caps=False)
+        loft('ForeArm', [(0.9, s * 0.245, 0.006, 0.037, 0.038), (0.93, s * 0.244, 0.004, 0.044, 0.044), (1.0, s * 0.242, -0.001, 0.045, 0.046), (1.09, s * 0.236, -0.01, 0.05, 0.052), (1.165, s * 0.232, -0.012, 0.049, 0.05)], jacket, seg=36, wrinkle=0.04,
+             folds=((0.945, 0.07, 0.6 + s), (0.985, 0.04, 2.9 + s), (1.12, 0.055, 4.4 - s)))
+        loft('Cuff', [(0.888, s * 0.245, 0.007, 0.031, 0.033), (0.912, s * 0.245, 0.006, 0.037, 0.038)], jacket, seg=28, caps=False)
         loft('Wrist', [(0.862, s * 0.247, 0.009, 0.021, 0.03), (0.9, s * 0.245, 0.007, 0.022, 0.028)], skin, seg=20, grain=0.06)
         loft('Palm', [(0.79, s * 0.248, 0.014, 0.014, 0.037), (0.815, s * 0.248, 0.013, 0.018, 0.043), (0.85, s * 0.247, 0.01, 0.02, 0.036), (0.87, s * 0.247, 0.009, 0.018, 0.028)], skin, seg=24, pw=0.8, grain=0.06)
         for k, (dz, ln) in enumerate(((0.038, 0.066), (0.014, 0.076), (-0.01, 0.072), (-0.031, 0.056))):
@@ -329,15 +352,18 @@ for s, side in ((1, 'L'), (-1, 'R')):
     hip = joint('Hip' + side, (s * 0.092, 0.94, -0.006), root)
     knee = joint('Knee' + side, (s * 0.097, 0.505, 0.0), hip)
     def thigh(s=s):
-        loft('Thigh', [(0.47, s * 0.097, 0.001, 0.0545, 0.0565), (0.56, s * 0.097, 0.0, 0.058, 0.061), (0.7, s * 0.095, -0.002, 0.07, 0.076),
-                       (0.84, s * 0.092, -0.008, 0.084, 0.092), (0.93, s * 0.086, -0.012, 0.079, 0.088), (0.985, s * 0.075, -0.012, 0.055, 0.055)], jeans, seg=32, wrinkle=0.045)
+        loft('Thigh', [(0.465, s * 0.097, 0.0, 0.064, 0.066), (0.56, s * 0.096, 0.0, 0.067, 0.071), (0.7, s * 0.094, -0.002, 0.076, 0.081),
+                       (0.84, s * 0.092, -0.008, 0.089, 0.096), (0.93, s * 0.087, -0.012, 0.086, 0.095), (0.985, s * 0.075, -0.012, 0.055, 0.056)], jeans, seg=44, wrinkle=0.022,
+             folds=((0.53, 0.04, 1.2 + s), (0.86, 0.035, 2.0 - s * 2)))
     hang(group_of(thigh), hip)
     def shin(s=s):
-        loft('Shin', [(0.095, s * 0.099, 0.0, 0.052, 0.058), (0.14, s * 0.099, 0.0, 0.048, 0.053), (0.25, s * 0.099, -0.006, 0.05, 0.054), (0.36, s * 0.098, -0.012, 0.057, 0.064),
-                      (0.47, s * 0.097, 0.0, 0.055, 0.057), (0.515, s * 0.097, 0.0, 0.047, 0.049)], jeans, seg=32, wrinkle=0.06)
+        loft('Shin', [(0.074, s * 0.099, 0.006, 0.058, 0.07), (0.11, s * 0.099, 0.004, 0.061, 0.07), (0.17, s * 0.099, -0.002, 0.058, 0.062), (0.27, s * 0.099, -0.006, 0.059, 0.063), (0.37, s * 0.098, -0.01, 0.062, 0.068),
+                      (0.47, s * 0.097, 0.0, 0.064, 0.066), (0.515, s * 0.097, 0.0, 0.054, 0.056)], jeans, seg=44, wrinkle=0.022, caps=False,
+             folds=((0.105, 0.075, 2.2 - s), (0.142, 0.06, 4.6 + s), (0.19, 0.03, 0.8), (0.455, 0.045, 3.0 + s)))
+        loft('Turnup', [(0.072, s * 0.099, 0.006, 0.06, 0.072), (0.092, s * 0.099, 0.005, 0.062, 0.073)], jeans, seg=44, caps=False)
         loft('Ankle', [(0.07, s * 0.099, -0.004, 0.038, 0.044), (0.11, s * 0.099, 0.0, 0.036, 0.04)], tee, seg=20, caps=False)
-        loft('Sole', [(0.0, s * 0.1, 0.048, 0.058, 0.138), (0.012, s * 0.1, 0.048, 0.064, 0.146), (0.035, s * 0.1, 0.048, 0.063, 0.144)], sole, seg=36, pw=0.82, grain=0.04)
-        loft('Sneaker', [(0.032, s * 0.1, 0.048, 0.059, 0.139), (0.058, s * 0.1, 0.045, 0.058, 0.134), (0.078, s * 0.1, 0.025, 0.054, 0.108), (0.1, s * 0.1, 0.002, 0.05, 0.074), (0.125, s * 0.1, -0.006, 0.046, 0.056)], shoe, seg=36, pw=0.88, grain=0.04)
+        loft('Sole', fit(1.08, 1.04, [(0.0, s * 0.1, 0.048, 0.058, 0.138), (0.012, s * 0.1, 0.048, 0.064, 0.146), (0.035, s * 0.1, 0.048, 0.063, 0.144)]), sole, seg=36, pw=0.82, grain=0.04)
+        loft('Sneaker', fit(1.1, 1.05, [(0.032, s * 0.1, 0.048, 0.059, 0.139), (0.058, s * 0.1, 0.045, 0.058, 0.134), (0.078, s * 0.1, 0.025, 0.054, 0.108), (0.1, s * 0.1, 0.002, 0.05, 0.074), (0.125, s * 0.1, -0.006, 0.046, 0.056)]), shoe, seg=36, pw=0.88, grain=0.04)
         for k in range(4):
             tube('Lace', [(s * 0.1 - 0.024, 0.104 - k * 0.008, 0.062 + k * 0.02), (s * 0.1 + 0.024, 0.104 - k * 0.008, 0.062 + k * 0.02)], [0.0035, 0.0035], tee, 6)
     hang(group_of(shin), knee)

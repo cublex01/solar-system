@@ -63,6 +63,11 @@ export function createSounds(given = null) {
     shot(t, small) { noise(t, small ? 0.13 : 0.18, small ? 0.22 : 0.28, 'lowpass', small ? 5200 : 3800, 300, 0.7, 0.002); tone(t, 0.1, 0.12, small ? 240 : 160, 45, 'triangle', 0.002); noise(t + 0.09, 0.22, 0.03, 'bandpass', 900, 400, 1, 0.02); },
     ding(t, bull) { tone(t, 0.35, 0.07, bull ? 1900 : 1450, bull ? 1880 : 1430, 'triangle', 0.003); tone(t, 0.25, 0.035, bull ? 2850 : 2170, bull ? 2830 : 2150, 'sine', 0.003); },
     reload(t) { noise(t, 0.05, 0.14, 'bandpass', 2400, 1800, 2); noise(t + 0.7, 0.07, 0.16, 'bandpass', 1500, 900, 2); noise(t + 1.3, 0.05, 0.18, 'bandpass', 3000, 2600, 3); },
+    // on the Moon there is no air: you only hear what comes up through your own suit, and the radio
+    thud(t, soft) { tone(t, 0.14, soft ? 0.05 : 0.11, 90, 45, 'sine', 0.004); noise(t, 0.08, soft ? 0.015 : 0.04, 'lowpass', 300, 120); },
+    radio(t) { noise(t, 0.09, 0.04, 'bandpass', 2000, 2000, 1); tone(t + 0.1, 0.12, 0.05, 1250); tone(t + 0.24, 0.14, 0.05, 1660); },
+    rumble(t, k) { noise(t, 0.6, 0.06 + 0.2 * k, 'lowpass', 120, 55); tone(t, 0.45, 0.03 + 0.06 * k, 48, 33, 'sine', 0.05); },
+    wind(t, k) { noise(t, 0.55, 0.015 + 0.075 * k, 'bandpass', 260 + 500 * k, 420 + 900 * k, 0.9); },
     click(t) { noise(t, 0.03, 0.2, 'bandpass', 3200, 3200, 2); noise(t + 0.06, 0.03, 0.1, 'bandpass', 1800, 1800, 2); },
   };
 

@@ -1,6 +1,7 @@
 // You in the walk-in lab: the person the camera follows (models/player.glb, built by tools/blender/make_player.py),
 // with a walk and run made here by swinging its joints, and a look you can change (skin, hair, jacket).
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { loadModel } from '../world/glb.js';
 import { createBackpack, BAGS, BAG_STYLES } from './backpack.js';
 
@@ -16,28 +17,105 @@ export function createPlayer() {
   const pack = createBackpack();
   try { Object.assign(look, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* the look is just not remembered */ }
   const joints = {}, mats = {};
-  let outfit = null, capped = false, ready = false, phase = 0, amp = 0, heading = null, carry = 0;
+  let outfit = null, capped = false, suited = false, suit = null, ready = false, phase = 0, amp = 0, heading = null, carry = 0;
   const fill = new THREE.PointLight(0xdfeaff, 2.2, 4.5, 1.6); fill.position.set(0.5, 2.1, 1.1); group.add(fill);   // so you can be seen out in the night
 
   const hands = [], glove = new THREE.MeshStandardMaterial({ color: 0x2b2e25, roughness: 0.8, metalness: 0.1 });
+  // how roomy each outfit is cut: the cloth is let out round its own middle (the body and hands stay as they are)
+  const cloth = [], CUT = { uniform: 1.08, coat: 1.035 };
+  let blown = false;
+  function tailor(k, force = false) {
+    for (const c of cloth) {
+      if (c.k === k && !force) continue;
+      c.k = k; const to = c.mesh.geometry.attributes.position;
+      for (let i = 0; i < to.count; i++) to.setXYZ(i, c.x + (c.from[i * 3] - c.x) * k, c.from[i * 3 + 1], c.z + (c.from[i * 3 + 2] - c.z) * k);
+      to.needsUpdate = true; c.mesh.geometry.computeBoundingSphere();
+    }
+  }
   function paint() {
     if (!ready) return;
-    for (const [mesh, skin] of hands) mesh.material = outfit === 'uniform' ? glove : skin;   // the uniform comes with gloves
+    tailor(suited ? 1 : CUT[outfit] ?? 1);
+    for (const [mesh, skin] of hands) mesh.material = suited ? suitGlove : outfit === 'uniform' ? glove : skin;   // the uniform and the space suit come with gloves
     if (mats.Skin) mats.Skin.color.setHex(SKINS[look.skin] ?? SKINS[3]);
-    const wear = { uniform: { Jacket: 0x555a47, Tee: 0x4a4f3c, Jeans: 0x4c513f, Shoe: 0x2e2a22 }, coat: { Jacket: 0xeef2f4 } }[outfit] || {};
+    const wear = suited ? { Jacket: 0xe8ebee, Tee: 0xd3d8de, Jeans: 0xdfe3e8, Shoe: 0x848b94 } : { uniform: { Jacket: 0x555a47, Tee: 0x4a4f3c, Jeans: 0x4c513f, Shoe: 0x2e2a22 }, coat: { Jacket: 0xeef2f4 } }[outfit] || {};
     for (const [name, plain] of [['Jacket', JACKETS[look.jacket] ?? JACKETS[0]], ['Tee', 0xe8e6e0], ['Jeans', 0x2f4a6e], ['Shoe', 0xe9e9e6]]) mats[name]?.color.setHex(wear[name] ?? plain);
     if (joints.Hair) joints.Hair.visible = !capped && look.head === 'hair';   // a helmet covers it
-    if (joints.Cap) joints.Cap.visible = !capped && look.head === 'cap';
-    pack.group.visible = look.bag >= 0; if (look.bag >= 0) pack.color(BAGS[look.bag] ?? BAGS[0]);
+    if (joints.Cap) joints.Cap.visible = !capped && !suited && look.head === 'cap';
+    pack.group.visible = look.bag >= 0 && !suited; if (look.bag >= 0) pack.color(BAGS[look.bag] ?? BAGS[0]);
     pack.style(BAG_STYLES[look.bagStyle] ? look.bagStyle : 0);
+  }
+  const suitGlove = new THREE.MeshStandardMaterial({ color: 0xc9ced6, roughness: 0.7 });
+  // the space suit: a puffy pressure suit over your clothes, ribbed at the joints, with helmet, pack and boots
+  function makeSuit() {
+    const std = (color, roughness = 0.55, metalness = 0.15, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o });
+    const weave = document.createElement('canvas'); weave.width = weave.height = 256;
+    const g2 = weave.getContext('2d'); g2.fillStyle = '#808080'; g2.fillRect(0, 0, 256, 256);
+    for (let n = 0; n < 90; n++) { const x = Math.random() * 256, y = Math.random() * 256; g2.strokeStyle = n % 2 ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.35)'; g2.lineWidth = 2 + Math.random() * 5; g2.beginPath(); g2.moveTo(x, y); g2.quadraticCurveTo(x + 20, y + 14, x + 44 + Math.random() * 30, y + (Math.random() - 0.5) * 22); g2.stroke(); }
+    const creases = new THREE.CanvasTexture(weave); creases.wrapS = creases.wrapT = THREE.RepeatWrapping; creases.repeat.set(2, 1);
+    const white = std(0xe9ebee, 0.78, 0.02, { bumpMap: creases, bumpScale: 0.8 }), shell = std(0xeef0f3, 0.35, 0.2), grey = std(0x9aa3ad, 0.28, 0.95), dark = std(0x3a3f47, 0.6, 0.4);
+    const orange = std(0xe8802a, 0.6), blue = std(0x2a6fd0, 0.45, 0.4), glass = std(0xcfeaff, 0.02, 1, { transparent: true, opacity: 0.16, depthWrite: false, envMapIntensity: 6 });
+    const parts = [], part = (joint) => { const g = new THREE.Group(); joints[joint]?.add(g); parts.push(g); return g; };
+    const add = (g, geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+    // a soft tube turned from [radius, height] pairs, smoothed, and a bit flatter front to back if asked
+    const soft = (g, profile, mat, flat = 1, x = 0, z = 0) => {
+      const up = profile[0][1] < profile[profile.length - 1][1] ? profile : [...profile].reverse();   // bottom to top, or it comes out inside out
+      const pts = new THREE.SplineCurve(up.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(profile.length * 6);
+      const m = add(g, new THREE.LatheGeometry(pts, 40), mat, x, 0, z); m.scale.z = flat; return m;
+    };
+    const ring = (g, r, tube, mat, y, flat = 1, x = 0) => { const m = add(g, new THREE.TorusGeometry(r, tube, 10, 40), mat, x, y, 0); m.rotation.x = Math.PI / 2; m.scale.y = flat; return m; };
+    const spine = part('Spine');
+    soft(spine, [[0.001, -0.07], [0.15, -0.055], [0.19, 0.03], [0.182, 0.12], [0.215, 0.24], [0.232, 0.34], [0.224, 0.41], [0.17, 0.475], [0.11, 0.5], [0.001, 0.505]], white, 0.78);
+    ring(spine, 0.184, 0.017, dark, 0.02, 0.8);
+    add(spine, new THREE.BoxGeometry(0.075, 0.05, 0.03), grey, 0, 0.02, 0.148);
+    const head = part('HeadPivot');
+    add(head, new THREE.SphereGeometry(0.212, 48, 32), glass, 0, 0.14, 0.012).renderOrder = 2;
+    add(head, new THREE.SphereGeometry(0.218, 48, 24, Math.PI * 0.92, Math.PI * 1.16, 0.25, 1.9), shell, 0, 0.14, 0.008);   // the hard back of the helmet
+    ring(head, 0.15, 0.032, grey, -0.012); ring(head, 0.158, 0.009, blue, 0.012);
+    for (const s of [-1, 1]) add(head, new THREE.CylinderGeometry(0.052, 0.058, 0.05, 24), shell, s * 0.212, 0.13, -0.02).rotation.z = Math.PI / 2;
+    // the life-support pack, chest controls and hoses
+    add(spine, new RoundedBoxGeometry(0.38, 0.52, 0.2, 4, 0.045), shell, 0, 0.23, -0.262);
+    add(spine, new RoundedBoxGeometry(0.3, 0.1, 0.15, 3, 0.03), grey, 0, 0.53, -0.25);
+    for (const s of [-1, 1]) add(spine, new THREE.CylinderGeometry(0.045, 0.045, 0.36, 24), grey, s * 0.1, 0.2, -0.375);
+    add(spine, new RoundedBoxGeometry(0.19, 0.13, 0.07, 3, 0.015), grey, 0, 0.25, 0.185);
+    for (const [x, mat] of [[-0.05, orange], [0, blue], [0.05, dark]]) add(spine, new THREE.CylinderGeometry(0.016, 0.016, 0.02, 20), mat, x, 0.262, 0.226).rotation.x = Math.PI / 2;
+    for (const s of [-1, 1]) {
+      const hose = new THREE.CatmullRomCurve3([new THREE.Vector3(s * 0.08, 0.2, 0.19), new THREE.Vector3(s * 0.21, 0.1, 0.12), new THREE.Vector3(s * 0.225, 0.09, -0.08), new THREE.Vector3(s * 0.15, 0.1, -0.23)]);
+      add(spine, new THREE.TubeGeometry(hose, 32, 0.019, 12), s > 0 ? blue : orange);
+    }
+    for (const [S, s] of [['L', 1], ['R', -1]]) {
+      const upper = part('Shoulder' + S);
+      const a = soft(upper, [[0.001, 0.075], [0.066, 0.055], [0.09, -0.01], [0.072, -0.07], [0.083, -0.13], [0.07, -0.2], [0.078, -0.25], [0.062, -0.295]], white, 1, s * 0.022); a.rotation.z = s * 0.11;
+      add(upper, new RoundedBoxGeometry(0.02, 0.06, 0.08, 2, 0.008), blue, s * 0.108, -0.06, 0);   // the shoulder patch
+      const fore = part('Elbow' + S);
+      soft(fore, [[0.064, 0.02], [0.077, -0.04], [0.064, -0.09], [0.074, -0.15], [0.06, -0.21], [0.05, -0.245]], white, 1, s * 0.008);
+      ring(fore, 0.052, 0.017, grey, -0.25, 1, s * 0.013);
+      soft(fore, [[0.046, -0.252], [0.058, -0.29], [0.044, -0.3]], shell, 1, s * 0.015, 0.006);   // the glove's cuff (your hands wear the gloves)
+      const thigh = part('Hip' + S);
+      soft(thigh, [[0.001, 0.07], [0.09, 0.045], [0.116, -0.05], [0.096, -0.13], [0.106, -0.22], [0.088, -0.3], [0.098, -0.37], [0.081, -0.45]], white);
+      const shin = part('Knee' + S);
+      soft(shin, [[0.08, 0.03], [0.096, -0.045], [0.077, -0.11], [0.09, -0.2], [0.076, -0.28], [0.082, -0.315]], white);
+      ring(shin, 0.082, 0.017, grey, -0.32); ring(shin, 0.099, 0.008, orange, -0.04);
+      soft(shin, [[0.078, -0.325], [0.094, -0.37], [0.09, -0.43]], shell);
+      add(shin, new RoundedBoxGeometry(0.175, 0.095, 0.31, 4, 0.04), shell, 0, -0.447, 0.045);
+      add(shin, new RoundedBoxGeometry(0.185, 0.032, 0.32, 2, 0.012), dark, 0, -0.493, 0.045);
+    }
+    // the pressure suit is far bulkier than anything else you wear
+    for (const g of parts) { const at = g.parent; if (at !== joints.HeadPivot) g.scale.set(at === joints.Spine ? 1.09 : 1.16, 1, at === joints.Spine ? 1.09 : 1.14); }
+    return parts;
   }
   loadModel('models/player.glb', (gltf) => {
     gltf.scene.traverse((o) => {
       if (o.name) joints[o.name] = o;
       if (o.isMesh && o.material) mats[o.material.name] = o.material;
     });
-    for (const h of [joints.HandL, joints.HandR]) h?.traverse((o) => { if (o.isMesh && o.material.name === 'Skin') hands.push([o, o.material]); });
-    group.add(gltf.scene); joints.Spine?.add(pack.group); ready = true; paint();
+    for (const h of [joints.ElbowL, joints.ElbowR]) h?.traverse((o) => { if (o.isMesh && o.material.name === 'Skin') hands.push([o, o.material]); });
+    gltf.scene.traverse((o) => {
+      if (!o.isMesh || !/^(Jacket|Tee|Jeans)$/.test(o.material.name)) return;
+      o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox, at = o.geometry.attributes.position;
+      const from = new Float32Array(at.count * 3); for (let i = 0; i < at.count; i++) from.set([at.getX(i), at.getY(i), at.getZ(i)], i * 3);
+      cloth.push({ mesh: o, from, top: b.max.y, bottom: b.min.y, x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, k: 1 });
+    });
+    group.add(gltf.scene); joints.Spine?.add(pack.group); pack.group.position.z -= 0.02; ready = true; paint();
   }, undefined, (err) => console.warn('Your character could not be loaded.', err));
 
   const turn = (name, x, z = 0) => { const j = joints[name]; if (j) j.rotation.set(x, 0, z); };
@@ -112,10 +190,50 @@ export function createPlayer() {
       el.quaternion.slerp(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -bend), w);
     },
     face(h) { heading = h; },
+    // caught in a wormhole's pull: the body gives to it and the clothes snap like flags. pull is a world direction
+    // toward it, as long as it is strong (0 to 1). Call after update()
+    wind(pull, t) {
+      const k = Math.min(1, pull.length());
+      if (k < 0.02) {
+        if (blown) { blown = false; for (const c of cloth) tailor(c.k, true); }
+        return;
+      }
+      blown = true;
+      const dir = pull.clone().normalize(), fwd = dir.x * Math.sin(group.rotation.y) + dir.z * Math.cos(group.rotation.y);
+      const bend = (name, x, z = 0) => { const j = joints[name]; if (j) { j.rotation.x += x * k; j.rotation.z += z * k; } };
+      bend('Spine', 0.2 * fwd); bend('HeadPivot', -0.12 * fwd);
+      bend('ShoulderL', -1.0 * fwd + 0.09 * Math.sin(t * 6), 0.28 + 0.05 * Math.sin(t * 7.3)); bend('ShoulderR', -1.0 * fwd + 0.09 * Math.sin(t * 6.7 + 2), -0.28 - 0.05 * Math.sin(t * 8.1));
+      bend('ElbowL', -0.25 + 0.06 * Math.sin(t * 8.7)); bend('ElbowR', -0.25 + 0.06 * Math.sin(t * 9.4 + 1));
+      if (suited) return;   // a pressure suit does not flap
+      group.updateMatrixWorld(true);
+      const q = new THREE.Quaternion(), d = new THREE.Vector3();
+      for (const c of cloth) {
+        let seen = c.mesh; while (seen && seen.visible) seen = seen.parent;
+        if (seen) continue;   // only what he has on: working out clothes nobody can see is what made it stutter
+        d.copy(dir).applyQuaternion(c.mesh.getWorldQuaternion(q).invert());
+        const to = c.mesh.geometry.attributes.position, tall = Math.max(0.05, c.top - c.bottom);
+        for (let i = 0; i < to.count; i++) {
+          const x = c.x + (c.from[i * 3] - c.x) * c.k, y = c.from[i * 3 + 1], z = c.z + (c.from[i * 3 + 2] - c.z) * c.k;
+          const rx = x - c.x, rz = z - c.z, r = Math.hypot(rx, rz) || 1, ux = rx / r, uz = rz / r;
+          const loose = 0.25 + 0.75 * (c.top - y) / tall;   // hems and cuffs fly most
+          const ripple = Math.sin(y * 58 + Math.atan2(uz, ux) * 3 - t * 13) * (c.mesh.material.name.startsWith('Jeans') ? 0.0022 : 0.0062) * k * (0.4 + loose);
+          const stream = k * loose * Math.max(0, ux * d.x + uz * d.z + 0.25) * (0.055 + 0.028 * Math.sin(t * 10 + y * 37 + ux * 9));
+          to.setXYZ(i, x + ux * ripple + d.x * stream, y + d.y * stream, z + uz * ripple + d.z * stream);
+        }
+        to.needsUpdate = true;
+      }
+    },
     joint: (name) => joints[name],
     attach(name, thing) { joints[name]?.add(thing); },
     outfit(name) { if (outfit !== name) { outfit = name; paint(); } },
     helmet(on) { if (capped !== on) { capped = on; paint(); } },
+    // the space suit, for the Moon: put it on or take it off
+    spacesuit(on) { if (!ready || suited === on) return; suited = on; suit ||= makeSuit(); for (const g of suit) g.visible = on; paint(); },
+    // hanging in the air on a jump: knees drawn up a little and arms out. Call after update()
+    float(k) {
+      const bend = (name, x, z = 0) => { const j = joints[name]; if (j) { j.rotation.x += x * k; j.rotation.z += z * k; } };
+      bend('HipL', -0.35, 0.06); bend('HipR', -0.15, -0.06); bend('KneeL', 0.7); bend('KneeR', 0.4); bend('ShoulderL', -0.25, 0.5); bend('ShoulderR', -0.25, -0.5); bend('ElbowL', -0.3); bend('ElbowR', -0.3);
+    },
     // leaning over the table for something: call after update()
     stoop(k, target) {
       const lean = (name, x) => { if (joints[name]) joints[name].rotation.x += x * k; };

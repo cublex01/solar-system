@@ -148,7 +148,7 @@ export function createGear() {
   });
   function lay(item) {   // back on the table
     const [dy, rx, ry, rz] = item.rest;
-    item.thing.position.set(item.x, TOP + dy, item.z); item.thing.rotation.set(rx, ry, rz, 'XYZ'); item.thing.visible = true; group.add(item.thing);
+    item.thing.position.set(item.x, TOP + dy, item.z); item.thing.rotation.set(rx, ry, rz, 'XYZ'); item.thing.visible = true; item.thing.scale.set(1, 1, 1); group.add(item.thing);
     if (item.id === 'vest') item.thing.position.y = TOP - 0.06;
     if (item.id === 'helmet') item.thing.position.y = TOP - 0.09;
   }
@@ -182,6 +182,8 @@ export function createGear() {
     const outfit = have.has('uniform') ? 'uniform' : have.has('coat') ? 'coat' : null;
     player.outfit(outfit);
     for (const name in extras) for (const [joint, part] of extras[name]) { if (name === outfit) player.attach(joint, part); else part.removeFromParent(); }
+    // cut to go over loose clothes (hands are as they were)
+    for (const name in extras) for (const [joint, part] of extras[name]) if (!joint.startsWith('Hand')) part.scale.set(...(name === 'coat' ? (joint === 'Spine' ? [1.05, 1, 1.09] : [1.16, 1, 1.16]) : joint === 'Spine' ? [1.16, 1, 1.2] : [1.22, 1, 1.22]));
     player.helmet(have.has('helmet'));
   }
   function take(id, player) {
@@ -190,10 +192,10 @@ export function createGear() {
     for (const other of item.outfit ? ['uniform', 'coat'] : id === 'rifle' ? ['shield'] : id === 'shield' ? ['rifle'] : []) if (other !== id && have.has(other)) giveBack(other, player);
     have.add(id);
     if (item.outfit) item.thing.visible = false;
-    else { item.thing.removeFromParent(); item.thing.rotation.set(0, 0, 0, 'XYZ'); item.thing.position.set(...(item.at || [0, 0, 0])); player.attach(item.on || 'Spine', item.thing); }
+    else { item.thing.removeFromParent(); item.thing.rotation.set(0, 0, 0, 'XYZ'); item.thing.position.set(...(item.at || [0, 0, 0])); player.attach(item.on || 'Spine', item.thing); if (id === 'vest') item.thing.scale.set(1.1, 1, 1.15); }
     if (id === 'pistol') {
       if (!holster) { holster = new THREE.Group(); const leather = std(0x1c1e22, 0.7, 0.2); box(holster, 0.045, 0.13, 0.062, leather, -0.085, -0.2, 0.03); box(holster, 0.1, 0.025, 0.075, leather, -0.04, -0.1, 0.0); }
-      player.attach('HipR', holster);
+      holster.scale.set(1.2, 1, 1.2); player.attach('HipR', holster);
     }
     dress(player);
   }
@@ -210,7 +212,11 @@ export function createGear() {
     solid: (x, z) => x > -13.35 && x < -6.15 && ROWS.some((r) => Math.abs(z - r) < 0.55),
     nearest(x, z) { let best = null, d = 1.5; for (const i of items) { const k = Math.hypot(x - i.x, z - i.z); if (k < d) { d = k; best = i; } } return best; },
     take, giveBack, worn,
+    // under a space suit nothing else you wear is seen
+    hide(on) { for (const id of have) { const i = get(id); if (!i.outfit) i.thing.visible = !on; } for (const name in extras) for (const [, part] of extras[name]) part.visible = !on; if (holster) holster.visible = !on; },
     // the bag you are wearing is not also lying on the table
+    // the coat's tails fly toward whatever is pulling (fwd: how far it is in front of you, k: how hard)
+    wind(fwd, k, t) { extras.coat.forEach(([joint, part], i) => { if (joint !== 'Spine') part.rotation.x = -fwd * k * (0.75 + 0.3 * Math.sin(t * 19 + i * 2)); }); },
     showBags(player) { for (const i of items) if (i.bag !== undefined) i.thing.visible = !worn(i, player); },
     reset(player) { for (const id of [...have]) giveBack(id, player); },
     // weapons and the shield go back to the table (handed in, or taken off you)
