@@ -234,6 +234,15 @@ export function createPlayer() {
       const bend = (name, x, z = 0) => { const j = joints[name]; if (j) { j.rotation.x += x * k; j.rotation.z += z * k; } };
       bend('HipL', -0.35, 0.06); bend('HipR', -0.15, -0.06); bend('KneeL', 0.7); bend('KneeR', 0.4); bend('ShoulderL', -0.25, 0.5); bend('ShoulderR', -0.25, -0.5); bend('ElbowL', -0.3); bend('ElbowR', -0.3);
     },
+    // weightless and travelling head first: chin up to see ahead, arms reaching on as he goes, legs trailing. Call after update()
+    glide(k, t) {
+      const bend = (name, x, z = 0) => { const j = joints[name]; if (j) { j.rotation.x += x; j.rotation.z += z; } };
+      const kick = Math.sin(t * 1.3) * 0.12;
+      bend('HeadPivot', -0.25 - 0.75 * k); bend('Spine', -0.12 * k);
+      bend('ShoulderL', -0.35 - 2.15 * k + kick * 0.5, 0.35 - 0.15 * k); bend('ShoulderR', -0.35 - 2.15 * k - kick * 0.5, -0.35 + 0.15 * k);
+      bend('ElbowL', -0.5 + 0.3 * k); bend('ElbowR', -0.5 + 0.3 * k);
+      bend('HipL', kick, 0.05); bend('HipR', -kick, -0.05); bend('KneeL', 0.35 + kick); bend('KneeR', 0.35 - kick);
+    },
     // leaning over the table for something: call after update()
     stoop(k, target) {
       const lean = (name, x) => { if (joints[name]) joints[name].rotation.x += x * k; };

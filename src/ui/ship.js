@@ -40,6 +40,7 @@ const PLANETS = [
 
 // where you stand to use each thing, in the ship's own measurements
 const STATIONS = [
+  { id: 'fly', x: 0, z: -3.55, face: Math.PI, prompt: 'Take off' },
   { id: 'lab', x: -2.05, z: -2.8, face: -Math.PI / 2, prompt: 'Study a rock sample' },
   { id: 'map', x: 1.55, z: -2.9, face: Math.PI / 2, prompt: 'Turn the planet map' },
   { id: 'radio', x: -2.05, z: 2.3, face: -Math.PI / 2, prompt: 'Radio the Earth' },
@@ -60,6 +61,46 @@ export function createShip(env, at, ground, face) {
   };
   const y = (h) => DECK + h;   // height above the cabin floor
 
+  // ----- what the skin is made of: riveted panels, crinkled gold foil, heat-stained engine metal
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const tiled = (w, h, draw, rx = 1, ry = 1) => { const map = canvas(w, h, draw); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(rx, ry); return map; };
+  const plating = (g, W, H) => {
+    g.fillStyle = '#e9edf2'; g.fillRect(0, 0, W, H);
+    const cuts = [0, H * 0.34, H * 0.67, H];
+    for (let r = 0; r < 3; r++) {
+      const split = W * (r === 1 ? 0.3 : 0.64);
+      for (const [x0, x1] of [[0, split], [split, W]]) { const v = 232 + Math.floor(rnd() * 14); g.fillStyle = `rgb(${v},${v + 3},${v + 8})`; g.fillRect(x0 + 2, cuts[r] + 2, x1 - x0 - 4, cuts[r + 1] - cuts[r] - 4); }
+      g.fillStyle = '#b9c0ca'; g.fillRect(split - 1, cuts[r], 2, cuts[r + 1] - cuts[r]); g.fillRect(0, cuts[r] - 1, W, 2);
+      g.fillStyle = '#9aa3b0'; for (let x = 12; x < W; x += 34) { g.beginPath(); g.arc(x, cuts[r] + 11, 2.6, 0, Math.PI * 2); g.fill(); }
+      for (let i = 0; i < 9; i++) { g.fillStyle = `rgba(70,66,62,${0.03 + rnd() * 0.06})`; g.fillRect(rnd() * W, cuts[r] + 3, 2 + rnd() * 5, 30 + rnd() * 90); }   // streaks of dust
+    }
+  };
+  const panels = tiled(512, 512, plating), tube = tiled(512, 512, plating, 2, 3);
+  const creases = tiled(256, 256, (g, W) => {
+    g.fillStyle = '#808080'; g.fillRect(0, 0, W, W);
+    for (let i = 0; i < 260; i++) { const x = rnd() * W, z = rnd() * W, v = Math.floor(60 + rnd() * 150); g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.moveTo(x, z); g.lineTo(x + (rnd() - 0.5) * 60, z + (rnd() - 0.5) * 60); g.lineTo(x + (rnd() - 0.5) * 60, z + (rnd() - 0.5) * 60); g.fill(); }
+  }, 1.6, 1.6); creases.colorSpace = THREE.NoColorSpace;
+  const heat = tiled(64, 256, (g, W, H) => {   // the top of the picture is the narrow end of the bell
+    const tint = g.createLinearGradient(0, 0, 0, H); for (const [at, colour] of [[0, '#8d8f94'], [0.35, '#6d655c'], [0.62, '#8a5f38'], [0.8, '#4a3a55'], [0.92, '#2c3a55'], [1, '#1d1c1e']]) tint.addColorStop(at, colour);
+    g.fillStyle = tint; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(0,0,0,0.28)'; for (let v = 6; v < H; v += 13) g.fillRect(0, v, W, 3);
+  });
+  const tank = metal(0xffffff, 0.42, 0.45, { map: tube, bumpMap: tube, bumpScale: 1.5, emissive: 0x2a313c, emissiveMap: tube, emissiveIntensity: 0.9 });
+  const foil = metal(0xe0ac48, 0.3, 1, { bumpMap: creases, bumpScale: 3 });
+  const bellOut = metal(0xffffff, 0.34, 0.9, { map: heat }), bellIn = metal(0x6a5a4c, 0.55, 0.8, { map: heat, side: THREE.BackSide }), soot = std(0x0b0b0d, 0.95, 0.1), glass = metal(0x9fc4dd, 0.03, 1, { transparent: true, opacity: 0.13, depthWrite: false, envMapIntensity: 1.8 });
+  // an engine bell, its mouth at the bottom of its own shape; `lay` turns it on its side (1 fires to the front end, -1 to the back)
+  function bell(x, yy, z, mouth, throat, len, lay, parent = group) {
+    const g = new THREE.Group(); g.position.set(x, yy, z); if (lay) g.rotation.x = (lay === -1 ? -1 : 1) * Math.PI / 2; parent.add(g);
+    const shape = Array.from({ length: 15 }, (_, i) => { const k = i / 14; return new THREE.Vector2(mouth - (mouth - throat) * Math.pow(k, 0.55), -len / 2 + len * k); });
+    const curve = new THREE.LatheGeometry(shape, 40);
+    add(curve, bellOut, 0, 0, 0, g); add(curve, bellIn, 0, 0, 0, g).scale.set(0.95, 1, 0.95);
+    add(new THREE.TorusGeometry(mouth, mouth * 0.045, 8, 48), chrome, 0, -len / 2, 0, g).rotation.x = Math.PI / 2;
+    for (const [k, r] of [[0.96, 0.3], [0.74, 0.16]]) add(new THREE.TorusGeometry(mouth - (mouth - throat) * Math.pow(k, 0.55), throat * r, 10, 40), k > 0.9 ? chrome : dark, 0, -len / 2 + len * k, 0, g).rotation.x = Math.PI / 2;
+    add(new THREE.CircleGeometry(throat, 28), soot, 0, len / 2 - 0.02, 0, g).rotation.x = Math.PI / 2;
+    for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 0.4; rod([Math.cos(a) * throat * 1.25, len / 2 + 0.06, Math.sin(a) * throat * 1.25], [Math.cos(a) * mouth * 0.66, len * 0.02, Math.sin(a) * mouth * 0.66], mouth * 0.028, chrome, g); }
+    return g;
+  }
+  const bolts = (r, z, x, yy, n = 16) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; add(new THREE.SphereGeometry(0.022, 8, 6), chrome, x + Math.cos(a) * r, yy + Math.sin(a) * r, z); } };
+
   // ----- the floor and the roof
   const plates = canvas(256, 256, (g, W) => { g.fillStyle = '#5b6470'; g.fillRect(0, 0, W, W); g.strokeStyle = '#39404a'; g.lineWidth = 5; g.strokeRect(2, 2, W - 4, W - 4); g.fillStyle = '#6c7683'; for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) g.fillRect(20 + i * 40, 20 + j * 40, 20, 6); });
   plates.wrapS = plates.wrapT = THREE.RepeatWrapping; plates.repeat.set(6, 9);
@@ -76,19 +117,31 @@ export function createShip(env, at, ground, face) {
     for (const z of [-3.9, -1.65, 1.15, 3.45]) box(0.08, 3.2, 0.12, grey, s * 3.16, y(1.6), z);
     box(0.1, 0.06, 8.6, warm, s * 3.0, y(3.27), -0.4); box(0.05, 0.07, 9.3, stripe, s * 3.45, y(0.55), -0.4); box(0.05, 0.16, 9.3, grey, s * 3.45, y(2.9), -0.4);
     soft(0.62, 0.62, 9.5, white, s * 3.12, y(3.38), -0.4, group, 0.2).rotation.z = s * Math.PI / 4;
-    // the pods along the sides
-    const pod = add(new THREE.CylinderGeometry(0.62, 0.62, 5.8, 32), white, s * 4.05, y(0.35), -1.2); pod.rotation.x = Math.PI / 2;
-    for (const z of [-3.6, -1.2, 1.2]) add(new THREE.TorusGeometry(0.63, 0.05, 10, 40), grey, s * 4.05, y(0.35), z);
-    add(new THREE.SphereGeometry(0.62, 32, 18, 0, Math.PI * 2, 0, Math.PI / 2), gold, s * 4.05, y(0.35), 1.7).rotation.x = Math.PI / 2;
-    add(new THREE.CylinderGeometry(0.34, 0.55, 0.7, 28, 1, true), metal(0x4a4038, 0.4, 0.9, { side: THREE.DoubleSide }), s * 4.05, y(0.35), -4.45).rotation.x = Math.PI / 2;
-    add(new THREE.CircleGeometry(0.32, 28), lit(0x2b8ab8), s * 4.05, y(0.35), -4.3).rotation.y = Math.PI;
-    box(0.5, 0.4, 3.2, grey, s * 3.6, y(0.35), -1.2);
-    // legs and feet
-    for (const z of [-3.9, 3.2]) {
-      rod([s * 3.25, y(0.1), z], [s * 4.5, 0.12, z], 0.13, chrome); rod([s * 3.25, y(0.9), z], [s * 4.1, 0.75, z], 0.07, grey); rod([s * 3.25, y(-0.2), z - s * 0.5], [s * 4.3, 0.4, z], 0.05, grey);
-      add(new THREE.CylinderGeometry(0.42, 0.55, 0.12, 28), gold, s * 4.5, 0.07, z);
+    // the pods along the sides: a plated tank with flanges, a sensor nose, an engine behind and small steering jets on top
+    const px = s * 4.05, py = y(0.35);
+    add(new THREE.CylinderGeometry(0.6, 0.6, 5.5, 48, 1, true), tank, px, py, -1.2).rotation.x = Math.PI / 2;
+    for (const z of [-3.95, -2.55, -1.2, 0.15, 1.55]) { add(new THREE.CylinderGeometry(0.632, 0.632, z === -3.95 || z === 1.55 ? 0.2 : 0.09, 48, 1, true), grey, px, py, z).rotation.x = Math.PI / 2; bolts(0.63, z + 0.075, px, py, 20); }
+    for (const z of [-3.2, -0.5]) add(new THREE.TorusGeometry(0.625, 0.018, 8, 48), foil, px, py, z);
+    const nose = new THREE.LatheGeometry([[0.6, 0], [0.57, 0.18], [0.49, 0.36], [0.36, 0.52], [0.22, 0.62], [0.2, 0.63]].map(([r, h]) => new THREE.Vector2(r, h)), 48);
+    add(nose, grey, px, py, 1.65).rotation.x = Math.PI / 2;
+    add(new THREE.TorusGeometry(0.2, 0.035, 10, 32), chrome, px, py, 2.29); add(new THREE.CircleGeometry(0.19, 32), metal(0x0e2a3d, 0.05, 1), px, py, 2.285);
+    add(new THREE.CylinderGeometry(0.58, 0.45, 0.24, 48), dark, px, py, -4.07).rotation.x = Math.PI / 2; bolts(0.52, -4.19, px, py, 14);
+    bell(px, py, -4.55, 0.5, 0.2, 0.74, true);
+    for (const z of [-2.0, 0.9]) {   // steering jets
+      soft(0.3, 0.14, 0.34, dark, px, py + 0.66, z, group, 0.03);
+      for (const [dx, dz] of [[0.2, 0], [0, 0.24], [0, -0.24]]) { const j = add(new THREE.CylinderGeometry(0.03, 0.075, 0.14, 16, 1, true), bellOut, px + s * dx, py + 0.68, z + dz); if (dx) j.rotation.z = s * Math.PI / 2; else j.rotation.x = dz > 0 ? -Math.PI / 2 : Math.PI / 2; }
     }
-    add(new THREE.SphereGeometry(0.08, 12, 10), lit(s < 0 ? 0xff5050 : 0x50ff80), s * 3.5, y(3.3), 4.3);
+    for (const z of [-3.0, -1.2, 0.6]) { soft(0.55, 0.16, 0.3, grey, s * 3.62, py, z, group, 0.04); rod([s * 3.44, py + 0.7, z], [s * 3.95, py + 0.4, z], 0.035, chrome); rod([s * 3.44, py - 0.55, z], [s * 3.95, py - 0.4, z], 0.035, chrome); }
+    rod([s * 3.52, py + 0.62, -3.6], [s * 3.52, py + 0.62, 1.4], 0.032, foil); rod([s * 3.5, py + 0.74, -3.6], [s * 3.5, py + 0.74, 1.4], 0.022, dark);   // pipes
+    for (const [z, h] of [[-3.4, 2.0], [-2.75, 2.0]]) { soft(0.04, 0.42, 0.5, grey, s * 3.45, y(h), z, group, 0.015); for (let i = 0; i < 5; i++) box(0.02, 0.028, 0.4, soot, s * 3.475, y(h - 0.13 + i * 0.065), z); }   // vents
+    // legs: a thick upper strut, a bright piston, braces and a dished foot
+    for (const z of [-3.9, 3.2]) {
+      const top = [s * 3.25, y(0.1), z], foot = [s * 4.5, 0.2, z], mid = [s * (3.25 + 1.25 * 0.56), y(0.1) + (0.2 - y(0.1)) * 0.56, z];
+      rod(top, mid, 0.15, tank); rod(mid, foot, 0.085, chrome);
+      for (const [at, r] of [[top, 0.19], [mid, 0.17], [foot, 0.13]]) add(new THREE.SphereGeometry(r, 20, 14), dark, ...at);
+      rod([s * 3.25, y(0.9), z], mid, 0.06, grey); rod([s * 3.25, y(-0.2), z - s * 0.5], mid, 0.045, grey); rod([s * 3.25, y(-0.2), z + s * 0.5], mid, 0.045, grey);
+      add(new THREE.LatheGeometry([[0.001, 0], [0.5, 0.01], [0.56, 0.1], [0.5, 0.12], [0.3, 0.08], [0.12, 0.17], [0.001, 0.18]].map(([r, h]) => new THREE.Vector2(r, h)), 36), foil, s * 4.5, 0.01, z);
+    }
     const name = label('SECRET LAB · 1', '#0b2a44', 2.6, 0.42, '#e8edf3'); name.position.set(s * 3.46, y(2.45), 2.6); name.rotation.y = s * Math.PI / 2; group.add(name);
   }
   // ----- the back: the flight deck's wide window
@@ -116,12 +169,13 @@ export function createShip(env, at, ground, face) {
   add(new THREE.TorusGeometry(0.17, 0.028, 10, 28), lit(0xff8a5a), 0.72, 1.15, -0.13, door);                    // the wheel handle
   for (const a of [0, Math.PI / 3, -Math.PI / 3]) box(0.3, 0.025, 0.025, chrome, 0.72, 1.15, -0.12, door).rotation.z = a;
   // ----- underneath and on top
-  soft(5.4, 0.55, 8.2, gold, 0, y(-0.55), -0.6, group, 0.2);
-  for (const x of [-1.6, 1.6]) for (const z of [-2.6, 1.6]) add(new THREE.CylinderGeometry(0.26, 0.46, 0.55, 28, 1, true), metal(0x4a4038, 0.4, 0.9, { side: THREE.DoubleSide }), x, 0.55, z);
+  soft(5.4, 0.55, 8.2, foil, 0, y(-0.55), -0.6, group, 0.2);
+  for (const z of [-3.2, -0.6, 2.0]) box(5.46, 0.08, 0.1, dark, 0, y(-0.55), z);
+  for (const x of [-1.6, 1.6]) for (const z of [-2.6, 1.6]) { add(new THREE.CylinderGeometry(0.34, 0.34, 0.1, 28), dark, x, y(-0.86), z); bell(x, 0.55, z, 0.45, 0.17, 0.55, false); }
   soft(3.2, 0.45, 6.4, grey, 0, y(3.8), -1, group, 0.18);
-  add(new THREE.SphereGeometry(0.85, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2), metal(0x7fc4ee, 0.08, 0.9), 0, y(4.0), 0.6);
-  rod([1.1, y(3.9), -3], [1.1, y(5.0), -3], 0.05, chrome); add(new THREE.SphereGeometry(0.75, 32, 16, 0, Math.PI * 2, 0, 0.9), metal(0xf0f3f7, 0.4, 0.4, { side: THREE.DoubleSide }), 1.1, y(5.6), -3).rotation.x = Math.PI + 0.4;
-  rod([-1.2, y(3.9), -2], [-1.2, y(5.4), -2], 0.025, chrome); add(new THREE.SphereGeometry(0.07, 10, 8), lit(0xff5a5a), -1.2, y(5.45), -2);
+  add(new THREE.SphereGeometry(0.85, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2), metal(0x7fc4ee, 0.08, 0.9), 0, y(4.5), 0.6);
+  rod([1.1, y(4.50), -3], [1.1, y(5.60), -3], 0.05, chrome); add(new THREE.SphereGeometry(0.75, 32, 16, 0, Math.PI * 2, 0, 0.9), metal(0xf0f3f7, 0.4, 0.4, { side: THREE.DoubleSide }), 1.1, y(6.20), -3).rotation.x = Math.PI + 0.4;
+  rod([-1.2, y(4.50), -2], [-1.2, y(6.00), -2], 0.025, chrome); add(new THREE.SphereGeometry(0.07, 10, 8), lit(0xff5a5a), -1.2, y(6.05), -2);
 
   // ----- inside: the flight deck
   const add3 = (color, opacity = 1) => lit(color, { transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
@@ -183,6 +237,56 @@ export function createShip(env, at, ground, face) {
       for (let i = 0; i < 8; i++) { const h = 34 + 150 * Math.abs(Math.sin(t * 0.9 + i * 0.8 + s)); g.fillStyle = i % 3 ? '#46e8ff' : '#9d7bff'; g.fillRect(gx + i * 26, 232 - h, 16, h); }
       map.needsUpdate = true;
     }
+  }
+  // glass in the windows
+  for (const s of [-1, 1]) add(new THREE.PlaneGeometry(2.2, 1.4), glass, s * 3.3, y(1.7), -0.3).rotation.y = s * Math.PI / 2;
+  add(new THREE.PlaneGeometry(4.4, 2.05), glass, 0, y(1.775), -5.12).rotation.y = Math.PI;
+  // ----- what makes her look like a ship: a pointed nose, a rounded back, high wings, tail fins and two main engines
+  // a smooth body through a row of cross sections [z, half width, bottom, top], with the corners cut off
+  const loft = (cuts, mat) => {
+    const ring = ([z, w, lo, hi]) => { const cx = w * 0.3, cy = (hi - lo) * 0.3; return [[-w + cx, lo], [w - cx, lo], [w, lo + cy], [w, hi - cy], [w - cx, hi], [-w + cx, hi], [-w, hi - cy], [-w, lo + cy]].map(([x, h]) => [x, y(h), z]); };
+    const rings = cuts.map(ring), at = [], uv = [];
+    const tri = (...ps) => ps.forEach(([x, h, z]) => { at.push(x, h, z); uv.push((x + z) / 3.6, h / 3.6); });
+    for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < 8; j++) { const a = rings[i][j], b = rings[i][(j + 1) % 8], c = rings[i + 1][(j + 1) % 8], d = rings[i + 1][j]; tri(a, b, c); tri(a, c, d); }
+    for (const r of [rings[0], rings[rings.length - 1]]) for (let j = 1; j < 7; j++) tri(r[0], r[j], r[j + 1]);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
+    return add(geo, mat, 0, 0, 0);
+  };
+  const plate = metal(0xe6eaf0, 0.4, 0.4, { map: panels, emissive: 0x333b47, emissiveMap: panels, emissiveIntensity: 0.8, side: THREE.DoubleSide, flatShading: true });
+  const belly = metal(0x2a2e36, 0.6, 0.5, { side: THREE.DoubleSide, flatShading: true }), paint = metal(0xd9542b, 0.45, 0.4, { emissive: 0x5a200e, emissiveIntensity: 0.6, side: THREE.DoubleSide });
+  loft([[-5.14, 3.3, -0.55, 0.68], [-6.5, 2.3, -0.55, 0.36], [-7.7, 1.15, -0.45, 0.06], [-8.25, 0.35, -0.32, -0.08]], plate);   // the nose, under the windows
+  loft([[-5.14, 3.34, -0.85, -0.55], [-6.5, 2.34, -0.82, -0.55], [-7.7, 1.18, -0.66, -0.45], [-8.25, 0.36, -0.46, -0.32]], belly);
+  loft([[-6.15, 2.5, 2.98, 3.4], [-5.14, 3.42, 2.83, 4.2]], plate);                                              // the brow over them
+  loft([[-5.14, 3.42, 3.92, 4.2], [-2.6, 2.9, 3.96, 4.62], [2.4, 2.9, 3.96, 4.62], [4.34, 3.42, 3.92, 4.2]], plate);   // the back
+  for (const s of [-1, 1]) {
+    const slab = (points, thick, mat) => { const sh = new THREE.Shape(points.map(([a, b]) => new THREE.Vector2(a, b))); return new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: thick, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 1 }), mat); };
+    // a swept wing, high enough to walk under, with its tip turned up
+    const flat = (points, thick, mat, h) => { const m = slab(points.map(([x, z]) => [s * x, z]), thick, mat); m.rotation.x = Math.PI / 2; m.position.y = y(h); group.add(m); return m; };
+    flat([[3.3, -2.6], [7.8, 1.7], [7.8, 3.1], [3.3, 3.7]], 0.16, plate, 2.95);
+    flat([[5.4, -0.2], [6.5, 0.85], [6.5, 3.15], [5.4, 3.3]], 0.04, paint, 3.02);
+    rod([s * 3.3, y(2.87), -2.6], [s * 7.8, y(2.87), 1.7], 0.075, chrome);
+    const tip = slab([[1.7, 0], [3.1, 0], [3.3, 1.3], [2.7, 1.3]], 0.08, paint); tip.rotation.y = -Math.PI / 2; tip.position.set(s * 7.8 + 0.04, y(2.87), 0); group.add(tip);
+    // a tail fin, leaning out
+    const fin = new THREE.Group(); fin.position.set(s * 2.3, y(4.3), 0); fin.rotation.z = -s * 0.3; group.add(fin);
+    const blade = slab([[0.9, 0], [3.0, 2.3], [4.2, 2.3], [4.3, 0]], 0.12, plate); blade.rotation.y = -Math.PI / 2; blade.position.x = 0.06; fin.add(blade);
+    const band = slab([[2.45, 1.7], [3.0, 2.3], [4.2, 2.3], [4.22, 1.7]], 0.16, paint); band.rotation.y = -Math.PI / 2; band.position.x = 0.08; fin.add(band);
+    // a main engine above and beside the door
+    add(new THREE.CylinderGeometry(0.62, 0.62, 1.5, 36), plate, s * 2.35, y(3.35), 3.85).rotation.x = Math.PI / 2;
+    add(new THREE.TorusGeometry(0.64, 0.05, 8, 40), paint, s * 2.35, y(3.35), 3.2);
+    bell(s * 2.35, y(3.35), 4.95, 0.56, 0.24, 0.75, -1);
+    add(new THREE.SphereGeometry(0.11, 12, 10), lit(s < 0 ? 0xff4040 : 0x45ff8a), s * 7.85, y(2.9), 2.9);
+  }
+  // a slanted windscreen from the brow down to the nose, with its frame: the cockpit
+  const corners = [[-2.3, 3.0, -6.15], [2.3, 3.0, -6.15], [-1.75, 0.26, -6.95], [1.75, 0.26, -6.95]].map(([x, h, z]) => [x, y(h), z]);
+  const [tl, tr, bl, br] = corners, pane = new THREE.BufferGeometry();
+  pane.setAttribute('position', new THREE.Float32BufferAttribute([...tl, ...bl, ...br, ...tl, ...br, ...tr], 3)); pane.computeVertexNormals();
+  add(pane, metal(0x9fc4dd, 0.04, 1, { transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 2 }), 0, 0, 0);
+  for (const [a, b] of [[tl, bl], [tr, br], [bl, br], [tl, tr]]) rod(a, b, 0.085, grey);
+  for (const k of [-0.36, 0.36]) rod([k * 2.3, y(3.0), -6.15], [k * 1.75, y(0.26), -6.95], 0.04, grey);
+  for (const s of [-1, 1]) {
+    // a painted line along each side, and a chine that runs back from the nose
+    box(0.05, 0.2, 9.3, paint, s * 3.37, y(3.22), -0.4);
+    box(0.06, 0.12, 9.3, belly, s * 3.37, y(-0.18), -0.4);
   }
   // ----- inside: the things to do, each with a screen over it
   const screens = {};
@@ -311,7 +415,9 @@ export function createShip(env, at, ground, face) {
   const streakAt = new Float32Array(N * 6), streakGeo = new THREE.BufferGeometry(); streakGeo.setAttribute('position', new THREE.BufferAttribute(streakAt, 3));
   const streaks = new THREE.LineSegments(streakGeo, new THREE.LineBasicMaterial({ color: 0x9ff4ff, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false })); streaks.visible = false; streaks.frustumCulled = false; group.add(streaks);
   const hud = document.createElement('canvas'); hud.width = 512; hud.height = 224; const hudMap = new THREE.CanvasTexture(hud); hudMap.colorSpace = THREE.SRGBColorSpace;
-  for (const [ry, dz] of [[Math.PI, 0], [0, 0.004]]) add(new THREE.PlaneGeometry(1.12, 0.49), lit(0xffffff, { map: hudMap, transparent: true, depthWrite: false }), RX, y(2.58), RZ + 0.86 + dz).rotation.y = ry;
+  // the readout hangs on the wall ahead of you, in a frame like the other screens
+  soft(1.56, 0.72, 0.07, dark, RX, y(2.45), 4.17, group, 0.03);
+  add(new THREE.PlaneGeometry(1.46, 0.64), lit(0xffffff, { map: hudMap, transparent: true }), RX, y(2.45), 4.132).rotation.y = Math.PI;
   function readout() {
     const g = hud.getContext('2d'); g.clearRect(0, 0, 512, 224); g.fillStyle = 'rgba(6, 30, 48, 0.82)'; g.fillRect(0, 0, 512, 224);
     g.strokeStyle = '#6ff2ff'; g.lineWidth = 5; g.strokeRect(3, 3, 506, 218); g.textAlign = 'center';
@@ -353,6 +459,21 @@ export function createShip(env, at, ground, face) {
   screens.radio('RADIO', 'Call the Earth. A signal takes about 1.3 seconds to get there.');
   screens.run('TREADMILL', 'Keep your muscles and bones strong.');
 
+  // lay the panels over the flat walls at one size, however big each piece is
+  white.map = white.bumpMap = white.emissiveMap = panels; white.bumpScale = 1.5; white.color.setHex(0xffffff); white.emissive.setHex(0x333b47); white.emissiveIntensity = 0.85; white.needsUpdate = true;
+  group.traverse((m) => {
+    if (!m.isMesh || m.material !== white || !(m.geometry instanceof THREE.BoxGeometry)) return;
+    const at = m.geometry.attributes.position, n = m.geometry.attributes.normal, uv = m.geometry.attributes.uv;
+    for (let i = 0; i < at.count; i++) {
+      const x = at.getX(i) + m.position.x, h = at.getY(i) + m.position.y, z = at.getZ(i) + m.position.z, ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+      uv.setXY(i, (ax > ay && ax > az ? z : x) / 3.6, (ay > ax && ay > az ? z : h) / 3.6);
+    }
+    uv.needsUpdate = true;
+  });
+  // its shadow lies on the ground, and fades as the ship climbs
+  const shadowMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvas(256, 256, (g) => { const r = g.createRadialGradient(128, 128, 30, 128, 128, 128); r.addColorStop(0, 'rgba(0,0,0,0.75)'); r.addColorStop(0.55, 'rgba(0,0,0,0.45)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); }) });
+  const shadow = add(new THREE.PlaneGeometry(13, 14), shadowMat, 0, 0.04, -0.5); shadow.rotation.x = -Math.PI / 2;
+
   // ----- where you may walk
   const c = Math.cos(face), s = Math.sin(face);
   const local = (x, z) => [(x - at.x) * c - (z - at.z) * s, (x - at.x) * s + (z - at.z) * c];
@@ -361,7 +482,11 @@ export function createShip(env, at, ground, face) {
   const rampY = (lz) => ground + DECK * Math.max(0, Math.min(1, (END - lz) / (END - HINGE)));
   const inRoom = (lx, lz) => Math.abs(lx) < WIDE && lz > BACK && lz <= FRONT;
   const hull = (lx, lz) => Math.abs(lx) < 4.75 && lz > -5.5 && lz < 4.5;
-  const things = (lx, lz) => lz < -4.3 || (Math.abs(lz + 3.8) < 0.5 && Math.abs(Math.abs(lx) - 1.35) < 0.5)   // the desk and the seats
+  const snout = (lx, lz) => lz <= -5.5 && lz > -8.4 && Math.abs(lx) < 3.4 - (-5.5 - lz) * 0.9;
+  // the runner: the four feet of its arches are solid, and its deck is a step up
+  const legs = (lx, lz) => [-0.66, 0.66].some((dx) => [-0.84, 0.84].some((dz) => Math.hypot(lx - RX - dx, lz - RZ - dz) < 0.3));
+  const step = (lx, lz) => (Math.abs(lx - RX) < 0.68 && Math.abs(lz - RZ) < 1.12 ? 0.105 : 0);
+  const things = (lx, lz) => legs(lx, lz) || lz < -4.3 || (Math.abs(lz + 3.8) < 0.5 && Math.abs(Math.abs(lx) - 1.35) < 0.5)   // the desk and the seats
     || (lx < -2.3 && (Math.abs(lz + 2.8) < 1.1 || Math.abs(lz - 2.3) < 0.95)) || Math.hypot(lx - 2.45, lz + 2.9) < 0.75;
   const aboard = (yy) => yy > ground + DECK - 0.35;
 
@@ -369,10 +494,12 @@ export function createShip(env, at, ground, face) {
   setPlanet(); readout();
   return {
     group, world, door: (k) => { door.rotation.x = k * OPEN; },
+    shade: (on) => { shadow.visible = on; },   // no ground, no shadow
     // may you not stand here? yy is the height of your feet now
     blocks(x, z, yy) {
       const [lx, lz] = local(x, z);
       if (onRamp(lx, lz)) return rampY(lz) - yy > 0.35;
+      if (snout(lx, lz)) return true;
       if (!hull(lx, lz)) return false;
       return aboard(yy) ? !inRoom(lx, lz) || things(lx, lz) : true;
     },
@@ -380,7 +507,7 @@ export function createShip(env, at, ground, face) {
     floor(x, z, yy) {
       const [lx, lz] = local(x, z);
       if (onRamp(lx, lz) && rampY(lz) - yy <= 0.35) return rampY(lz);
-      return inRoom(lx, lz) && aboard(yy) ? ground + DECK : null;
+      return inRoom(lx, lz) && aboard(yy) ? ground + DECK + step(lx, lz) : null;
     },
     inside(x, z, yy) { const [lx, lz] = local(x, z); return inRoom(lx, lz) && aboard(yy); },
     // keep the camera that follows you out of the walls
@@ -409,6 +536,7 @@ export function createShip(env, at, ground, face) {
     stopRunning() { running = false; },
     // use it. found: how many rock samples you have picked up. Returns what to tell you
     use(n, found) {
+      if (n.id === 'fly') return null;   // the flight itself is worked from outside, see landing.js
       if (n.id === 'lab') {
         if (!found) { screens.lab('ROCK LAB', 'No samples yet. Look for the purple lights outside.'); return 'Find a rock sample outside first: look for the purple lights.'; }
         const [name, fact] = SAMPLES[sample % Math.min(found, SAMPLES.length)];
@@ -423,6 +551,7 @@ export function createShip(env, at, ground, face) {
     // returns something to tell you when there is news: the Earth's answer, or how far you have run
     update(t, dt, boost) {
       spin += dt; rock.rotation.y = spin * 1.1; planet.rotation.y = spin * 0.45; clouds.rotation.y = spin * 0.58; chart(dt);
+      const up = group.position.y - ground; shadow.position.y = 0.04 - up; shadowMat.opacity = Math.max(0, 1 - up / 24);
       const news = runner(dt, boost); deck(dt, spin); radio(dt, spin);
       lamp.color.setHex(call >= 0 && spin % 0.4 < 0.2 ? 0x8dff9e : 0x1c3b28);
       if (call < 0) return news;
