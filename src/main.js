@@ -38,6 +38,7 @@ import { createGateTraffic, createEscort } from './world/gatetraffic.js';
 import { dressNibiru } from './world/nibiruplanet.js';
 import { dressWorlds } from './world/nibiruworlds.js';
 import { createVisit } from './ui/visit.js';
+import { createHelm } from './ui/helm.js';
 import { epochLabel, ageText } from './data/history.js';
 import { createEpochs } from './world/epochs.js';
 
@@ -1361,6 +1362,37 @@ const letGo = (e) => {
   canvas.style.cursor = 'grab';
 };
 
+// ---------- at the helm of the destroyer ----------
+let beforeHelm = null;
+const helm = createHelm({
+  renderer, camera,
+  onExit() {   // put the sky back as it was
+    const was = beforeHelm;
+    beforeHelm = null;
+    flight = null;
+    camera.position.copy(was.position); controls.target.copy(was.target);
+    camera.fov = 50; camera.near = was.near; camera.up.set(0, 1, 0); camera.updateProjectionMatrix();
+    fovTarget = 50; controls.enabled = true; paused = was.paused;
+    if (was.scale) setToggle('scale', true);
+    updateTimeUI();
+  },
+});
+api.helmState = () => (helm.active ? helm : null);   // for checking in the browser console
+api.helm = () => {
+  if (helm.active || travel || visit.active) return;
+  if (surface) exitSurface(true);
+  api.stopTour && api.stopTour();
+  const scale = !!toggles.scale.v;
+  if (scale) setToggle('scale', false);   // the worlds are only near enough to fly between on the compressed map
+  kRaw = kDir = kScale = 0; applyScale();
+  beforeHelm = { position: camera.position.clone(), target: controls.target.clone(), near: camera.near, paused, scale };
+  paused = true; updateTimeUI();          // hold the worlds still while you fly round them
+  flight = null; controls.enabled = false;
+  $('#panel').classList.add('hidden');
+  const near = byId[realm === 'sol' ? 'earth' : 'nibiru'];
+  helm.start(realm === 'sol' ? solRoot : nibRoot, all.filter((b) => b.realm === realm), near, realm === 'sol' ? asteroids : null);
+};
+
 // ---------- input: picking, surface look, wheel & pinch zoom ----------
 const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
@@ -1766,6 +1798,7 @@ function frame(now) {
   if (realm === 'nibiru') updateFleet(dt);
   if (!travel) updateFold(dt);
   if (travel) updateTravel(dt);
+  else if (helm.active) helm.update(dt, t0);
   else if (surface) updateSurface(dt);
   else {
     updateCamera(dt);

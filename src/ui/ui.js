@@ -107,6 +107,7 @@ export function initTools(api) {
     shot: () => api.screenshot(), eclipses: () => openEclipses(), timeline: () => toggleTimeline(), share: () => shareLink(),
     land: () => api.enterSurface && api.enterSurface(),
     wormhole: () => api.travel && api.travel(),
+    helm: () => api.helm && api.helm(),
     gates: () => openGates(),
     origins: () => api.openOrigins && api.openOrigins(),
     search: () => api.openSearch && api.openSearch(),
