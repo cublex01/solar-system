@@ -72,10 +72,13 @@ export function createCabin(env) {
   const turn = new THREE.Matrix4(), round = new THREE.Vector3(), ALONG = new THREE.Vector3(0, 0, 1), out = new THREE.Vector3();
   // ----- eight flat walls of panels, with windows left open low on both sides and a big round one underfoot
   const wide = 2 * R * Math.tan(Math.PI / 8), windows = new Set([1, 7].flatMap((s) => [2, 4, 9, 11].map((i) => `${s},${i}`)));
+  const panelShape = new THREE.Shape([[-wide / 2, -1], [wide / 2, -1], [wide / 2, 1], [-wide / 2, 1]].map(([a, b]) => new THREE.Vector2(a, b)));
+  panelShape.holes.push(new THREE.Path().absarc(0, 0, 0.8, 0, Math.PI * 2, true));
+  const pierced = new THREE.ShapeGeometry(panelShape, 40);
   for (let side = 0; side < 8; side++) for (let i = 0; i < LEN / 2; i++) {
     const a = side / 8 * Math.PI * 2, z = -END + 1 + i * 2, x = Math.sin(a) * R, y = -Math.cos(a) * R;
     if (side === 0 && (i === 6 || i === 7)) continue;
-    if (windows.has(`${side},${i}`)) { add(new THREE.TorusGeometry(0.8, 0.14, 12, 40), frame, x, y, z).lookAt(0, 0, z); add(new THREE.RingGeometry(0.8, 1.85, 40), plain, x, y, z).lookAt(0, 0, z); continue; }
+    if (windows.has(`${side},${i}`)) { add(new THREE.TorusGeometry(0.8, 0.14, 12, 40), frame, x, y, z).lookAt(0, 0, z); add(pierced, plain, x, y, z).quaternion.setFromRotationMatrix(turn.makeBasis(round.set(Math.cos(a), Math.sin(a), 0), ALONG, out.set(Math.sin(a), -Math.cos(a), 0))); continue; }
     // laid flat along the module: its width goes round the ring, its height along the length
     add(new THREE.PlaneGeometry(wide, 2), wall, x, y, z).quaternion.setFromRotationMatrix(turn.makeBasis(round.set(Math.cos(a), Math.sin(a), 0), ALONG, out.set(Math.sin(a), -Math.cos(a), 0)));
     if (i % 3 === 1 && (side === 3 || side === 5)) { const rail = can(0.04, 0.04, 1.1, blue, x * 0.92, y * 0.92, z); rail.rotation.x = Math.PI / 2; for (const e of [-0.55, 0.55]) ball(0.07, frame, x * 0.945, y * 0.945, z + e); }
@@ -185,7 +188,7 @@ export function createCabin(env) {
     spot('eat', 2.1, -0.4, 4.5, 'Have a meal'), spot('drink', -2.1, -0.2, 4.6, 'Get some water'),
     spot('look', 0, -2.0, 0, 'Look down at the Earth'), spot('talk', -1.2, 0.8, 1.9, 'Ask the robot'),
     spot('lab', 2.0, -0.3, -3.6, 'Run the experiment'), spot('plants', -2.1, -0.2, -4.2, 'Water the plants'),
-    spot('sleep', 2.0, -0.2, -9.5, 'Rest in a sleeping bag'), spot('suit', -2.0, -0.2, -9.5, 'Check a spacewalk suit'),
+    spot('sleep', 2.0, -0.2, -9.5, 'Rest in a sleeping bag'), spot('suit', -2.0, -0.2, -9.5, 'Suit up for a spacewalk'),
   ];
   const facts = [
     'The real station circles the Earth about every 90 minutes, so its crew sees around 16 sunrises a day.',
@@ -202,6 +205,8 @@ export function createCabin(env) {
     scene, at, pose, things,
     // in through the hatch you docked at
     enter(me, by = 'ship') { const end = by === 'capsule' ? 1 : -1; at.set(0, -0.9, (END - 3) * end); vel.set(0, 0, 0); me.yaw = by === 'capsule' ? 0 : Math.PI; me.pitch = -0.08; eye.set(0, 1, (END - 0.6) * end); Object.assign(pose, { lean: 0.35, heading: 0, go: 0 }); doing = near = null; saidFor = 0; },
+    // back in from a spacewalk, beside the suits
+    back(me) { at.set(-1.2, -0.9, -8.4); vel.set(0, 0, 0); me.yaw = Math.PI / 2; me.pitch = -0.05; eye.set(1.6, 0.8, -8.4); Object.assign(pose, { lean: 0.12, heading: -Math.PI / 2, go: 0 }); doing = near = null; say('Back inside. The airlock is sealed and the suit is hung up again.'); },
     // the E key beside something
     use() {
       if (doing) { doing = null; say('You push off again.', 2); return true; }
@@ -217,28 +222,36 @@ export function createCabin(env) {
       else if (id === 'talk') { say(facts[told++ % facts.length]); }
       else if (id === 'lab') { spun = Math.max(spun, 0.01); screens.forEach((s, i) => s.material.color.setHex((i + told) % 2 ? 0x1f9a7a : 0x6a3fb0)); told++; say('Sample checked. Without weight, crystals and flames behave differently, so scientists study them up here.'); }
       else if (id === 'plants') { watered++; grown = Math.min(1.5, grown + 0.25); say(grown >= 1.5 ? 'A full crop. Astronauts first ate lettuce grown on the real station in 2015.' : 'Watered. The pink light is the red and blue that leaves like best.'); }
-      else if (id === 'suit') say('A spacewalk suit carries air, cooling water and power, and protects from fierce heat and cold.');
+      else if (id === 'suit') return 'walk';   // out through the airlock: journey.js takes it from here
       return true;
     },
     // drift about: a push gets you moving, and you keep going until you catch something. Look up or down to climb or dive
-    step(dt, t, me, fx, fz, camera) {
-      const c = Math.cos(me.yaw), s = Math.sin(me.yaw), moving = Math.hypot(fx, fz) > 0.3;
+    step(dt, t, me, fx, fz, camera, fy = 0) {
+      const c = Math.cos(me.yaw), s = Math.sin(me.yaw), moving = Math.hypot(fx, fz) > 0.3 || !!fy;
       if (doing && moving && doing.t > 0.4) doing = null;
       const up = Math.sin(me.pitch), ahead = Math.cos(me.pitch);
       if (!doing) {
-        vel.x += (fx * c + fz * s * ahead) * 6 * dt; vel.z += (-fx * s + fz * c * ahead) * 6 * dt; vel.y += -fz * up * 6 * dt;
-        vel.multiplyScalar(Math.max(0, 1 - 1.1 * dt)); at.addScaledVector(vel, dt);
-        const r = Math.hypot(at.x, at.y + 0.9), max = 2.4; if (r > max) { at.x *= max / r; at.y = (at.y + 0.9) * max / r - 0.9; }
-        at.z = Math.max(-END + 1, Math.min(END - 1, at.z));
+        const level = Math.max(ahead, 0.75);   // looking right down or up, you still get along
+        vel.x += (fx * c + fz * s * level) * 10 * dt; vel.z += (-fx * s + fz * c * level) * 10 * dt; vel.y += (fy - fz * up) * 10 * dt;
+        vel.multiplyScalar(Math.max(0, 1 - 2.6 * dt));   // he answers quickly, and coasts only a little
+        at.addScaledVector(vel, dt);
+        const r = Math.hypot(at.x, at.y + 0.9), max = 2.4;
+        if (r > max) {   // against a wall you slide along it: only the push into it is lost
+          const nx = at.x / r, ny = (at.y + 0.9) / r, into = vel.x * nx + vel.y * ny;
+          at.x = nx * max; at.y = ny * max - 0.9; if (into > 0) { vel.x -= nx * into; vel.y -= ny * into; }
+        }
+        if (Math.abs(at.z) > END - 1) { at.z = Math.sign(at.z) * (END - 1); vel.z = 0; }
       } else {
         doing.t += dt; vel.set(0, 0, 0);
         const to = doing.id === 'run' ? mid.set(0, RUN.y, RUN.z) : doing.id === 'sleep' ? mid.set(R - 0.62, -1.12, -8.6) : mid.set(0, -1.7, 1.9);
         at.lerp(to, Math.min(1, dt * 4));
       }
       const speed = Math.hypot(vel.x, vel.y, vel.z), flat = Math.hypot(vel.x, vel.z);
-      pose.go += (Math.min(1, speed / 1.2) - pose.go) * Math.min(1, dt * 3);
-      pose.lean = 0.35 + 1.1 * pose.go - (speed > 0.2 ? Math.atan2(vel.y, flat + 0.001) * 0.7 * pose.go : 0);
-      const want = flat > 0.25 ? Math.atan2(vel.x, vel.z) : me.yaw + Math.PI;
+      // only going forward or sideways does he stretch out head first; backing away he stays facing the way you look
+      const onward = -(vel.x * s + vel.z * c), back = onward < -0.25;
+      pose.go += ((back ? 0 : Math.min(1, speed / 1.6)) - pose.go) * Math.min(1, dt * 3.5);
+      pose.lean = 0.12 + 1.3 * pose.go - (speed > 0.2 ? Math.atan2(vel.y, flat + 0.001) * 0.7 * pose.go : 0) + Math.sin(t * 0.9) * 0.04;
+      const want = flat > 0.25 && !back ? Math.atan2(vel.x, vel.z) : me.yaw + Math.PI;
       pose.heading += Math.atan2(Math.sin(want - pose.heading), Math.cos(want - pose.heading)) * Math.min(1, dt * 4);
       // the view: trailing behind him, so it never jerks
       const far = 2.9, inside = (v, m) => Math.max(-m, Math.min(m, v));

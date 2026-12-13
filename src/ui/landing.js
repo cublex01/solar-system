@@ -60,8 +60,8 @@ export function createLanding(moon) {
         } else { state.after += dt; if (state.after > 1.2) { state.phase = 'door'; state.after = 0; out.opening = true; } }
       } else if (state.phase === 'close') {
         state.after += dt;
-        const k = Math.max(0, Math.min(1, (state.after - 0.2) / 2)); state.open = 1 - k * k * (3 - 2 * k); ship.door(state.open);
-        if (state.after > 2.6) { state.phase = 'climb'; state.after = 0; }
+        const k = Math.max(0, Math.min(1, (state.after - 0.3) / 4)); state.open = 1 - k * k * k * (k * (k * 6 - 15) + 10); ship.door(state.open);
+        if (state.after > 4.7) { state.phase = 'climb'; state.after = 0; }
       } else if (state.phase === 'climb') {
         state.v += (thrust ? 3 : -1.62) * dt;
         state.v = Math.max(-Math.min(6, 1.6 + state.y * 0.25), Math.min(state.v, 6));
@@ -79,8 +79,8 @@ export function createLanding(moon) {
         out.home = state.after > 2.6;
       } else {
         state.after += dt;
-        const k = Math.max(0, Math.min(1, (state.after - 0.3) / 2)); state.open = k * k * (3 - 2 * k); ship.door(state.open);
-        out.done = state.after > 3.4;
+        const k = Math.max(0, Math.min(1, (state.after - 0.4) / 4.2)); state.open = k * k * k * (k * (k * 6 - 15) + 10); ship.door(state.open);
+        out.done = state.after > 5.4;
       }
       ship.group.position.y = floor + state.y;
       const firing = (state.phase === 'fly' && state.after < 0 && (thrust || state.y < 9)) || (state.phase === 'climb' && (thrust || (state.y > 0 && state.y < 9))) || state.phase === 'home';
@@ -99,7 +99,7 @@ export function createLanding(moon) {
       const inside = (state.phase === 'fly' && state.y > OUTSIDE) || (state.phase === 'climb' && state.y > 22);
       if (state.phase === 'door' || state.phase === 'close') {   // face on to the door as it moves
         if (state.phase === 'door') { heading = face; by(pilot, 0, DECK, 3.55); } else { heading = face + Math.PI; by(pilot, -0.1, DECK, -3.6); }
-        camera.position.copy(by(eye, 3.2, 2.7, 13.5)); camera.lookAt(by(aim, 0, 2.1, 4.4));
+        camera.position.copy(by(eye, 7.4, 1.9, 11.9)); camera.lookAt(by(aim, 0, 1.35, 5.8));   // from the side, to see the whole swing
       } else {
         by(pilot, -0.1, DECK, -3.6);
         if (inside) { camera.position.copy(by(eye, 1.3, DECK + 2.35, -0.7)); camera.lookAt(by(aim, -0.3, DECK + 0.9, -6)); }

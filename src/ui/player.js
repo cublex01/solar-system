@@ -234,14 +234,18 @@ export function createPlayer() {
       const bend = (name, x, z = 0) => { const j = joints[name]; if (j) { j.rotation.x += x * k; j.rotation.z += z * k; } };
       bend('HipL', -0.35, 0.06); bend('HipR', -0.15, -0.06); bend('KneeL', 0.7); bend('KneeR', 0.4); bend('ShoulderL', -0.25, 0.5); bend('ShoulderR', -0.25, -0.5); bend('ElbowL', -0.3); bend('ElbowR', -0.3);
     },
-    // weightless and travelling head first: chin up to see ahead, arms reaching on as he goes, legs trailing. Call after update()
+    // weightless. Hanging still he is curled a little, arms drifting up and knees bent, as bodies are up there; k
+    // takes him to head first, arms reaching on and legs trailing. The head only tips a little: the neck is part of
+    // the body, so tipping it far back would stretch it. Call after update()
     glide(k, t) {
       const bend = (name, x, z = 0) => { const j = joints[name]; if (j) { j.rotation.x += x; j.rotation.z += z; } };
-      const kick = Math.sin(t * 1.3) * 0.12;
-      bend('HeadPivot', -0.25 - 0.75 * k); bend('Spine', -0.12 * k);
-      bend('ShoulderL', -0.35 - 2.15 * k + kick * 0.5, 0.35 - 0.15 * k); bend('ShoulderR', -0.35 - 2.15 * k - kick * 0.5, -0.35 + 0.15 * k);
-      bend('ElbowL', -0.5 + 0.3 * k); bend('ElbowR', -0.5 + 0.3 * k);
-      bend('HipL', kick, 0.05); bend('HipR', -kick, -0.05); bend('KneeL', 0.35 + kick); bend('KneeR', 0.35 - kick);
+      const mix = (still, going) => still + (going - still) * k;
+      const sway = Math.sin(t * 1.1) * 0.06, kick = Math.sin(t * 2.2) * 0.1 * k;
+      bend('HeadPivot', mix(0.04, -0.34)); bend('Spine', mix(0.1, -0.2));
+      bend('ShoulderL', mix(-0.55 + sway, -2.55), mix(0.32, 0.18)); bend('ShoulderR', mix(-0.55 - sway, -2.55), mix(-0.32, -0.18));
+      bend('ElbowL', mix(-0.75 + sway, -0.15)); bend('ElbowR', mix(-0.75 - sway, -0.15));
+      bend('HipL', mix(-0.42 + sway, 0.08 + kick), 0.06); bend('HipR', mix(-0.22 - sway, 0.08 - kick), -0.06);
+      bend('KneeL', mix(0.8, 0.22 + kick)); bend('KneeR', mix(0.55, 0.22 - kick));
     },
     // leaning over the table for something: call after update()
     stoop(k, target) {

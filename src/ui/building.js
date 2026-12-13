@@ -150,17 +150,18 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     flashEl.style.transition = 'none'; flashEl.style.background = '#000';
   }
   function tripFrame(dt, fx, fz) {
-    const got = journey.step(dt, clock, me, { fx, fz }, camera, pilot), at = journey.state;
+    const got = journey.step(dt, clock, me, { fx, fz, fy: (keys.Space ? 1 : 0) - (keys.KeyQ ? 1 : 0) }, camera, pilot), at = journey.state;
     if (camera.fov !== baseFov()) { camera.fov = baseFov(); camera.updateProjectionMatrix(); }
     if (got.done === 'moon') { player.group.rotation.set(0, 0, 0); player.group.rotation.order = 'XYZ'; flashEl.style.background = ''; flashEl.style.opacity = '0'; scoreEl.classList.add('hidden'); toMoon(); return; }
     if (got.shake && !calm()) { camera.position.x += (Math.random() - 0.5) * got.shake; camera.position.y += (Math.random() - 0.5) * got.shake; }
     const home = got.shown || got.scene === scene ? got.scene : scene;   // never into open space, where he is not seen
     if (player.group.parent !== home) home.add(player.group);
     player.update(dt, clock, pilot.x, pilot.z, got.walk?.[0] || 0, got.walk?.[1] || 0, got.heading ?? journey.face, false);
+    player.spacesuit(!!got.suit);
     if (got.shown && !got.float) { player.group.position.y = pilot.y; player.group.rotation.set(0, got.heading ?? journey.face, 0); player.head(true); }
     player.group.rotation.order = got.float ? 'YXZ' : 'XYZ';
     if (got.float) {   // tipped over about his middle, so that travelling he goes head first
-      const { lean, heading, go } = journey.cabin.pose, back = 0.9 * Math.sin(lean);
+      const { lean, heading, go } = got.pose || journey.cabin.pose, back = 0.9 * Math.sin(lean);
       player.glide(go, clock); player.head(true);
       player.group.position.set(pilot.x - Math.sin(heading) * back, pilot.y + 0.9 - 0.9 * Math.cos(lean), pilot.z - Math.cos(heading) * back);
       player.group.rotation.set(lean, heading, 0.08 * Math.sin(clock * 0.7));
@@ -172,7 +173,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (got.touched) { sfx.play('thud'); sfx.play('radio'); }
     if (got.opening) sfx.play('door', true);
     flashEl.style.opacity = String(got.fade);
-    const prompt = got.prompt || (at.phase !== 'aboard' && at.phase !== 'drogue' && at.phase !== 'mains' && at.phase !== 'touch' && at.phase !== 'hatch' ? 'Skip ahead (E)' : '');
+    const prompt = got.prompt || (at.phase !== 'aboard' && at.phase !== 'walk' && at.phase !== 'drogue' && at.phase !== 'mains' && at.phase !== 'touch' && at.phase !== 'hatch' ? 'Skip ahead (E)' : '');
     useBtn.classList.toggle('hidden', !prompt); if (prompt) setPrompt(prompt);
     for (const el of [jumpEl, fireBtn, crossEl]) el.classList.add('hidden');
     scoreEl.classList.remove('hidden'); scoreEl.classList.add('up'); if (scoreEl.textContent !== got.line) scoreEl.textContent = got.line;
@@ -775,6 +776,13 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
+  // weightless, holding the mouse button flies you where you look. It must not need the pointer lock (some browsers
+  // refuse it): without it, holding still starts you off and dragging then steers, while a plain drag only looks
+  let held = null;
+  canvas.addEventListener('pointerdown', (e) => { if (e.button === 0 && !(e.pointerType === 'touch' && e.clientX < innerWidth * 0.4)) held = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, fly: false }; });
+  addEventListener('pointermove', (e) => { if (held && !held.fly && e.pointerId === held.id && Math.hypot(e.clientX - held.x, e.clientY - held.y) > 10) held.moved = true; });
+  for (const type of ['pointerup', 'pointercancel']) addEventListener(type, (e) => { if (held && e.pointerId === held.id) held = null; });
+  addEventListener('blur', () => { held = null; for (const k in keys) keys[k] = false; });
   let tap = null;
   const aim = new THREE.Raycaster(), at = new THREE.Vector2();
   function tapScene(e) {   // a tap or click on the machine itself opens the room where you see it close up
@@ -947,7 +955,8 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const m = Math.hypot(fx, fz); if (m > 1) { fx /= m; fz /= m; }
     const sp = (keys.ShiftLeft || keys.ShiftRight ? 8.5 : 4.4) * dt, c = Math.cos(me.yaw), s = Math.sin(me.yaw);
     if (journey?.state.active) {
-      if (journey.state.phase === 'aboard' && (trigger || button) && !fz) fz = -1;   // hold the mouse button to fly where you look
+      if (held && !held.fly && (document.pointerLockElement === canvas || (!held.moved && performance.now() - held.t > 220))) held.fly = true;
+      if ((journey.state.phase === 'aboard' || journey.state.phase === 'walk') && held?.fly && !fz) fz = -1;
       return tripFrame(dt, fx, fz);
     }
     if (onMoon) return moonFrame(dt, fx, fz, m);
@@ -1122,7 +1131,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   function open() {
     root.classList.remove('hidden');
     if (!built) build();
-    fromMoon(); settle(); journey.reset(); gear?.hide(false); deck = 0; scoreEl.classList.remove('up'); flashEl.style.background = ''; hop.y = hop.v = 0; stow = don = null; raised = false; gunUp = 0; if (gear && player) gear.reset(player); drawRaise(); doorOpen = gateOpen = false; sfx.unlock(); closeConsole(); closeTalk(); Object.assign(me, { x: 0, z: 27, yaw: 0, pitch: -0.03 }); placeName = '';
+    fromMoon(); settle(); journey.reset(); player?.spacesuit(false); gear?.hide(false); deck = 0; scoreEl.classList.remove('up'); flashEl.style.background = ''; hop.y = hop.v = 0; stow = don = null; raised = false; gunUp = 0; if (gear && player) gear.reset(player); drawRaise(); doorOpen = gateOpen = false; sfx.unlock(); closeConsole(); closeTalk(); Object.assign(me, { x: 0, z: 27, yaw: 0, pitch: -0.03 }); placeName = '';
     range?.reset(); trigger = button = pulled = atRange = false; kick = 0; carrying = false; alarm = jail = -1; wake = 0; camD = 3.2; player && player.reset(Math.PI); closeLook(); Object.assign(itemAt, ITEM_HOME); warn(''); cellEl.classList.add('hidden'); flashEl.style.background = '';
     resize(); if (!warmed) { warmed = true; setTimeout(() => { if (running && !journey.state.active) journey.warm(renderer, camera, player?.group, !!glow); }, 6000); }
     running = true; last = performance.now(); requestAnimationFrame(frame);

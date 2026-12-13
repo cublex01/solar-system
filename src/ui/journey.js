@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { createShip, DECK } from './ship.js';
 import { flamesFor } from './landing.js';
 import { createStation, createCabin } from './station.js';
+import { createSpacewalk } from './spacewalk.js';
 import { createCapsule } from './capsule.js';
 import { createRocketSite, CAB } from './rocket.js';
 
@@ -21,6 +22,7 @@ export function createJourney(env, earthScene) {
   const capsule = createCapsule(env, PAD, FACE), pod = capsule.group;
   const rocket = createRocketSite(env, PADR); earthScene.add(rocket.group);
   const station = createStation(), cabin = createCabin(env);
+  let walkOut = null;   // made below, once there is a space to put it in
 
   // ----- out in space
   const space = new THREE.Scene(); space.background = new THREE.Color(0x000000); space.environment = env; space.environmentIntensity = 0.3;
@@ -37,6 +39,7 @@ export function createJourney(env, earthScene) {
   earth.add(new THREE.Mesh(new THREE.SphereGeometry(41.4, 64, 48), air(0x4f9bff, 0.3, THREE.BackSide)));
   earth.add(new THREE.Mesh(new THREE.SphereGeometry(40.25, 96, 64), new THREE.MeshStandardMaterial({ color: 0xffffff, alphaMap: loader.load('textures/earth_clouds.jpg'), transparent: true, depthWrite: false })));
   space.add(earth, moon, station.group);
+  walkOut = createSpacewalk(space, () => [station.group, body, pod]);
 
   // ----- the fire of re-entry: a glow ahead of the heat shield, tongues up the sides, sparks torn off it
   const plasma = new THREE.Group(); space.add(plasma);
@@ -123,7 +126,7 @@ export function createJourney(env, earthScene) {
     }
     last.at.copy(camera.position); last.turn.copy(camera.quaternion); last.scene = out.scene; last.fade = out.fade;
   }
-  const quiet = () => { flames.visible = dust.visible = plasma.visible = puffs.visible = drogues.visible = mains.visible = false; };
+  const quiet = () => { walkOut.leave(); flames.visible = dust.visible = plasma.visible = puffs.visible = drogues.visible = mains.visible = false; };
   function parkShip() { state.parked = true; put(body, earthScene); body.position.set(PARK.x, 0, PARK.z); body.rotation.set(0, FACE, 0); ship.shade(true); ship.door(1); flames.visible = false; shipRing.visible = true; }
   // nothing of ours on Earth: you have left by the Moon gate
   function hide() { quiet(); Object.assign(state, { active: false, parked: false, landed: false }); body.removeFromParent(); pod.removeFromParent(); shipRing.visible = podRing.visible = false; }
@@ -144,7 +147,7 @@ export function createJourney(env, earthScene) {
   };
 
   return {
-    ship, capsule, rocket, state, walk, cabin, face: FACE, park: PARK, pad: PAD,
+    ship, capsule, rocket, state, walk, cabin, spacewalk: walkOut, face: FACE, park: PARK, pad: PAD,
     reset, hide,
     // get the station and the space around it ready in the background while you walk about, so the first flight does
     // not stop to think halfway
@@ -152,6 +155,7 @@ export function createJourney(env, earthScene) {
       const homes = [body.parent, pod.parent], was = him?.parent;
       space.add(body); space.add(pod); space.add(rocket.stack); if (him) cabin.scene.add(him);   // with him aboard, so his light is counted
       for (const scene of [space, cabin.scene]) renderer.compileAsync(scene, camera).catch(() => {});
+      if (him) { space.add(him); walkOut.group.visible = true; renderer.compileAsync(space, camera).catch(() => {}); walkOut.group.visible = false; cabin.scene.add(him); }
       // the flames, plasma and capsule on Earth too; with the glow on, that scene is drawn off screen first, so ready it that way
       const offScreen = glowing ? new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }) : null;
       renderer.setRenderTarget(offScreen); renderer.compileAsync(earthScene, camera).catch(() => {}); renderer.setRenderTarget(null);
@@ -169,8 +173,17 @@ export function createJourney(env, earthScene) {
     press(me) {
       if (!state.active) return null;
       if (state.phase === 'aboard') {
-        if (!state.choice) return cabin.use() ? 'skip' : null;
+        if (!state.choice) {
+          const did = cabin.use();
+          if (did !== 'walk') return did ? 'skip' : null;
+          walkOut.enter(me); go('walk'); return 'out';
+        }
         go(state.choice === 'earth' ? 'undock' : 'depart'); return state.choice;
+      }
+      if (state.phase === 'walk') {
+        const did = walkOut.use();
+        if (did !== 'in') return did ? 'skip' : null;
+        walkOut.leave(); cabin.back(me); go('aboard'); return 'in';
       }
       const next = { lift: 'cross', cross: 'count', count: 'ascent', ascent: 'stage', stage: 'transfer', transfer: 'dock', dock: 'aboard', depart: 'arrive', undock: 'entry', burn: 'entry', entry: 'drogue' }[state.phase];
       if (!next) return null;
@@ -181,15 +194,17 @@ export function createJourney(env, earthScene) {
     // moves the trip on and places the camera. Says which scene to draw and what to show
     step(dt, t, me, input, camera, pilot) {
       const out = this.shot(dt, t, me, input, camera, pilot);
-      if (!out.done) { glideCamera(dt, camera, out); if (state.phase !== 'aboard') lookAround(me, camera, out); }
+      if (!out.done) { glideCamera(dt, camera, out); if (state.phase !== 'aboard' && state.phase !== 'walk') lookAround(me, camera, out); }
       return out;
     },
     shot(dt, t, me, input, camera, pilot) {
       state.t += dt;
       const p = state.phase, k = LONG[p] ? Math.min(1, state.t / LONG[p]) : 0;
+      const walking = p === 'walk';
       const out = { scene: space, fade: 0, shown: false, float: false, line: '', prompt: '', shake: 0, place: 'Flying · imaginary trip' };
-      quiet(); station.update(t);
-      const inSpace = () => { put(body, space); put(pod, space); body.visible = true; ship.shade(false); shipRing.visible = podRing.visible = false; station.group.visible = true; moon.visible = true; starMat.opacity = 1; space.background.setHex(0); earth.scale.setScalar(1); };
+      if (walking) { flames.visible = dust.visible = plasma.visible = puffs.visible = drogues.visible = mains.visible = false; } else quiet();
+      station.update(t);
+      const inSpace = () => { put(body, space); put(pod, space); body.visible = true; ship.shade(false); ship.door(0); shipRing.visible = podRing.visible = false; station.group.visible = true; moon.visible = true; starMat.opacity = 1; space.background.setHex(0); earth.scale.setScalar(1); };
       // the Earth under the station, and the two docking places
       const orbit = () => { earth.position.set(-30, -118, -20); earth.scale.setScalar(2.4); earth.rotation.set(0.4, 1.0 + t * 0.012, 0.15); moon.position.set(-260, 80, 160); };
       const shipDocked = station.portShip + 8.1, podDocked = station.portCapsule - 3.5;
@@ -272,14 +287,21 @@ export function createJourney(env, earthScene) {
         if (k >= 1) { cabin.enter(me, moonward ? 'ship' : 'capsule'); go('aboard'); }
       } else if (p === 'aboard') {
         out.scene = cabin.scene; out.place = 'Aboard the space station · you are weightless';
-        const room = cabin.step(dt, t, me, input.fx, input.fz, camera); state.choice = room.choice;
+        const room = cabin.step(dt, t, me, input.fx, input.fz, camera, input.fy); state.choice = room.choice;
         pilot.copy(cabin.at); out.shown = true; out.float = room.doing !== 'run' && room.doing !== 'sleep';
         if (room.doing === 'run') { out.heading = Math.PI; out.walk = [0, -dt * 3]; }
         if (room.doing === 'sleep') out.heading = -Math.PI / 2;
         if (room.doing === 'look') out.shown = false;
-        out.line = room.line || 'Click, look with the mouse, hold the button to fly. Capsule hatch: Earth · other hatch: your ship and the Moon';
+        out.line = room.line || 'Hold the mouse button or W to fly · Space up · Q down. Capsule hatch: Earth · other hatch: your ship and the Moon';
         out.prompt = state.choice === 'earth' ? 'Board the capsule for Earth (E)' : state.choice === 'moon' ? 'Fly the ship to the Moon (E)' : room.prompt ? `${room.prompt} (E)` : '';
         out.fade = Math.max(1 - ease(state.t / 0.8), room.dim);
+      } else if (p === 'walk') {
+        // ----- outside, on your safety line
+        inSpace(); orbit(); holdShip(shipDocked); holdPod(podDocked); moon.scale.setScalar(1); state.choice = null;
+        const got = walkOut.step(dt, t, me, input.fx, input.fz, camera, input.fy);
+        pilot.copy(walkOut.at); out.shown = true; out.float = true; out.suit = true; out.pose = walkOut.pose;
+        out.place = 'Outside the space station · spacewalk'; out.line = got.line; out.prompt = got.prompt ? `${got.prompt} (E)` : '';
+        out.fade = 1 - ease(state.t / 1.2);
       } else if (p === 'depart') {
         inSpace(); orbit(); holdPod(podDocked);
         const z = shipDocked + 70 * k * k; holdShip(z); body.rotation.y = Math.PI * ease((k - 0.25) / 0.35);
