@@ -313,7 +313,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   // g: where the gate is; across: the way its faces look ('x' or 'z'); act: where it takes you; open: may you go now
   function drawn(dt, gate, g, across, free, act, open) {
     const along = across === 'x' ? g.x - me.x : g.z - me.z, side = across === 'x' ? me.z - g.z : me.x - g.x, d = Math.hypot(along, side);
-    const NEAR = 2.5, close = open && armed && d < NEAR;   // standing anywhere next to it is enough
+    const NEAR = 2.5, close = open && armed && along >= 0 && d < NEAR;   // standing next to it or in front is enough; behind it, nothing happens
     if (d > NEAR + 0.6) armed = true;   // but not the moment you step out of one: walk clear of it first
     const want = suck ? 1 : open && ((along > 0 && Math.abs(side) < Math.abs(along) * 1.3 + 1) || close) ? Math.max(0, Math.min(1, (1 - d / 4.5) * 1.6)) : 0;
     beside = close && !suck && warp < 0 ? beside + dt : 0;
@@ -332,7 +332,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       me.x = suck.from.x + (g.x - suck.from.x) * (across === 'x' ? e : mid); me.z = suck.from.z + (g.z - suck.from.z) * (across === 'x' ? mid : e);
       me.yaw += Math.atan2(Math.sin(turn - me.yaw), Math.cos(turn - me.yaw)) * Math.min(1, dt * 5);
       if (k >= 1 && !suck.gone) { suck.gone = true; if (warp < 0) startWarp(act); }
-    } else if (open && d < PULL && pullK > 0.05 && warp < 0) {
+    } else if (open && along >= 0 && d < PULL && pullK > 0.05 && warp < 0) {
       if (inside || beside > 0.9) suck = { t: 0, from: { x: me.x, z: me.z }, face: Math.atan2(g.x - me.x, g.z - me.z), gate: { x: g.x, z: g.z }, across, gone: false, lead: Math.min(3, (suck0 * 0.9) / Math.max(0.3, d)) };
       else {   // dragged: first into line with the mouth, then in
         const hard = 1 - d / PULL, step = (suck0 = (0.55 + 2.8 * hard * hard) * Math.min(1, pullK * 3)) * dt, to = tow.clone().set(g.x - me.x, 0, g.z - me.z);
