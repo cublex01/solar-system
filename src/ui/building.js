@@ -127,6 +127,14 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     sfx.play('radio'); jumpEl.textContent = 'THRUST'; jumpEl.classList.add('thrust'); useBtn.classList.add('hidden');
     say(took ? 'You are flying the ship; your weapons stayed on Earth. Hold Space or THRUST to slow down.' : 'You are flying the ship. Hold Space or THRUST to slow down and set her down softly.');
   }
+  function throughToMoon() {   // by wormhole you step out beside the one on the Moon; only flying there means landing the ship
+    toMoon();
+    if (!onMoon || !landing?.state.active) return;
+    landing.stop(); jumpEl.textContent = 'JUMP'; jumpEl.classList.remove('thrust'); scoreEl.classList.remove('up');
+    Object.assign(me, { x: moon.gateAt.x, z: moon.gateAt.z - 4.6, yaw: 0, pitch: -0.08 }); moon.you.y = moon.floorAt(me.x, me.z);
+    player.reset(Math.PI); if (shade) shade.visible = true;
+    say('You are on the Moon. The wormhole behind you takes you back to the lab.');
+  }
   function fromMoon() {
     if (onMoon && running) buzz([40, 60, 60, 60, 120]);
     if (!onMoon) return;
@@ -1152,7 +1160,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       else if (moon.nearGate(me)) startWarp(fromMoon);
       return;
     }
-    if (nearMoonGate()) { if (carrying) say('Leave the crystal behind before you go through the gate.'); else startWarp(toMoon); return; }
+    if (nearMoonGate()) { if (carrying) say('Leave the crystal behind before you go through the gate.'); else startWarp(throughToMoon); return; }
     if (nearBin()) return handIn();
     if (nearBinArmed()) return handInWeapons();
     const thing = nearGear(); if (thing && player) return useGear(thing);
@@ -1239,7 +1247,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     let movedX = m > 0 ? me.x - wasX : 0, movedZ = m > 0 ? me.z - wasZ : 0;
     deck += ((jail < 0 ? journey?.walk.floor(me.x, me.z, deck) ?? 0 : 0) - deck) * Math.min(1, dt * 18);
     journey?.walk.update(clock, dt);
-    drawn(dt, homeGate, HOME_GATE, 'x', ok, toMoon, jail < 0 && !carrying && alarm < 0 && !stow && !don && !handover?.active && (warp < 0 || !!suck));
+    drawn(dt, homeGate, HOME_GATE, 'x', ok, throughToMoon, jail < 0 && !carrying && alarm < 0 && !stow && !don && !handover?.active && (warp < 0 || !!suck));
     if (stow) {   // walk up to it, turning the view so you can watch over his right shoulder
       const before = stow.t; stow.t += dt;
       const walk = Math.min(1, stow.t / 0.6), px = me.x, pz = me.z;
