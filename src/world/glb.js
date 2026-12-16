@@ -10,7 +10,10 @@ async function small(url) {
   return new Response(new Response(data).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 
-export function loadModel(url, onLoad, onProgress, onError = () => {}) {
+export const loads = { total: 0, done: 0 };   // how many models have been asked for and how many have arrived (or failed): for loading screens
+export function loadModel(url, loaded, onProgress, failed = () => {}) {
+  loads.total++;
+  const onLoad = (g) => { try { loaded(g); } finally { loads.done++; } }, onError = (e) => { loads.done++; failed(e); };
   const loader = new GLTFLoader(), whole = () => loader.load(url, onLoad, undefined, onError);
   small(url).then((data) => loader.parse(data, url.slice(0, url.lastIndexOf('/') + 1), onLoad, whole), whole);
 }

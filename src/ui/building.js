@@ -2,7 +2,7 @@
 // through sliding doors into a lobby where an officer checks you and hands you an access key, through the locked gate, down a corridor and into the round futuristic lab hall where the time machine stands.
 // First person: WASD / arrows to walk, Shift to run, drag or mouse to look, E (or tap the prompt) to use the time machine. Phones: left side walks, the rest looks.
 import * as THREE from 'three';
-import { loadModel } from '../world/glb.js';
+import { loadModel, loads } from '../world/glb.js';
 import { createLab } from './lab.js';
 import { createLightPanel } from './lightpanel.js';
 import { createHallTech } from './halltech.js';
@@ -27,13 +27,18 @@ const EYE = 1.7;
 export function createBuilding(M) {   // M: the time machine's own controls (jump, home, yearText, yearNow, parseYear, jumps, openRoom)
   const root = document.createElement('div');
   root.className = 'walk hidden';
-  root.innerHTML = '<canvas></canvas><div class="walk-top"><div class="walk-hint">Click to look around · W A S D walk · Shift run · E use · C camera</div><button class="walk-exit" type="button">✕ Leave</button></div><div class="walk-place"></div><button class="walk-use hidden" type="button"></button><div class="walk-cross hidden"></div><div class="walk-score hidden"></div><button class="walk-fire hidden" type="button">FIRE</button><button class="walk-fire walk-jump hidden" type="button">JUMP</button><div class="walk-console hidden"></div><div class="walk-flash"></div><div class="walk-stick hidden"></div>';
+  root.innerHTML = '<canvas></canvas><div class="walk-top"><div class="walk-hint">Click to look around · W A S D walk · Shift run · E use · C camera</div><button class="walk-exit" type="button">✕ Leave</button></div><div class="walk-place"></div><button class="walk-use hidden" type="button"></button><div class="walk-cross hidden"></div><div class="walk-score hidden"></div><button class="walk-fire hidden" type="button">FIRE</button><button class="walk-fire walk-jump hidden" type="button">JUMP</button><div class="walk-console hidden"></div><div class="walk-flash"></div><div class="walk-stick hidden"><i></i><small>RUN</small></div><div class="walk-load hidden"><div class="wl-orb"></div><b>Landing at the secret lab…</b><div class="wl-bar"><i></i></div><span>0%</span><button type="button">✕ Leave</button></div>';
   document.body.appendChild(root);
   const canvas = root.querySelector('canvas'), placeEl = root.querySelector('.walk-place'), useBtn = root.querySelector('.walk-use'), stickEl = root.querySelector('.walk-stick'), consoleEl = root.querySelector('.walk-console'), flashEl = root.querySelector('.walk-flash');
 
   let renderer, scene, camera, built = false, running = false, last = 0, clock = 0;
   const me = { x: 0, z: 48, yaw: 0, pitch: 0, bob: 0 };
-  const keys = {}; let stick = null, look = null, sprint = false;
+  const keys = {}; let stick = null, look = null, sprint = false, opening = false, loadTimer = 0;
+  const loadEl = root.querySelector('.walk-load'), fast = () => !!(keys.ShiftLeft || keys.ShiftRight || stick?.run);
+  function restStick() {   // the joystick waits in its corner on a touch screen, and comes to the thumb when touched
+    stickEl.classList.toggle('hidden', !matchMedia('(pointer: coarse)').matches); stickEl.classList.add('idle'); stickEl.classList.remove('run');
+    stickEl.style.left = stickEl.style.top = ''; stickEl.firstElementChild.style.transform = '';
+  }
   const tick = [];     // things that animate: (t, dt) => void
   let lab = null, machine = null, doorL, doorR, doorK = 0, placeName = '';
   const machineParts = { spinX: [], spinZ: [] };
@@ -242,7 +247,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (landing?.state.active) return landFrame(dt);
     if (suck) fx = fz = 0;
     if (moon.ship.running && (fx || fz)) moon.ship.stopRunning();
-    const run = !!(keys.ShiftLeft || keys.ShiftRight), did = moon.step(dt, me, { fx, fz, run, jump: warp < 0 && !suck && !photo.state.on && !moon.ship.running && (!!keys.Space || jumpBtn) }), you = moon.you;
+    const run = fast(), did = moon.step(dt, me, { fx, fz, run, jump: warp < 0 && !suck && !photo.state.on && !moon.ship.running && (!!keys.Space || jumpBtn) }), you = moon.you;
     drawn(dt, moon.gate, moon.gateAt, 'z', moon.free, fromMoon, warp < 0 || !!suck);
     if (did.jumped) sfx.play('thud', true); if (did.landed) sfx.play('thud'); else if (did.step) sfx.play('thud', true);
     if (did.sample) { sfx.play('pick'); say(moon.found() === 5 ? 'All five samples found. Well done, moonwalker!' : `Rock sample ${moon.found()} of 5.`); }
@@ -772,14 +777,14 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const coarse = matchMedia('(pointer: coarse)');
   let turned = false, locked = false;
   function layout() {
-    turned = running && coarse.matches && innerHeight > innerWidth;
+    turned = (running || opening) && coarse.matches && innerHeight > innerWidth;
     root.classList.toggle('touch', coarse.matches);
     if (coarse.matches) { tools.querySelector('[data-view]').textContent = 'View'; tools.querySelector('[data-camera]').textContent = 'Camera'; }
     root.classList.toggle('turned', turned);
     root.style.setProperty('--walk-w', innerHeight + 'px'); root.style.setProperty('--walk-h', innerWidth + 'px');
     resize();
   }
-  addEventListener('resize', () => { if (running) layout(); });
+  addEventListener('resize', () => { if (running || opening) layout(); });
   const touchAt = (e) => (turned ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY });
   const leftSide = (e) => e.pointerType === 'touch' && touchAt(e).x < root.clientWidth * 0.4;
   async function sideways() {
@@ -791,7 +796,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       if (locked && document.fullscreenElement) document.exitFullscreen().catch(() => {});
       locked = false;
     }
-    if (running) layout();
+    if (running || opening) layout();
   }
   function upright() {
     try { screen.orientation.unlock(); } catch (err) { /* was never locked */ }
@@ -846,15 +851,19 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   canvas.addEventListener('pointerdown', (e) => {
     canvas.setPointerCapture(e.pointerId);
     const p = touchAt(e);
-    if (leftSide(e)) { stick = { id: e.pointerId, x: p.x, y: p.y, dx: 0, dy: 0 }; stickEl.classList.remove('hidden'); stickEl.style.left = p.x - 45 + 'px'; stickEl.style.top = p.y - 45 + 'px'; stickEl.firstElementChild && (stickEl.firstElementChild.style.transform = ''); }
+    if (leftSide(e)) { stick = { id: e.pointerId, x: p.x, y: p.y, dx: 0, dy: 0 }; stickEl.classList.remove('hidden', 'idle'); stickEl.style.left = p.x - 45 + 'px'; stickEl.style.top = p.y - 45 + 'px'; stickEl.firstElementChild && (stickEl.firstElementChild.style.transform = ''); }
     else look = { id: e.pointerId, x: p.x, y: p.y };
   });
   canvas.addEventListener('pointermove', (e) => {
     const p = touchAt(e);
-    if (stick && e.pointerId === stick.id) { stick.dx = Math.max(-1, Math.min(1, (p.x - stick.x) / 45)); stick.dy = Math.max(-1, Math.min(1, (p.y - stick.y) / 45)); }
+    if (stick && e.pointerId === stick.id) {   // the knob follows the thumb; pushed well past the rim, you run
+      const x = (p.x - stick.x) / 45, y = (p.y - stick.y) / 45, far = Math.hypot(x, y), k = far > 1 ? 1 / far : 1;
+      stick.dx = x * k; stick.dy = y * k; stick.run = far > (stick.run ? 1.25 : 1.5);
+      stickEl.classList.toggle('run', stick.run); stickEl.firstElementChild.style.transform = `translate(${stick.dx * 38}px, ${stick.dy * 38}px)`;
+    }
     else if (look && e.pointerId === look.id && document.pointerLockElement !== canvas) { me.yaw -= (p.x - look.x) * 0.005; me.pitch = Math.max(-1.3, Math.min(1.3, me.pitch - (p.y - look.y) * 0.005)); look.x = p.x; look.y = p.y; }
   });
-  const up = (e) => { if (stick && e.pointerId === stick.id) { stick = null; stickEl.classList.add('hidden'); } if (look && e.pointerId === look.id) look = null; };
+  const up = (e) => { if (stick && e.pointerId === stick.id) { stick = null; restStick(); } if (look && e.pointerId === look.id) look = null; };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   root.querySelector('.walk-exit').onclick = () => close();
   useBtn.onclick = () => useMachine();
@@ -995,7 +1004,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (stick) { fx += stick.dx; fz += stick.dy; }
     if (warp >= 0 || alarm >= 0 || wake > 0 || handover?.active || stow || don || suck) { fx = fz = 0; }
     const m = Math.hypot(fx, fz); if (m > 1) { fx /= m; fz /= m; }
-    const sp = (keys.ShiftLeft || keys.ShiftRight ? 8.5 : 4.4) * dt, c = Math.cos(me.yaw), s = Math.sin(me.yaw);
+    const sp = (fast() ? 8.5 : 4.4) * dt, c = Math.cos(me.yaw), s = Math.sin(me.yaw);
     if (journey?.state.active) {
       if (held && !held.fly && (document.pointerLockElement === canvas || (!held.moved && performance.now() - held.t > 220))) held.fly = true;
       if ((journey.state.phase === 'aboard' || journey.state.phase === 'walk') && held?.fly && !fz) fz = -1;
@@ -1079,7 +1088,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       // a footstep each time a foot comes down
       if (jail < 0) blown();
       const stride = Math.floor(player.gait / Math.PI + 0.5);
-      if (stride !== stepAt) { if (Math.abs(stride - stepAt) === 1 && alarm < 0) sfx.play('step', jail < 0 && me.z > 14.6, m > 0 && (keys.ShiftLeft || keys.ShiftRight)); stepAt = stride; }
+      if (stride !== stepAt) { if (Math.abs(stride - stepAt) === 1 && alarm < 0) sfx.play('step', jail < 0 && me.z > 14.6, m > 0 && fast()); stepAt = stride; }
       // the shock is always shown from outside; coming round in the cell is always through your own eyes
       const waking = jail >= 0 && wake > 0, seen = !waking && (third || alarm >= 0 || !!stow || !!don || !!suck);
       if (seen) placeCamera(dt);
@@ -1170,9 +1179,30 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     photo.take(canvas);
   }
 
+  function loading(from) {   // the models arrive over the network: show how far along they are, then lift the curtain
+    const bar = loadEl.querySelector('.wl-bar i'), num = loadEl.querySelector('span'), since = performance.now(); let ready = 0;
+    clearInterval(loadTimer);
+    loadTimer = setInterval(() => {
+      const all = loads.total - from.total, got = loads.done - from.done, k = all ? Math.min(1, got / all) : 1, now = performance.now();
+      const pc = Math.round(10 + 90 * k); bar.style.width = pc + '%'; num.textContent = pc + '%';
+      if (k >= 1 && !ready) ready = now;
+      if ((ready && now - ready > 700) || now - since > 30000) {
+        clearInterval(loadTimer); loadEl.classList.add('hidden');
+        say(coarse.matches ? 'You have landed at the secret lab. Drag on the left to walk, on the right to look.' : 'You have landed at the secret lab. Walk forward (W) to the door.');
+      }
+    }, 150);
+  }
+  loadEl.querySelector('button').onclick = () => close();
   function open() {
-    root.classList.remove('hidden');
-    if (!built) build();
+    if (opening) return;
+    root.classList.remove('hidden'); restStick();
+    if (!built) {   // the first time: put the loading screen up and let it be painted before the heavy work starts
+      opening = true; loadEl.classList.remove('hidden'); loadEl.querySelector('.wl-bar i').style.width = '4%'; loadEl.querySelector('span').textContent = '4%';
+      layout(); sideways();
+      setTimeout(() => { if (!opening) return; opening = false; const from = { ...loads }; build(); start(); loading(from); }, 120);
+    } else start();
+  }
+  function start() {
     fromMoon(); settle(); journey.reset(); player?.spacesuit(false); gear?.hide(false); deck = 0; scoreEl.classList.remove('up'); flashEl.style.background = ''; hop.y = hop.v = 0; stow = don = null; raised = false; gunUp = 0; if (gear && player) gear.reset(player); drawRaise(); doorOpen = gateOpen = false; sfx.unlock(); closeConsole(); closeTalk(); Object.assign(me, { x: 0, z: 27, yaw: 0, pitch: -0.03 }); placeName = '';
     range?.reset(); trigger = button = pulled = atRange = false; kick = 0; carrying = false; alarm = jail = -1; wake = 0; camD = 3.2; player && player.reset(Math.PI); closeLook(); Object.assign(itemAt, ITEM_HOME); warn(''); cellEl.classList.add('hidden'); flashEl.style.background = '';
     resize(); if (!warmed) { warmed = true; setTimeout(() => { if (running && !journey.state.active) journey.warm(renderer, camera, player?.group, !!glow); }, 6000); }
@@ -1182,7 +1212,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     flashEl.style.transition = 'none'; flashEl.style.opacity = '1'; void flashEl.offsetWidth; flashEl.style.transition = 'opacity 1.6s ease'; flashEl.style.opacity = '0';
     say(coarse.matches ? 'You have landed at the secret lab. Drag on the left to walk, on the right to look.' : 'You have landed at the secret lab. Walk forward (W) to the door.');
   }
-  function close() { photo.close(); photo.hidePrint(); running = false; trigger = button = jumpBtn = false; closeConsole(); closeTalk(); warp = -1; warpAct = null; flashEl.style.opacity = '0'; powered = false; pw = 0; if (camera) { camera.fov = 72; camera.updateProjectionMatrix(); } root.classList.add('hidden'); upright(); if (document.exitPointerLock) document.exitPointerLock(); for (const k in keys) keys[k] = false; stick = look = null; }
+  function close() { opening = false; clearInterval(loadTimer); loadEl.classList.add('hidden'); photo.close(); photo.hidePrint(); running = false; trigger = button = jumpBtn = false; closeConsole(); closeTalk(); warp = -1; warpAct = null; flashEl.style.opacity = '0'; powered = false; pw = 0; if (camera) { camera.fov = 72; camera.updateProjectionMatrix(); } root.classList.add('hidden'); upright(); if (document.exitPointerLock) document.exitPointerLock(); for (const k in keys) keys[k] = false; stick = look = null; }
   document.addEventListener('timemachine:jump', () => { if (running) close(); });
   return { open, close, isOpen: () => running, me, journey: () => journey, range: () => range, moon: () => (onMoon ? moon : null), landing: () => (onMoon && landing ? landing.state : null), camera: () => camera, player: () => player, state: () => ({ talking, hand: !!handover?.active, carrying, alarm, jail, wake, accessKey, third, camD, gear: gear ? [...gear.have] : [], raised, don: don ? don.t : null, stow: stow ? stow.t : null, sounds: { ...sfx.played }, muted: sfx.muted }) };   // me, state: for tests
 }

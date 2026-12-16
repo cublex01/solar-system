@@ -495,3 +495,25 @@ body.helming .topbar, body.helming .bottom, body.helming #panel, body.helming #h
 .chamber.phone .ch-big, .chamber.phone .ch-alt { padding: 10px; }
 .chamber.phone .ch-row input[type=text] { flex: 1 1 100%; min-width: 0; }
 .chamber.phone .ch-jumps { max-height: none; overflow: visible; }
+
+/* the joystick: a ring with a knob that follows the thumb. Pushed past the rim it turns orange and you run */
+.walk-stick { width: 112px; height: 112px; margin: -11px 0 0 -11px; box-sizing: border-box; border: 2px solid rgba(111, 242, 255, 0.6); background: rgba(111, 242, 255, 0.1); z-index: 2; transition: opacity 0.2s, border-color 0.15s, box-shadow 0.15s; }
+.walk-stick.idle { left: max(40px, env(safe-area-inset-left)); top: auto; bottom: 46px; margin: 0; opacity: 0.55; }
+.walk-stick i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #dffcff, #35c9e0); box-shadow: 0 3px 12px rgba(0, 0, 0, 0.45); }
+.walk-stick small { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); font: 700 11px 'Space Grotesk', Arial, sans-serif; letter-spacing: 0.16em; color: #ffc46e; text-shadow: 0 1px 4px #000; opacity: 0; transition: opacity 0.15s; }
+.walk-stick.run { border-color: #ffc46e; box-shadow: 0 0 22px rgba(255, 176, 80, 0.7); }
+.walk-stick.run i { background: radial-gradient(circle at 35% 30%, #fff0d2, #f0a345); }
+.walk-stick.run small { opacity: 1; }
+.walk.snapping .walk-stick { visibility: hidden; }
+.walk.touch .walk-key { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 46px); }
+.walk.touch .wp-shots { bottom: 176px; }
+/* the first visit: a loading screen while the lab arrives */
+.walk-load { position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: radial-gradient(ellipse at 50% 40%, #0c1c33, #02050c 75%); color: #dff9ff; text-align: center; padding: 20px; }
+.walk-load.hidden { display: none; }
+.walk-load b { font: 600 17px 'Space Grotesk', Arial, sans-serif; letter-spacing: 0.04em; }
+.walk-load span { font: 600 12px 'Space Grotesk', Arial, sans-serif; color: #8fd9e6; font-variant-numeric: tabular-nums; }
+.wl-orb { width: 74px; height: 74px; border-radius: 50%; border: 3px solid rgba(111, 242, 255, 0.15); border-top-color: #6ff2ff; border-bottom-color: #ffc46e; box-shadow: 0 0 34px rgba(111, 242, 255, 0.35); animation: wl-spin 1.4s linear infinite; }
+@keyframes wl-spin { to { transform: rotate(360deg); } }
+.wl-bar { width: min(280px, 70%); height: 7px; border-radius: 99px; background: rgba(111, 242, 255, 0.14); overflow: hidden; }
+.wl-bar i { display: block; height: 100%; width: 4%; border-radius: 99px; background: linear-gradient(90deg, #35e6ff, #ffc46e); transition: width 0.3s; }
+.walk-load button { margin-top: 8px; cursor: pointer; padding: 8px 16px; border-radius: 999px; background: rgba(6, 16, 26, 0.8); border: 1px solid rgba(111, 242, 255, 0.45); color: #dff9ff; font: 600 12px 'Space Grotesk', Arial, sans-serif; }
