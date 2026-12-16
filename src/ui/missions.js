@@ -10,7 +10,8 @@ const LIST = [
 const KEY = 'lab-missions';
 
 export function createMissions(root, tools, cheer) {
-  let done = new Set(), now = {}, drawn = '', wonTimer = 0;
+  let done = new Set(), now = {}, drawn = '', wonTimer = 0, arrowOn = true;
+  try { arrowOn = localStorage.getItem('lab-arrow') !== 'off'; } catch (err) { /* private mode */ }
   try { done = new Set((localStorage.getItem(KEY) || '').split(',').filter((id) => LIST.some((m) => m.id === id))); } catch (err) { /* private mode */ }
   const btn = document.createElement('button'); btn.type = 'button'; btn.dataset.missions = ''; tools.prepend(btn);
   const panel = document.createElement('div'); panel.className = 'walk-console walk-missions hidden';
@@ -20,16 +21,26 @@ export function createMissions(root, tools, cheer) {
   badge.querySelector('button').onclick = () => badge.classList.add('hidden');
   root.append(panel, won, badge);
   function draw() {
-    const key = [...done].join() + JSON.stringify(now);
+    const key = [...done].join() + JSON.stringify(now) + arrowOn;
     if (key === drawn) return; drawn = key;
     btn.textContent = done.size === LIST.length ? '★ Astronaut' : `Missions ${done.size}/${LIST.length}`;
     panel.innerHTML = '<div class="wm-head"><b>Missions</b><button type="button" data-x aria-label="Close">×</button></div>'
-      + LIST.map((m, i) => { const ok = done.has(m.id), count = !ok && m.of && now[m.id] ? ` · ${now[m.id]} of ${m.of}` : ''; return `<div class="wm-row${ok ? ' done' : ''}"><i>${ok ? '✓' : i + 1}</i><span><b>${m.title}${count}</b><small>${m.how}</small></span></div>`; }).join('');
+      + LIST.map((m, i) => { const ok = done.has(m.id), count = !ok && m.of && now[m.id] ? ` · ${now[m.id]} of ${m.of}` : ''; return `<div class="wm-row${ok ? ' done' : ''}"><i>${ok ? '✓' : i + 1}</i><span><b>${m.title}${count}</b><small>${m.how}</small></span></div>`; }).join('')
+      + (done.size < LIST.length ? `<button type="button" data-arrow>${arrowOn ? 'Hide the arrow' : 'Show me the way'}</button>` : '');
   }
   btn.onclick = () => { btn.blur(); panel.classList.toggle('hidden'); if (!panel.classList.contains('hidden') && document.exitPointerLock) document.exitPointerLock(); };
-  panel.addEventListener('click', (e) => { if (e.target.closest('[data-x]')) panel.classList.add('hidden'); });
+  panel.addEventListener('click', (e) => {
+    if (e.target.closest('[data-x]')) panel.classList.add('hidden');
+    if (e.target.closest('[data-arrow]')) {
+      arrowOn = !arrowOn; panel.classList.add('hidden'); draw();
+      try { localStorage.setItem('lab-arrow', arrowOn ? 'on' : 'off'); } catch (err) { /* private mode */ }
+    }
+  });
   draw();
   return {
+    // the first mission still to do, if the player wants showing the way to it
+    next: () => (arrowOn && panel.classList.contains('hidden') && badge.classList.contains('hidden') ? LIST.find((m) => !done.has(m.id))?.id : null),
+    todo: (id) => !done.has(id),
     tick(s) {
       for (const m of LIST) {
         if (m.of) now[m.id] = m.now(s);
