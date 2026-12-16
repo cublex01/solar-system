@@ -6,12 +6,12 @@ import { loadModel } from '../world/glb.js';
 
 const site = 'https://sketchfab.com/3d-models/';
 export const CHARACTERS = [
-  { id: 'sophia', name: 'Sophia', bind: true, fingers: true, by: 'Renderpeople', link: site + 'dc448c3be0e74f96a55fb475a13433cf' },
-  { id: 'business', name: 'Business man', fingers: true, flat: true, by: 'manoeldarochadeoliveira', link: site + 'b6f6740f883b4749abac47af0045a9dd' },
-  { id: 'cool-girl', name: 'Cool girl', bind: true, flat: true, fingers: true, by: 'Rotmill', link: site + '779942ef230c4c05ae7e658a2937c11d' },
-  { id: 'caine', name: 'Caine', one: true, by: 'FoFLaFe', link: site + '7b20bbdf9d19412583e888062715edfa' },
-  { id: 'soldier', name: 'Blue soldier', by: 'fabip', link: site + 'ff6076ce837740f9af7a8bcf3f329e40' },
-  { id: 'astronaut', name: 'Astronaut', fingers: true, by: 'Muko_Art', link: site + 'c8daa753952e454eb3c6195446751e88' },
+  { id: 'sophia', name: 'Sophia', helmet: 0.205, trim: 0xe0609a, bind: true, fingers: true, by: 'Renderpeople', link: site + 'dc448c3be0e74f96a55fb475a13433cf' },
+  { id: 'business', name: 'Business man', helmet: 0.2, trim: 0x8fa0b8, fingers: true, flat: true, by: 'manoeldarochadeoliveira', link: site + 'b6f6740f883b4749abac47af0045a9dd' },
+  { id: 'cool-girl', name: 'Cool girl', helmet: 0.215, trim: 0xc9a86a, bind: true, flat: true, fingers: true, by: 'Rotmill', link: site + '779942ef230c4c05ae7e658a2937c11d' },
+  { id: 'caine', name: 'Caine', helmet: 0.225, trim: 0xb89468, one: true, by: 'FoFLaFe', link: site + '7b20bbdf9d19412583e888062715edfa' },
+  { id: 'soldier', name: 'Blue soldier', helmet: 0.215, trim: 0x4aa8ff, by: 'fabip', link: site + 'ff6076ce837740f9af7a8bcf3f329e40' },
+  { id: 'astronaut', name: 'Astronaut', trim: 0x2a4fd0, fingers: true, by: 'Muko_Art', link: site + 'c8daa753952e454eb3c6195446751e88' },
 ];
 
 // which bone does the job of which joint, by the names each model uses (three.js drops dots and colons from them)
@@ -179,6 +179,31 @@ export function loadCharacter(def, group, joints, done, failed) {
       holder.updateMatrixWorld(true);
       if (def.fingers) for (const [s, x] of [['L', 1], ['R', -1]]) relax(bones[s].hand, x);
       holder.updateMatrixWorld(true);
+      // for the Moon: a glass helmet round their own head and an air pack on their own back
+      const kit = [];
+      {
+        const hp = at(head), std = (color, roughness, metalness, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o });
+        const shell = std(0xeef0f3, 0.35, 0.2), grey = std(0x9aa3ad, 0.28, 0.95), trim = std(def.trim || 0x2a6fd0, 0.4, 0.4);
+        const piece = (bone, parts, x, y, z) => {
+          const g = new THREE.Group(); g.position.set(x, y, z);
+          for (const [geo, mat, px, py, pz, rx = 0, rz = 0] of parts) { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.rotation.set(rx, 0, rz); if (mat.transparent) m.renderOrder = 2; g.add(m); }
+          holder.add(g); holder.updateMatrixWorld(true); bone.attach(g); g.visible = false; kit.push(g);
+        };
+        const r = def.helmet;
+        if (r) piece(head, [
+          [new THREE.SphereGeometry(r, 48, 32), std(0xcfeaff, 0.02, 1, { transparent: true, opacity: 0.15, depthWrite: false, envMapIntensity: 6 }), 0, 0, 0],
+          [new THREE.TorusGeometry(r * 0.76, 0.028, 10, 48), grey, 0, -r * 0.7, 0, Math.PI / 2],
+          [new THREE.TorusGeometry(r * 0.8, 0.012, 8, 48), trim, 0, -r * 0.6, 0, Math.PI / 2],
+          [new THREE.CylinderGeometry(0.04, 0.045, 0.04, 20), shell, r, -r * 0.1, 0, 0, Math.PI / 2],
+          [new THREE.CylinderGeometry(0.04, 0.045, 0.04, 20), shell, -r, -r * 0.1, 0, 0, Math.PI / 2],
+        ], hp.x, hp.y + r * 0.58, hp.z + 0.025);
+        piece(spine, [
+          [new THREE.BoxGeometry(0.3, 0.42, 0.15), shell, 0, 0, 0],
+          [new THREE.BoxGeometry(0.31, 0.05, 0.16), trim, 0, 0.12, 0],
+          [new THREE.CylinderGeometry(0.04, 0.04, 0.34, 20), grey, 0.08, -0.02, -0.11],
+          [new THREE.CylinderGeometry(0.04, 0.04, 0.34, 20), grey, -0.08, -0.02, -0.11],
+        ], hp.x, hp.y - 0.34, hp.z - (def.id === 'astronaut' ? 0.22 : 0.25));
+      }
       const links = [[spine, 'Spine'], [head, 'HeadPivot'],
         [bones.L.arm, 'ShoulderL'], [bones.L.fore, 'ElbowL'], [bones.R.arm, 'ShoulderR'], [bones.R.fore, 'ElbowR'],
         [bones.L.hip, 'HipL'], [bones.L.knee, 'KneeL'], [bones.R.hip, 'HipR'], [bones.R.knee, 'KneeR'],
@@ -189,6 +214,7 @@ export function loadCharacter(def, group, joints, done, failed) {
       done({
         id: def.id, holder, parts,
         show(on) { holder.visible = on; },
+        suit(on) { for (const g of kit) g.visible = on; },
         head(on) { head.scale.copy(headSize).multiplyScalar(on ? 1 : 0.001); },
         style(look) {
           holder.scale.setScalar(look.size || 1);

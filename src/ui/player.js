@@ -29,6 +29,23 @@ export function createPlayer() {
   }
   const redraw = group.updateMatrixWorld;   // after every pose is set and before anything is drawn, the chosen body copies it
   group.updateMatrixWorld = function (force) { if (body) body.sync(); redraw.call(this, force); };
+  let act = null;   // an emote: { name, t, k (how far into it you are), off }
+  const EMOTES = {
+    // each gives [x, z] turns for some joints at time t, and may lift or drop the body and turn it
+    wave: { last: 3.6, pose: (t) => ({ ShoulderR: [-0.15, -2.55], ElbowR: [0, -0.55 + 0.5 * Math.sin(t * 8)], HeadPivot: [0, -0.1], ShoulderL: [0, 0.1] }) },
+    salute: { last: 3, pose: () => ({ ShoulderR: [-0.35, -1.72], ElbowR: [0, -2.4], Spine: [-0.06, 0], HeadPivot: [-0.06, 0], ShoulderL: [0, 0.05], ElbowL: [-0.05, 0] }) },
+    dance: { last: Infinity, pose: (t) => { const b = Math.sin(t * 6.2), h = Math.sin(t * 3.1), u = Math.max(0, h), v = Math.max(0, -h); return {
+      ShoulderL: [-0.5 - 0.4 * v, 0.5 + 2.0 * u], ShoulderR: [-0.5 - 0.4 * u, -0.5 - 2.0 * v],
+      ElbowL: [-1.1 + 0.8 * u + 0.25 * b, 0], ElbowR: [-1.1 + 0.8 * v + 0.25 * b, 0],
+      Spine: [0.08 + 0.07 * b, 0.16 * h], HeadPivot: [0.1 * b, -0.12 * h],
+      HipL: [-0.3 - 0.18 * b - 0.25 * u, 0.1], HipR: [-0.3 - 0.18 * b - 0.25 * v, -0.1],
+      KneeL: [0.6 + 0.35 * b + 0.45 * u, 0], KneeR: [0.6 + 0.35 * b + 0.45 * v, 0],
+    }; }, lift: (t) => -0.07 - 0.04 * Math.sin(t * 6.2), turn: (t) => 0.45 * Math.sin(t * 1.55) },
+    sit: { last: Infinity, pose: (t) => ({
+      HipL: [-2.0, 0.13], HipR: [-2.0, -0.13], KneeL: [2.05, 0], KneeR: [2.05, 0], Spine: [0.16 + 0.015 * Math.sin(t * 1.7), 0], HeadPivot: [-0.08, 0],
+      ShoulderL: [-0.85, 0.16], ShoulderR: [-0.85, -0.16], ElbowL: [-0.55, 0], ElbowR: [-0.55, 0],
+    }), lift: () => -0.6 },
+  };
   let outfit = null, capped = false, suited = false, suit = null, ready = false, phase = 0, amp = 0, heading = null, carry = 0;
   const fill = new THREE.PointLight(0xdfeaff, 2.2, 4.5, 1.6); fill.position.set(0.5, 2.1, 1.1); group.add(fill);   // so you can be seen out in the night
 
@@ -47,7 +64,9 @@ export function createPlayer() {
   function paint() {
     if (!ready) return;
     if (look.char && !asked[look.char]) fetchBody(look.char);
-    body = (!suited && bodies[look.char]) || null;   // in the space suit you are yourself again
+    body = bodies[look.char] || null;
+    body?.suit(suited);   // on the Moon they keep their own body, with a helmet and air pack
+    if (suit) for (const g of suit) g.visible = suited && !body;
     for (const id in bodies) bodies[id].show(bodies[id] === body);
     if (body) { body.style((look.styles || {})[look.char] || {}); body.head(headOn); }
     for (const m of ownMeshes) m.visible = !body;
@@ -187,7 +206,28 @@ export function createPlayer() {
       group.rotation.y = heading;
       group.rotation.x = -tip * Math.PI / 2;
       pack.squash(tip); if (look.bag >= 0) group.position.y += 0.05 * tip;   // lying on your bag
+      if (act) {
+        act.t += dt;
+        const e = EMOTES[act.name];
+        if (speed > 0.4 || holding || shock > 0 || down > 0 || act.t > e.last) act.off = true;
+        act.k = Math.max(0, Math.min(1, act.k + dt * (act.off ? -5 : 3.5)));
+        if (act.off && act.k <= 0) { act = null; return; }
+        const q = act.k * act.k * (3 - 2 * act.k), to = e.pose(act.t);
+        for (const name in to) {
+          const jn = joints[name]; if (!jn) continue;
+          jn.rotation.x += (to[name][0] - jn.rotation.x) * q; jn.rotation.z += (to[name][1] - jn.rotation.z) * q;
+        }
+        if (e.lift) group.position.y += e.lift(act.t) * q * (body ? body.holder.scale.y : 1);
+        if (e.turn) group.rotation.y += e.turn(act.t) * q;
+      }
     },
+    // wave, salute, dance or sit, turned to face h. Walking off ends it, and so does asking for the same one again
+    emote(name, h) {
+      if (act && !act.off && act.name === name) { act.off = true; return; }
+      if (!EMOTES[name]) return;
+      act = { name, t: 0, k: 0, off: false }; if (h !== undefined) heading = h;
+    },
+    get emoting() { return act && !act.off ? act.name : null; },
     // your own eyes: where they are on the body, and the head out of the way while you look through them
     // down: how flat you are lying; then the view sits a little over the chest, so you do not look into your own collar
     eyes(out, down = 0) { const h = joints.HeadPivot; if (!h) return null; group.updateMatrixWorld(true); return h.localToWorld(out.set(0, 0.13 - 0.23 * down, 0.09 + 0.24 * down)); },

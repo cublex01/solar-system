@@ -471,7 +471,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   let player = null, third = true, camD = 3.2;
   const handAt = new THREE.Vector3(), mouthAt = new THREE.Vector3();
   const tools = document.createElement('div'); tools.className = 'walk-tools';
-  tools.innerHTML = '<button type="button" data-view>View (V)</button><button type="button" data-look>My look</button><button type="button" data-camera>Camera (C)</button><button type="button" data-sound></button><button type="button" class="hidden" data-raise>Raise (F)</button>'; root.appendChild(tools);
+  tools.innerHTML = '<button type="button" data-view>View (V)</button><button type="button" data-look>My look</button><button type="button" data-emote>Emote (B)</button><button type="button" data-camera>Camera (C)</button><button type="button" data-sound></button><button type="button" class="hidden" data-raise>Raise (F)</button>'; root.appendChild(tools);
   const raiseBtn = tools.querySelector('[data-raise]');
   drawRaise = () => { const armed = !!gear?.hasGun(); if (!armed) raised = false; raiseBtn.classList.toggle('hidden', !armed); raiseBtn.textContent = thumbs(raised ? 'Lower (F)' : 'Raise (F)').replace(' (F)', onTouch.matches ? '' : ' (F)'); };
   const toggleRaise = () => { if (!gear?.hasGun() || don || stow) return; raised = !raised; sfx.play('tap'); drawRaise(); };
@@ -612,6 +612,25 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const credit = `<p class="walk-credit">Characters from Sketchfab: ${CHARACTERS.map((c) => `<a href="${c.link}" target="_blank" rel="noopener">${c.name}</a> by ${c.by}`).join(', ')}. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, resized and re-animated for this app.</p>`;
     lookEl.innerHTML = `<div class="wc-head"><b>${picking ? 'Choose your character' : 'My look'}</b><button data-x aria-label="Close">×</button></div>${picking ? '<button class="wl-play" data-play>Play</button>' : ''}${who}${custom}${!own ? credit : `<p>Skin</p><div class="wc-go">${dots('skin', SKINS)}</div><p>Head</p><div class="wc-go">${HEADS.map((h) => `<button class="${l.head === h ? 'on' : ''}" data-head="${h}">${{ bald: 'Bald', hair: 'Short hair', cap: 'Cap' }[h]}</button>`).join('')}</div><p>Bag</p><div class="wc-go">${BAG_STYLES.map((n, i) => `<button class="${l.bag >= 0 && l.bagStyle === i ? 'on' : ''}" data-style="${i}">${n}</button>`).join('')}<button class="${l.bag < 0 ? 'on' : ''}" data-bag="-1">None</button></div><p>Bag colour</p><div class="wc-go">${dots('bag', BAGS)}</div><p>Jacket</p><div class="wc-go">${dots('jacket', JACKETS)}</div><p class="walk-credit">Models: <a href="https://sketchfab.com/3d-models/8cab1cbeb82c4396a154f9fc8771417b" target="_blank" rel="noopener">Low-Poly M4a1</a> and <a href="https://sketchfab.com/3d-models/117f542d21954ae0a59afaedadcff338" target="_blank" rel="noopener">Low-Poly M1911</a> by TastyTony, <a href="https://sketchfab.com/3d-models/007f62827476419aa9ff3fc680e63bf9" target="_blank" rel="noopener">Olive Tactical Backpack</a> by dr3wgazmik. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, resized for this app.</p>${credit}`}`;
   }
+  // emotes: a small menu, on the Emote button or B
+  const EMOTE_LIST = [['wave', 'Wave'], ['dance', 'Dance'], ['salute', 'Salute'], ['sit', 'Sit']];
+  const emoteEl = document.createElement('div'); emoteEl.className = 'walk-emotes hidden';
+  emoteEl.innerHTML = EMOTE_LIST.map(([id, name], i) => `<button type="button" data-do="${id}">${name} <small>${i + 1}</small></button>`).join('');
+  root.appendChild(emoteEl);
+  const closeEmotes = () => emoteEl.classList.add('hidden');
+  const canEmote = () => running && !!player && jail < 0 && alarm < 0 && warp < 0 && wake <= 0 && !suck && !stow && !don && !carrying && !talking && !consoleOpen && !inStudio && !photo.state.on && !handover?.active && !journey?.state.active && !landing?.state.active && loadEl.classList.contains('hidden');
+  function toggleEmotes() {
+    if (!emoteEl.classList.contains('hidden')) return closeEmotes();
+    if (!canEmote()) return;
+    closeLook(); if (document.exitPointerLock) document.exitPointerLock(); emoteEl.classList.remove('hidden');
+  }
+  function doEmote(id) {
+    closeEmotes();
+    if (!canEmote()) return;
+    third = true; player.emote(id, me.yaw);
+  }
+  emoteEl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { b.blur(); doEmote(b.dataset.do); } });
+  for (const type of ['pointerdown', 'pointerup']) emoteEl.addEventListener(type, (e) => e.stopPropagation());
   let picking = false;   // the first visit: you choose who to be before you set off
   const closeLook = () => {
     lookEl.classList.add('hidden');
@@ -644,6 +663,8 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   canvas.addEventListener('click', (e) => { if (inStudio) e.stopImmediatePropagation(); }, true);
   tools.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !player || 'sound' in b.dataset || 'raise' in b.dataset) return; b.blur();
+    if ('emote' in b.dataset) return toggleEmotes();
+    closeEmotes();
     if ('missions' in b.dataset) return closeLook();
     if ('view' in b.dataset) third = !third;
     else if ('camera' in b.dataset) { if (photo.state.on) photo.close(); else if (canPhoto()) { closeLook(); photo.open(); } }
@@ -960,7 +981,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   function layout() {
     turned = (running || opening) && coarse.matches && innerHeight > innerWidth;
     root.classList.toggle('touch', coarse.matches);
-    if (coarse.matches) { tools.querySelector('[data-view]').textContent = 'View'; tools.querySelector('[data-camera]').textContent = 'Camera'; }
+    if (coarse.matches) { tools.querySelector('[data-emote]').textContent = 'Emote'; tools.querySelector('[data-view]').textContent = 'View'; tools.querySelector('[data-camera]').textContent = 'Camera'; }
     root.classList.toggle('turned', turned);
     root.style.setProperty('--walk-w', innerHeight + 'px'); root.style.setProperty('--walk-h', innerWidth + 'px');
     resize();
@@ -997,6 +1018,8 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (e.code === 'KeyE') interact();
     if (e.code === 'KeyR' && !e.repeat) reload();
     if (e.code === 'KeyV' && !e.repeat) third = !third;
+    if (e.code === 'KeyB' && !e.repeat) toggleEmotes();
+    if (!emoteEl.classList.contains('hidden') && /^(Digit|Numpad)[1-4]$/.test(e.code)) doEmote(EMOTE_LIST[Number(e.code.slice(-1)) - 1][0]);
     if (talking === 'ask' && /^(Digit|Numpad)[123]$/.test(e.code)) answer(Number(e.code.slice(-1)) - 1);
     if (e.code === 'Escape') close();
     if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();

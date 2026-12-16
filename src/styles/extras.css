@@ -649,3 +649,11 @@ body.helming .topbar, body.helming .bottom, body.helming #panel, body.helming #h
 .walk.studio > :not(canvas):not(.walk-look):not(.walk-load) { visibility: hidden !important; }
 .walk.studio .walk-console.walk-look { top: 14px; bottom: auto; right: 14px; width: min(300px, 46%); max-height: calc(100% - 28px); z-index: 6; }
 .walk-look button.wl-play { display: block; width: 100%; min-height: 42px; margin-top: 10px; border-radius: 12px; border: 0; background: linear-gradient(180deg, #8ff6ff, #35d6ee); color: #04202a; font-weight: 700; font-size: 15px; position: sticky; top: 0; z-index: 2; box-shadow: 0 0 18px rgba(111, 242, 255, 0.55); }
+/* emotes */
+.walk-emotes { position: absolute; z-index: 5; display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 9px; border-radius: 14px; background: rgba(8, 20, 34, 0.9); border: 1px solid rgba(111, 242, 255, 0.45); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45); right: 140px; top: 120px; width: 230px; }
+.walk-emotes.hidden { display: none; }
+.walk-emotes button { cursor: pointer; min-height: 44px; border-radius: 10px; background: rgba(111, 242, 255, 0.1); border: 1px solid rgba(111, 242, 255, 0.35); color: #dff9ff; font: 600 13px 'Space Grotesk', Arial, sans-serif; }
+.walk-emotes button:hover, .walk-emotes button:active { background: rgba(111, 242, 255, 0.28); }
+.walk-emotes small { opacity: 0.55; margin-left: 4px; font-weight: 500; }
+.walk.touch .walk-emotes small { display: none; }
+.walk.touch .walk-emotes { right: auto; left: 50%; top: auto; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(420px, 62%); grid-template-columns: repeat(4, 1fr); }
