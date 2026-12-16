@@ -66,6 +66,20 @@ export function createChamber(ctx) {
   let fx = null, hubCtx, hubTex, hubMesh, zoomK = 1, gyros = null, numShown = false, plateMat, faceMesh, procParts, composer, bloom, field, renderer, scene, camera, controls, rig, wheel, crystal, light, stars, starPos, ring, readout, readCtx, readTex, screenCv, screenCtx, screenTex;
   let roomTech = null, labFx = null, descent = 0, descOff = 0, cave = null, caveMats = [], spinX = [], plasmaMats = [], flame = null, flameLight = null, warpT = -1, warpK = 0, flash = null, curPic = null, hits = [], wheelRim, dialDrag = null, picTimer = 0, picToken = 0, staticUntil = 0, clock = 0;
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+  let warm = 'no', modelIn = Promise.resolve();   // 'no', 'busy' while the shaders are being built, then 'yes'
+  async function warmUp() {   // the first time: build the shaders in the background, instead of freezing on the first picture
+    warm = 'busy';
+    const note = document.createElement('div'); note.className = 'ch-wait'; note.setAttribute('role', 'status'); note.textContent = 'Starting the time machine…'; root.appendChild(note);
+    const wait = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
+    try {
+      await wait(modelIn, 12000);
+      renderer.setRenderTarget(composer.readBuffer);   // compiled for the target the composer draws into
+      const ready = renderer.compileAsync(scene, camera);
+      renderer.setRenderTarget(null);
+      await wait(ready, 20000);
+    } catch (err) { console.warn('The time machine room could not be prepared early.', err); }
+    note.remove(); warm = 'yes';
+  }
 
   // ----- the page around the machine
   const root = document.createElement('div');
@@ -285,12 +299,12 @@ export function createChamber(ctx) {
     }, { passive: false });
     addEventListener('resize', () => open_ && layout());
     layout();
-    loadModel('models/time-machine.glb', (gltf) => { try { useModel(gltf); } catch (e) { console.warn('The time machine model could not be used; keeping the built-in machine.', e); } }, undefined, () => {});
+    modelIn = new Promise((done) => loadModel('models/time-machine.glb', (gltf) => { try { useModel(gltf); } catch (e) { console.warn('The time machine model could not be used; keeping the built-in machine.', e); } done(); }, undefined, done));
   }
   let open_ = false;
   // on a phone that cannot keep up: lower resolution first, then no glow, then shadows that stay still
   const auto = createAutoQuality(4, (level) => {
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, [2, 1.25, 1, 0.75][level])); composer.setPixelRatio(renderer.getPixelRatio());
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, [2, 1.6, 1.35, 1.15][level])); composer.setPixelRatio(renderer.getPixelRatio());
     bloom.enabled = level < 2; renderer.shadowMap.autoUpdate = level < 3; renderer.shadowMap.needsUpdate = true; resize();
   });
   // on a phone the room is used sideways, like the lab: held upright, it is drawn turned a quarter and touches are turned with it
@@ -578,6 +592,7 @@ export function createChamber(ctx) {
   function frame(ts) {
     if (!open_) return;
     raf = requestAnimationFrame(frame);
+    if (warm !== 'yes') { if (warm === 'no') warmUp(); last = ts; return; }
     auto.tick();
     const dt = Math.min(0.05, (ts - last) / 1000 || 0.016); last = ts; clock += dt;
     // the wheel follows the chosen time, and the faster it turns the more energy the machine has

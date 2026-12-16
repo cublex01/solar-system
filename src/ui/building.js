@@ -49,7 +49,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     stickEl.style.left = stickEl.style.top = ''; stickEl.firstElementChild.style.transform = '';
   }
   const tick = [];     // things that animate: (t, dt) => void
-  let lab = null, machine = null, doorL, doorR, doorK = 0, placeName = '';
+  let labLights = [], lab = null, machine = null, doorL, doorR, doorK = 0, placeName = '';
   const machineParts = { spinX: [], spinZ: [] };
   let hallGlowM = null, powered = false, pw = 0, consoleOpen = false, year = 0, warp = -1, warpAct = null, hl, hl2, emer, domeMat, lightPanel, hallTech, outside, lobbyTech, hint = '', hintT = 0;
   const SW = { x: HALL.x + 4.6, z: HALL.z + 12.75 };
@@ -641,7 +641,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   // the glow round the lights costs some speed: it is left off on touch screens, and switched off if the frames drag
   let glow = null, slow = 0, shade = null;
   // on a phone that cannot keep up, the picture is drawn at a lower resolution, a step at a time
-  const auto = createAutoQuality(4, (level) => { renderer.setPixelRatio(Math.min(devicePixelRatio, [1.75, 1.25, 1, 0.75][level])); resize(); });
+  const auto = createAutoQuality(4, (level) => { renderer.setPixelRatio(Math.min(devicePixelRatio, [2, 1.6, 1.35, 1.15][level])); resize(); });
 
   // handing your ID over: the officer's moving arm, and the camera swinging round to watch
   let handover = null, officerArm = null, officerGrip = null;
@@ -727,7 +727,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
 
   function build() {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, coarse.matches ? 2 : 1.75));
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; renderer.outputColorSpace = THREE.SRGBColorSpace;
     scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b1226); scene.fog = new THREE.FogExp2(0x0e1730, 0.0105);
     camera = new THREE.PerspectiveCamera(72, 1, 0.1, 900); camera.rotation.order = 'YXZ';
@@ -840,6 +840,8 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     hl2 = new THREE.PointLight(0xffd8a0, 5, 30, 1.4); hl2.position.set(0, 4, 9); hall.add(hl2);
     emer = new THREE.PointLight(0xff3a3a, 4, 22, 1.5); emer.position.set(0, 6, 7); hall.add(emer);
     lab = createLab(hall, { door: true, floor: false }); lab.group.visible = false;   // the workshop wakes up when somebody turns the lights on
+    // its lamps stay in the hall, dark until the switch is on: a light appearing would make every surface in the game rebuild its shader
+    labLights = []; lab.group.traverse((o) => { if (o.isLight) labLights.push(o); }); labLights.forEach((l) => hall.attach(l));
     hallTech = createHallTech(); hall.add(hallTech.group);
     // the light control on the hall wall by the door
     lightPanel = createLightPanel(); lightPanel.group.position.set(4.5, 1.65, 12.5); lightPanel.group.lookAt(0, 1.65, 0); hall.add(lightPanel.group);
@@ -1286,7 +1288,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (outside) outside.update(clock);
     if (lobbyTech) lobbyTech.update(clock, dt, me, alarm >= 0);
     tick.forEach((f) => f(clock, dt));
-    if (lab) lab.update(dt, 0.55 + 0.25 * Math.sin(clock * 0.5));
+    if (lab) { lab.update(dt, 0.55 + 0.25 * Math.sin(clock * 0.5)); if (pw <= 0.12) for (const l of labLights) l.intensity = 0; }
     if (hallTech) hallTech.update(clock, dt, pw, spool);
     for (const o of machineParts.spinX) o.rotation.x += dt * (1 + 24 * spool); for (const o of machineParts.spinZ) o.rotation.z += dt * (0.4 + 6 * spool);
     if (shade) {   // your own shadow, longer when you lie down
@@ -1321,6 +1323,15 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     photo.take(canvas);
   }
 
+  function prepare() {   // draw the dark workshop once behind the loading screen, so switching the lights on has nothing left to build
+    if (!renderer || !lab) return;
+    const was = lab.group.visible, culled = [];
+    lab.group.visible = true;
+    scene.traverse((o) => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+    try { if (glow) glow.render(scene); else renderer.render(scene, camera); } catch (err) { console.warn('The workshop could not be prepared early.', err); }
+    for (const o of culled) o.frustumCulled = true;
+    lab.group.visible = was; slow = 0;
+  }
   function loading(from) {   // the models arrive over the network: show how far along they are, then lift the curtain
     const bar = loadEl.querySelector('.wl-bar i'), num = loadEl.querySelector('span'), since = performance.now(); let ready = 0;
     clearInterval(loadTimer);
@@ -1329,7 +1340,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       const pc = Math.round(10 + 90 * k); bar.style.width = pc + '%'; num.textContent = pc + '%';
       if (k >= 1 && !ready) ready = now;
       if ((ready && now - ready > 700) || now - since > 30000) {
-        clearInterval(loadTimer); loadEl.classList.add('hidden');
+        clearInterval(loadTimer); prepare(); loadEl.classList.add('hidden');
         say(coarse.matches ? 'You have landed at the secret lab. Drag on the left to walk, on the right to look.' : 'You have landed at the secret lab. Walk forward (W) to the door.');
       }
     }, 150);

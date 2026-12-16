@@ -636,3 +636,4 @@ body.helming .topbar, body.helming .bottom, body.helming #panel, body.helming #h
 .ico { width: 1.25em; height: 1.25em; vertical-align: -0.28em; flex: none; display: inline-block; }
 .walk-end .wb li i .ico { width: 1.6em; height: 1.6em; display: block; }
 #tmRoom .ico { width: 1.3em; height: 1.3em; vertical-align: middle; }
+.ch-wait { position: absolute; z-index: 60; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 11px 20px; border-radius: 999px; background: rgba(4, 16, 26, 0.92); border: 1px solid rgba(111, 242, 255, 0.55); color: #bff6ff; font: 600 14px 'Space Grotesk', Arial, sans-serif; pointer-events: none; white-space: nowrap; }

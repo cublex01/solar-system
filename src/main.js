@@ -98,6 +98,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 let pixelRatio = Math.min(devicePixelRatio, 2);
 let maxPixelRatio = pixelRatio;
 const deviceMaxPR = pixelRatio;
+const minPixelRatio = matchMedia('(pointer: coarse)').matches ? Math.min(1.2, deviceMaxPR) : 0.4;   // a phone held close turns blurry long before a monitor does
 renderer.setPixelRatio(pixelRatio);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -1838,7 +1839,7 @@ function frame(now) {
     const avg = perfAcc / perfN;
     perfAcc = 0; perfN = 0;
     if (perfCool > 0 && !slow) perfCool--;
-    else if (avg > 0.028 && pixelRatio > 0.4) { pixelRatio = Math.max(0.4, pixelRatio * (slow ? 0.7 : 0.85)); resize(); perfCool = slow ? 0 : 2; }
+    else if (avg > 0.028 && pixelRatio > minPixelRatio) { pixelRatio = Math.max(minPixelRatio, pixelRatio * (slow ? 0.7 : 0.85)); resize(); perfCool = slow ? 0 : 2; }
     else if (avg < 0.0145 && pixelRatio < maxPixelRatio) { pixelRatio = Math.min(maxPixelRatio, pixelRatio + 0.25); resize(); perfCool = 4; }
   }
 

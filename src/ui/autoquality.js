@@ -2,7 +2,7 @@
 // apply(level) is called with 0 (best) up to steps - 1 (lightest).
 export function createAutoQuality(steps, apply) {
   const phone = matchMedia('(pointer: coarse)');
-  let level = 0, last = 0, time = 0, frames = 0, rest = 2500, good = 0, cameUp = false, ceiling = 0;
+  let level = 0, last = 0, time = 0, frames = 0, rest = 8000, good = 0, bad = 0, cameUp = false, ceiling = 0;
   return {
     get level() { return level; },
     tick() {
@@ -13,12 +13,15 @@ export function createAutoQuality(steps, apply) {
       time += gap; frames++;
       if (time < 2500) return;
       const fps = frames * 1000 / time; time = frames = 0;
-      if (fps < 27 && level < steps - 1) {
+      if (fps < 25 && level < steps - 1) {
+        good = 0;
+        if (++bad < 3) return;   // only when it stays slow: one stutter is not a slow phone
         if (cameUp) ceiling = level + 1;   // that step up was too much: don't try it again
-        level++; cameUp = false; good = 0; rest = 1500; apply(level);
-      } else if (fps > 52 && level > ceiling) {
+        level++; cameUp = false; bad = 0; rest = 1500; apply(level);
+      } else if (fps > 45 && level > ceiling) {
+        bad = 0;
         if (++good >= 4) { level--; cameUp = true; good = 0; rest = 1500; apply(level); }
-      } else good = 0;
+      } else good = bad = 0;
     },
   };
 }
