@@ -102,7 +102,7 @@ export function createChamber(ctx) {
   root.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') close(); else if (e.target.tagName !== 'INPUT') { const s = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (s) { e.preventDefault(); setYear(year + s * (e.shiftKey ? 10 : e.ctrlKey ? 100 : 1)); } } });
   $('#chClose').onclick = () => close();
   $('#chWalk').onclick = () => document.dispatchEvent(new CustomEvent('lab:walk'));
-  $('#chFull').onclick = () => { const f = root.classList.toggle('full'); $('#chFull').textContent = f ? '☰ Show controls' : '⤢ Full view'; zoomK = 1; if (built) applyDist(); };
+  $('#chFull').onclick = () => { const f = root.classList.toggle('full'); $('#chFull').textContent = f ? '☰ Show controls' : '⤢ Full view'; zoomK = 1; if (built) resize(); };
 
   // ----- build the machine (once, the first time the room opens)
   function build() {
@@ -282,11 +282,27 @@ export function createChamber(ctx) {
         setYear(year + s * step);
       } else { zoomK = Math.min(1.3, Math.max(0.4, zoomK * Math.exp(e.deltaY * 0.001))); applyDist(); }
     }, { passive: false });
-    addEventListener('resize', () => open_ && resize());
-    resize();
+    addEventListener('resize', () => open_ && layout());
+    layout();
     loadModel('models/time-machine.glb', (gltf) => { try { useModel(gltf); } catch (e) { console.warn('The time machine model could not be used; keeping the built-in machine.', e); } }, undefined, () => {});
   }
   let open_ = false;
+  // on a phone the room is used sideways, like the lab: held upright, it is drawn turned a quarter and touches are turned with it
+  const coarse = matchMedia('(pointer: coarse)');
+  let turned = false;
+  function layout() {
+    const phone = coarse.matches && Math.min(innerWidth, innerHeight) < 600;
+    turned = phone && innerHeight > innerWidth;
+    root.classList.toggle('phone', phone); root.classList.toggle('turned', turned);
+    root.style.setProperty('--ch-w', innerHeight + 'px'); root.style.setProperty('--ch-h', innerWidth + 'px');
+    resize();
+  }
+  const box = () => (turned ? { left: 0, top: 0, width: root.clientWidth, height: root.clientHeight } : renderer.domElement.getBoundingClientRect());
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) document.addEventListener(type, (e) => {
+    if (!turned || !open_ || !renderer || e.target !== renderer.domElement) return;
+    const x = e.clientY, y = innerWidth - e.clientX;   // before the wheel or the camera controls see it
+    Object.defineProperties(e, { clientX: { value: x }, clientY: { value: y }, pageX: { value: x }, pageY: { value: y } });
+  }, true);
 
   // ----- the engine: electric arcs inside the drum, arcs across the dial, a moving piston, and steam from the chimneys
   const DRUM = { x: -0.7, y: 1.45, r: 0.78, len: 1.3 };
@@ -431,9 +447,9 @@ export function createChamber(ctx) {
     g.fillStyle = '#06222e'; g.beginPath(); g.arc(R, R, 240, 0, Math.PI * 2); g.fill();
     return c;
   }
-  const wheelCenter = () => { const v = wheel.getWorldPosition(new THREE.Vector3()).project(camera), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x * 0.5 + 0.5) * r.width, y: r.top + (-v.y * 0.5 + 0.5) * r.height }; };
+  const wheelCenter = () => { const v = wheel.getWorldPosition(new THREE.Vector3()).project(camera), r = box(); return { x: r.left + (v.x * 0.5 + 0.5) * r.width, y: r.top + (-v.y * 0.5 + 0.5) * r.height }; };
   function pick(e) {
-    const r = renderer.domElement.getBoundingClientRect();
+    const r = box();
     ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ptr, camera);
     return ray.intersectObjects(hits, false)[0] || null;
@@ -454,7 +470,9 @@ export function createChamber(ctx) {
   }
   function resize() {
     const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight, a = w / h;
-    renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = a; camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = a;
+    if (root.classList.contains('phone') && !root.classList.contains('full')) camera.setViewOffset(w, h, 125, 0, w, h); else camera.clearViewOffset();   // on a phone the controls are down the right, so the machine moves left
+    camera.updateProjectionMatrix();
     const wide = a > 1.35;
     rig.position.x = RIG_X;
     applyDist();
@@ -639,11 +657,11 @@ export function createChamber(ctx) {
     descent = opts && opts.descend ? 2.6 : 0; descOff = 0;
     if (descent && !flash) { flash = document.createElement('div'); flash.style.cssText = 'position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:50'; root.appendChild(flash); }
     root.classList.remove('hidden'); open_ = true; selected = null; shownKey = '';
-    resize();
+    layout();
     const yy = Math.min(MAX_Y, Math.max(MIN_Y, y === undefined ? NOW : y));
     year = Math.abs(yy - NOW) < 12000 ? Math.floor(yy) : yy; pos = posOf(year); wheelRot = (pos - 0.5) * ARC; wheelTarget = wheelRot; refresh(true);
     last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
-    setTimeout(() => $('#chGo').focus({ preventScroll: true }), 50);
+    if (!coarse.matches) setTimeout(() => $('#chGo').focus({ preventScroll: true }), 50);
   }
   function close() { if (warpT >= 0) endWarp(); open_ = false; cancelAnimationFrame(raf); root.classList.add('hidden'); if (dialDrag) { dialDrag = null; controls.enabled = true; } }
   return { open, close, isOpen: () => open_ };

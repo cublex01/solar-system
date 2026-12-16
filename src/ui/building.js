@@ -88,7 +88,16 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   jumpEl.addEventListener('pointerdown', (e) => { e.preventDefault(); jumpBtn = true; sfx.unlock(); try { jumpEl.setPointerCapture(e.pointerId); } catch (err) { /* fine */ } });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) jumpEl.addEventListener(type, () => { jumpBtn = false; });
   const nearMoonGate = () => !onMoon && jail < 0 && me.x < HOME_GATE.x && Math.hypot(me.x - HOME_GATE.x, me.z - HOME_GATE.z) < 2.4;
-  function setPrompt(prompt) { if (prompt === useText) return; useText = prompt; const text = document.createElement('span'), cap = document.createElement('kbd'); cap.textContent = 'E'; text.textContent = prompt.replace(' (E)', ''); useBtn.replaceChildren(cap, text); }
+  const onTouch = matchMedia('(pointer: coarse)');
+  // what is written for a keyboard, said for thumbs
+  const thumbs = (t) => (!t || !onTouch.matches ? t : t.replace(/hold the mouse button or W to fly/gi, 'drag on the left to fly').replace(/ · Space up · Q down/g, '').replace(/, Space or the mouse button/g, '').replace(/Space or /g, '').replace(/ R reloads\./, '').replace(/Press E to/g, 'Tap the button to').replace(/,? or press E,?/g, '').replace(/ \((E|W)\)/g, ''));
+  function setPrompt(prompt) {
+    if (prompt === useText) return; useText = prompt;
+    const text = document.createElement('span'), cap = document.createElement('kbd');
+    if (onTouch.matches) cap.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 0 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>';
+    else cap.textContent = 'E';
+    text.textContent = onTouch.matches ? thumbs(prompt) : prompt.replace(' (E)', ''); useBtn.replaceChildren(cap, text);
+  }
   function toMoon() {
     if (onMoon || !player) return;
     hop.y = hop.v = 0; photo.close(); settle(); journey?.hide(); deck = 0;
@@ -176,7 +185,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const prompt = got.prompt || (at.phase !== 'aboard' && at.phase !== 'walk' && at.phase !== 'drogue' && at.phase !== 'mains' && at.phase !== 'touch' && at.phase !== 'hatch' ? 'Skip ahead (E)' : '');
     useBtn.classList.toggle('hidden', !prompt); if (prompt) setPrompt(prompt);
     for (const el of [jumpEl, fireBtn, crossEl]) el.classList.add('hidden');
-    scoreEl.classList.remove('hidden'); scoreEl.classList.add('up'); if (scoreEl.textContent !== got.line) scoreEl.textContent = got.line;
+    scoreEl.classList.remove('hidden'); scoreEl.classList.add('up'); if (scoreEl.textContent !== thumbs(got.line)) scoreEl.textContent = thumbs(got.line);
     placeEl.textContent = got.place;
     if (got.scene === scene) outside?.update(clock);
     journey.walk.update(clock, dt);
@@ -218,7 +227,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const line = at.phase === 'door' ? 'The door is coming down…' : at.phase === 'close' ? 'The door is closing…' : at.phase === 'home' ? 'Flying to the space station…'
       : at.phase === 'climb' ? (!at.flown && at.y <= 0.01 ? 'Ready · hold Space or THRUST to take off' : at.high ? 'High above the Moon · fly to the station, or let go to come down' : `Height ${Math.ceil(at.y)} m · hold Space or THRUST to climb, let go to come down`)
       : at.after < 0 ? `Height ${Math.ceil(at.y)} m · ${at.v.toFixed(1)} m/s · hold Space or THRUST to slow` : at.hit <= 1.2 ? 'Touchdown · a soft landing' : 'Touchdown · safe, but a bit firm';
-    if (scoreEl.textContent !== line) scoreEl.textContent = line;
+    if (scoreEl.textContent !== thumbs(line)) scoreEl.textContent = thumbs(line);
     placeEl.textContent = at.phase === 'fly' || at.phase === 'door' ? 'Landing on the Moon · imaginary visit' : 'Flying the Secret Lab ship · imaginary';
     if (got.done) {   // over to you
       landing.stop(); jumpEl.textContent = 'JUMP'; jumpEl.classList.remove('thrust'); Object.assign(me, moon.doorstep); player.reset(me.yaw + Math.PI); if (shade) shade.visible = true;
@@ -265,7 +274,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     useBtn.classList.toggle('hidden', !atGate && !thing); setPrompt(thing ? `${thing.id === 'run' && moon.ship.running ? 'Stop running' : thing.prompt} (E)` : 'Walk in, or press E, to go home (E)');
     jumpEl.classList.remove('hidden'); scoreEl.classList.remove('hidden');
     const line = `Rock samples ${moon.found()} / 5${you.air ? ` · up ${Math.max(0, you.high).toFixed(1)} m` : you.best ? ` · best jump ${you.best.toFixed(1)} m` : ''}`;
-    if (scoreEl.textContent !== line) scoreEl.textContent = line;
+    if (scoreEl.textContent !== thumbs(line)) scoreEl.textContent = thumbs(line);
     if (hintT > 0) { hintT -= dt; placeEl.textContent = hint; } else placeEl.textContent = 'On the Moon · imaginary visit';
     lens(); quake();
     photoView(dt, moon.scene, you.y, moon.free); drawMoon(dt); photo.take(canvas);
@@ -442,7 +451,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const tools = document.createElement('div'); tools.className = 'walk-tools';
   tools.innerHTML = '<button type="button" data-view>View (V)</button><button type="button" data-look>My look</button><button type="button" data-camera>Camera (C)</button><button type="button" data-sound></button><button type="button" class="hidden" data-raise>Raise (F)</button>'; root.appendChild(tools);
   const raiseBtn = tools.querySelector('[data-raise]');
-  drawRaise = () => { const armed = !!gear?.hasGun(); if (!armed) raised = false; raiseBtn.classList.toggle('hidden', !armed); raiseBtn.textContent = raised ? 'Lower (F)' : 'Raise (F)'; };
+  drawRaise = () => { const armed = !!gear?.hasGun(); if (!armed) raised = false; raiseBtn.classList.toggle('hidden', !armed); raiseBtn.textContent = thumbs(raised ? 'Lower (F)' : 'Raise (F)').replace(' (F)', onTouch.matches ? '' : ' (F)'); };
   const toggleRaise = () => { if (!gear?.hasGun() || don || stow) return; raised = !raised; sfx.play('tap'); drawRaise(); };
   raiseBtn.addEventListener('click', () => { toggleRaise(); raiseBtn.blur(); });
   addEventListener('keydown', (e) => { if (running && !e.repeat && e.code === 'KeyF' && e.target.tagName !== 'INPUT') toggleRaise(); });
@@ -765,6 +774,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   function layout() {
     turned = running && coarse.matches && innerHeight > innerWidth;
     root.classList.toggle('touch', coarse.matches);
+    if (coarse.matches) { tools.querySelector('[data-view]').textContent = 'View'; tools.querySelector('[data-camera]').textContent = 'Camera'; }
     root.classList.toggle('turned', turned);
     root.style.setProperty('--walk-w', innerHeight + 'px'); root.style.setProperty('--walk-h', innerWidth + 'px');
     resize();
@@ -851,7 +861,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
 
   function nearMachine() { const [a, b] = rel(me.x, me.z); return machine && Math.hypot(a, b) < 10.5; }
   function nearSwitch() { return Math.hypot(me.x - SW.x, me.z - SW.z) < 3.4; }
-  const say = (t) => { hint = t; hintT = 3.5; };
+  const say = (t) => { hint = thumbs(t); hintT = 3.5; };
   function nearOfficer() { return Math.hypot(me.x - DESK.x, me.z - DESK.z) < 3.3; }
   function nearGate() { return !accessKey && Math.abs(me.x) < 2.6 && me.z < -5.4 && me.z > -7.6; }
   // your visitor ID: the name you type stays on this device, the number is made up for each visit
@@ -1133,7 +1143,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       const lying = player ? Math.min(1, Math.abs(player.group.rotation.x) / 1.4) : 0;
       const small = 1 / (1 + 0.5 * hop.y); shade.position.set(me.x, 0.045 + deck, me.z + 0.85 * lying); shade.scale.set(small, (1 + 1.4 * lying) * small, 1);
     }
-    const p = journey?.walk.inside(me.x, me.z, deck) ? 'Inside the Secret Lab ship' : where(); if (p !== placeName) { placeName = p; placeEl.textContent = p === 'Outside, in the desert' && me.z > 14 ? 'Walk forward (W) to the glowing door' : p; }
+    const p = journey?.walk.inside(me.x, me.z, deck) ? 'Inside the Secret Lab ship' : where(); if (p !== placeName) { placeName = p; placeEl.textContent = p === 'Outside, in the desert' && me.z > 14 ? thumbs('Walk forward (W) to the glowing door') : p; }
     const free = jail < 0;
     // at the firing line the gun comes up by itself, and goes down again as you leave
     const there = free && !!range?.inZone(me.x, me.z), armed = !!gear?.hasGun();
@@ -1141,7 +1151,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (atRange && raised && player) player.face(me.yaw + Math.PI);
     range?.update(dt, clock); shoot(dt);
     fireBtn.classList.toggle('hidden', !(armed && atRange)); crossEl.classList.toggle('hidden', !(armed && atRange && raised));
-    scoreEl.classList.toggle('hidden', !(armed && atRange)); if (armed && atRange) { const line = range.hud(gear.gun()); if (scoreEl.textContent !== line) scoreEl.textContent = line; }
+    scoreEl.classList.toggle('hidden', !(armed && atRange)); if (armed && atRange) { const line = range.hud(gear.gun()); if (scoreEl.textContent !== thumbs(line)) scoreEl.textContent = thumbs(line); }
     const atGear = free ? nearGear() : null, armedBin = free && nearBinArmed();
     const atSwitch = free && nearSwitch(), atMachine = free && nearMachine();
     const atOfficer = free && nearOfficer(), atGate = free && nearGate(), atItem = free && nearItem(), atBin = free && nearBin();

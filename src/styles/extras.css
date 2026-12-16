@@ -468,3 +468,30 @@ body.helming .topbar, body.helming .bottom, body.helming #panel, body.helming #h
 .walk.touch .walk-score.up { left: 50%; transform: translateX(-50%); max-width: calc(100% - 260px); top: 58px; }
 .walk.touch .walk-alert { top: 58px; }
 .walk.touch .wp-bar { bottom: 14px; }
+
+/* the thing to do here, as a phone game shows it: a round button by the right thumb, with what it does beside it */
+.walk.touch .walk-use { left: auto; right: 32px; bottom: 166px; transform: none; width: 72px; height: 72px; max-width: none; padding: 0; gap: 0; justify-content: center; border-radius: 50%; border: 2px solid rgba(255, 196, 110, 0.9); background: rgba(8, 18, 30, 0.8); box-shadow: 0 0 18px rgba(255, 176, 80, 0.45); z-index: 2; touch-action: none; animation: walk-use-pulse 1.6s ease-in-out infinite; }
+.walk.touch .walk-use.hidden { display: none; }
+.walk.touch .walk-use:active { background: #f0a345; color: #2a1a06; }
+.walk.touch .walk-use kbd { width: 38px; height: 38px; background: none; box-shadow: none; color: #ffd08a; }
+.walk.touch .walk-use kbd svg { width: 38px; height: 38px; }
+.walk.touch .walk-use span { position: absolute; right: calc(100% + 10px); top: 50%; transform: translateY(-50%); width: max-content; max-width: 210px; white-space: normal; text-align: right; padding: 7px 12px; border-radius: 12px; background: rgba(8, 18, 30, 0.88); border: 1px solid rgba(255, 196, 110, 0.5); color: #fff6e8; font-size: 12.5px; line-height: 1.3; }
+@keyframes walk-use-pulse { 50% { box-shadow: 0 0 32px rgba(255, 176, 80, 0.85); } }
+/* the time machine room on a phone: the machine on the left, the controls down the right */
+.chamber.turned { inset: auto; left: 100%; top: 0; width: var(--ch-w); height: var(--ch-h); transform-origin: 0 0; transform: rotate(90deg); }
+.chamber.phone .ch-top { padding: 8px 10px; gap: 8px; }
+.chamber.phone .ch-top b { font-size: 13px; flex: 1; }
+.chamber.phone .ch-top span { display: none; }
+.chamber.phone:not(.full) .ch-info { left: 10px; top: 50px; width: 190px; max-height: calc(100% - 60px); box-sizing: border-box; padding: 8px 10px; }
+.chamber.phone .ch-info p, .chamber.phone .ch-info small, .chamber.phone .ch-evs { display: none; }
+.chamber.phone .ch-year { font-size: 18px; }
+.chamber.phone .ch-info h3 { font-size: 13px; }
+.chamber.phone:not(.full) .ch-bottom { position: absolute; display: flex; flex-direction: column; gap: 8px; left: auto; right: 8px; top: 50px; bottom: 8px; width: 250px; max-width: 46%; max-height: none; margin: 0; padding: 0; background: none; overflow-y: auto; }
+.chamber.phone .ch-bottom .ch-card { position: static; width: auto; transform: none; flex: none; padding: 8px 10px; box-sizing: border-box; }
+.chamber.phone .ch-bottom .ch-act { order: -1; display: grid; grid-template-columns: 1fr 1fr; }
+.chamber.phone .ch-act h4, .chamber.phone .ch-big { grid-column: 1 / -1; }
+.chamber.phone .ch-act h4, .chamber.phone .ch-act small, .chamber.phone .ch-card h4 small, .chamber.phone .ch-steps, .chamber.phone .ch-lbl { display: none; }
+.chamber.phone .ch-act button b { font-size: 12px; }
+.chamber.phone .ch-big, .chamber.phone .ch-alt { padding: 10px; }
+.chamber.phone .ch-row input[type=text] { flex: 1 1 100%; min-width: 0; }
+.chamber.phone .ch-jumps { max-height: none; overflow: visible; }
