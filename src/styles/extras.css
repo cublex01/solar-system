@@ -657,3 +657,5 @@ body.helming .topbar, body.helming .bottom, body.helming #panel, body.helming #h
 .walk-emotes small { opacity: 0.55; margin-left: 4px; font-weight: 500; }
 .walk.touch .walk-emotes small { display: none; }
 .walk.touch .walk-emotes { right: auto; left: 50%; top: auto; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(420px, 62%); grid-template-columns: repeat(4, 1fr); }
+.walk-tools [data-drop].hidden { display: none; }
+.walk.touch .walk-drops small { display: none; }

@@ -333,7 +333,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       me.yaw += Math.atan2(Math.sin(turn - me.yaw), Math.cos(turn - me.yaw)) * Math.min(1, dt * 5);
       if (k >= 1 && !suck.gone) { suck.gone = true; if (warp < 0) startWarp(act); }
     } else if (open && along >= 0 && d < PULL && pullK > 0.05 && warp < 0) {
-      if (inside || beside > 0.9) suck = { t: 0, from: { x: me.x, z: me.z }, face: Math.atan2(g.x - me.x, g.z - me.z), gate: { x: g.x, z: g.z }, across, gone: false, lead: Math.min(3, (suck0 * 0.9) / Math.max(0.3, d)) };
+      if ((inside || beside > 0.9) && (sfx.play('warp'), true)) suck = { t: 0, from: { x: me.x, z: me.z }, face: Math.atan2(g.x - me.x, g.z - me.z), gate: { x: g.x, z: g.z }, across, gone: false, lead: Math.min(3, (suck0 * 0.9) / Math.max(0.3, d)) };
       else {   // dragged: first into line with the mouth, then in
         const hard = 1 - d / PULL, step = (suck0 = (0.55 + 2.8 * hard * hard) * Math.min(1, pullK * 3)) * dt, to = tow.clone().set(g.x - me.x, 0, g.z - me.z);
         if (across === 'x') to.z *= 1.8; else to.x *= 1.8;
@@ -405,7 +405,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   }
   const DON = 1.6;
   const nearGear = () => (gear && jail < 0 ? gear.nearest(me.x, me.z) : null);
-  const gearPrompt = (i) => (player && gear.worn(i, player) ? `Put the ${i.name} back (E)` : `${i.verb} the ${i.name} (E)`);
+  const gearPrompt = (i) => (player && gear.worn(i, player) ? `Put the ${i.name} back (E)` : `${i.out ? 'Pick up' : i.verb} the ${i.name} (E)`);
   function useGear(item) {
     const dx = item.x - me.x, dz = item.z - me.z, d = Math.hypot(dx, dz) || 1, from = { x: me.x, z: me.z };
     const off = Math.max(0, d - 0.85); let spot = { x: me.x + (dx / d) * off, z: me.z + (dz / d) * off };
@@ -415,7 +415,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   }
   function swapGear(item) {
     if (gear.worn(item, player)) { gear.giveBack(item.id, player); sfx.play('tap'); say(`You put the ${item.name} back.`); }
-    else { gear.take(item.id, player); sfx.play('pick'); say(item.bag !== undefined ? `You are wearing the ${item.name}.` : item.forbidden ? `You have the ${item.name}. It is not allowed past the scanner.` : `You have put on the ${item.name}.`); }
+    else { gear.take(item.id, player); sfx.play('wear'); say(item.bag !== undefined ? `You are wearing the ${item.name}.` : item.forbidden ? `You have the ${item.name}. It is not allowed past the scanner.` : `You have put on the ${item.name}.`); }
     drawRaise();
   }
   function handInWeapons() { if (gear.surrender(player)) { sfx.play('granted'); say('Handed in. Thank you, you may walk through the scanner.'); drawRaise(); } }
@@ -479,7 +479,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   let player = null, third = true, camD = 3.2;
   const handAt = new THREE.Vector3(), mouthAt = new THREE.Vector3();
   const tools = document.createElement('div'); tools.className = 'walk-tools';
-  tools.innerHTML = '<button type="button" data-view>View (V)</button><button type="button" data-look>My look</button><button type="button" data-emote>Emote (B)</button><button type="button" data-camera>Camera (C)</button><button type="button" data-sound></button><button type="button" class="hidden" data-raise>Raise (F)</button>'; root.appendChild(tools);
+  tools.innerHTML = '<button type="button" data-view>View (V)</button><button type="button" data-look>My look</button><button type="button" data-emote>Emote (B)</button><button type="button" class="hidden" data-drop>Drop (G)</button><button type="button" data-camera>Camera (C)</button><button type="button" data-sound></button><button type="button" class="hidden" data-raise>Raise (F)</button>'; root.appendChild(tools);
   const raiseBtn = tools.querySelector('[data-raise]');
   drawRaise = () => { const armed = !!gear?.hasGun(); if (!armed) raised = false; raiseBtn.classList.toggle('hidden', !armed); raiseBtn.textContent = thumbs(raised ? 'Lower (F)' : 'Raise (F)').replace(' (F)', onTouch.matches ? '' : ' (F)'); };
   const toggleRaise = () => { if (!gear?.hasGun() || don || stow) return; raised = !raised; sfx.play('tap'); drawRaise(); };
@@ -635,10 +635,35 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   function doEmote(id) {
     closeEmotes();
     if (!canEmote()) return;
-    third = true; player.emote(id, me.yaw);
+    third = true; sfx.play('emote'); player.emote(id, me.yaw);
   }
   emoteEl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { b.blur(); doEmote(b.dataset.do); } });
   for (const type of ['pointerdown', 'pointerup']) emoteEl.addEventListener(type, (e) => e.stopPropagation());
+  // dropping: whatever you took from the field gear can be left wherever you stand. G or the Drop button
+  const dropEl = document.createElement('div'); dropEl.className = 'walk-emotes walk-drops hidden'; root.appendChild(dropEl);
+  const closeDrops = () => dropEl.classList.add('hidden');
+  const canDrop = () => canEmote() && !onMoon && !!gear;
+  const droppable = () => (gear && player ? gear.items.filter((i) => gear.worn(i, player)) : []);
+  function toggleDrops() {
+    if (!dropEl.classList.contains('hidden')) return closeDrops();
+    const list = canDrop() ? droppable() : [];
+    if (!list.length) return;
+    closeEmotes(); closeLook();
+    if (list.length === 1) return dropIt(list[0].id);
+    if (document.exitPointerLock) document.exitPointerLock();
+    dropEl.innerHTML = list.map((i, n) => `<button type="button" data-id="${i.id}">${i.name[0].toUpperCase() + i.name.slice(1)} <small>${n + 1}</small></button>`).join('');
+    dropEl.classList.remove('hidden');
+  }
+  function dropIt(id) {
+    closeDrops();
+    const item = droppable().find((i) => i.id === id);
+    if (!item || !canDrop()) return;
+    let x = me.x, z = me.z;   // a step in front of you, or nearer if something is in the way
+    for (const far of [0.8, 0.45]) { const fx = me.x - Math.sin(me.yaw) * far, fz = me.z - Math.cos(me.yaw) * far; if (ok(fx, fz)) { x = fx; z = fz; break; } }
+    gear.drop(id, player, x, z, deck, me.yaw); raised = false; drawRaise(); sfx.play('tap'); say(`You dropped the ${item.name}.`);
+  }
+  dropEl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { b.blur(); dropIt(b.dataset.id); } });
+  for (const type of ['pointerdown', 'pointerup']) dropEl.addEventListener(type, (e) => e.stopPropagation());
   let picking = false;   // the first visit: you choose who to be before you set off
   const closeLook = () => {
     lookEl.classList.add('hidden');
@@ -671,8 +696,9 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   canvas.addEventListener('click', (e) => { if (inStudio) e.stopImmediatePropagation(); }, true);
   tools.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !player || 'sound' in b.dataset || 'raise' in b.dataset) return; b.blur();
-    if ('emote' in b.dataset) return toggleEmotes();
-    closeEmotes();
+    if ('emote' in b.dataset) { closeDrops(); return toggleEmotes(); }
+    if ('drop' in b.dataset) return toggleDrops();
+    closeEmotes(); closeDrops();
     if ('missions' in b.dataset) return closeLook();
     if ('view' in b.dataset) third = !third;
     else if ('camera' in b.dataset) { if (photo.state.on) photo.close(); else if (canPhoto()) { closeLook(); photo.open(); } }
@@ -989,7 +1015,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   function layout() {
     turned = (running || opening) && coarse.matches && innerHeight > innerWidth;
     root.classList.toggle('touch', coarse.matches);
-    if (coarse.matches) { tools.querySelector('[data-emote]').textContent = 'Emote'; tools.querySelector('[data-view]').textContent = 'View'; tools.querySelector('[data-camera]').textContent = 'Camera'; }
+    if (coarse.matches) { tools.querySelector('[data-emote]').textContent = 'Emote'; tools.querySelector('[data-drop]').textContent = 'Drop'; tools.querySelector('[data-view]').textContent = 'View'; tools.querySelector('[data-camera]').textContent = 'Camera'; }
     root.classList.toggle('turned', turned);
     root.style.setProperty('--walk-w', innerHeight + 'px'); root.style.setProperty('--walk-h', innerWidth + 'px');
     resize();
@@ -1026,7 +1052,9 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (e.code === 'KeyE') interact();
     if (e.code === 'KeyR' && !e.repeat) reload();
     if (e.code === 'KeyV' && !e.repeat) third = !third;
-    if (e.code === 'KeyB' && !e.repeat) toggleEmotes();
+    if (e.code === 'KeyB' && !e.repeat) { closeDrops(); toggleEmotes(); }
+    if (e.code === 'KeyG' && !e.repeat) toggleDrops();
+    if (!dropEl.classList.contains('hidden') && /^(Digit|Numpad)[1-9]$/.test(e.code)) { const b = dropEl.children[Number(e.code.slice(-1)) - 1]; if (b) dropIt(b.dataset.id); }
     if (!emoteEl.classList.contains('hidden') && /^(Digit|Numpad)[1-4]$/.test(e.code)) doEmote(EMOTE_LIST[Number(e.code.slice(-1)) - 1][0]);
     if (talking === 'ask' && /^(Digit|Numpad)[123]$/.test(e.code)) answer(Number(e.code.slice(-1)) - 1);
     if (e.code === 'Escape') close();
@@ -1305,7 +1333,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
         player.stoop(s(0.45, 0.9) * (1 - s(0.95, DON)), hold.set(don.item.x, 0.86, don.item.z));
         if (don.t >= DON) don = null;
       }
-      if (gear) { gear.showBags(player); gunUp += ((raised ? 1 : 0) - gunUp) * Math.min(1, dt * 9); gear.pose(player, gunUp, alarm < 0 && wake <= 0 && !stow && !hand && !(don && don.t < 1.1), kick); }
+      if (gear) { gear.showBags(player); tools.querySelector('[data-drop]').classList.toggle('hidden', !(canDrop() && droppable().length)); gunUp += ((raised ? 1 : 0) - gunUp) * Math.min(1, dt * 9); gear.pose(player, gunUp, alarm < 0 && wake <= 0 && !stow && !hand && !(don && don.t < 1.1), kick); }
       if (stow) { player.face(stow.face); player.stow(stow.way > 0 ? stow.t : STOW - stow.t, hold.set(stow.at.x, 0.5, stow.at.z)); }
       if (hop.y) { player.float(Math.min(1, hop.y * 2)); player.group.position.y += hop.y; }
       player.group.position.y += deck;

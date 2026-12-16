@@ -144,9 +144,10 @@ export function createGear() {
 
   const items = LIST.map((spec, i) => {
     const x = XS[i % 4], z = ROWS[Math.floor(i / 4)], thing = spec.build();
-    return { ...spec, x, z, thing };
+    return { ...spec, x, z, home: { x, z }, out: false, thing };   // x, z: where it is now; out: left lying somewhere
   });
   function lay(item) {   // back on the table
+    Object.assign(item, item.home, { out: false });
     const [dy, rx, ry, rz] = item.rest;
     item.thing.position.set(item.x, TOP + dy, item.z); item.thing.rotation.set(rx, ry, rz, 'XYZ'); item.thing.visible = true; item.thing.scale.set(1, 1, 1); group.add(item.thing);
     if (item.id === 'vest') item.thing.position.y = TOP - 0.06;
@@ -188,6 +189,7 @@ export function createGear() {
   }
   function take(id, player) {
     const item = get(id);
+    if (item.out) lay(item);
     if (item.bag !== undefined) { player.set('bagStyle', item.bag); if (player.look.bag < 0) player.set('bag', 0); return; }
     for (const other of item.outfit ? ['uniform', 'coat'] : id === 'rifle' ? ['shield'] : id === 'shield' ? ['rifle'] : []) if (other !== id && have.has(other)) giveBack(other, player);
     have.add(id);
@@ -199,8 +201,21 @@ export function createGear() {
     }
     dress(player);
   }
+  // let go of it here (y: the floor). It lies where you leave it until you pick it up again
+  const bounds = new THREE.Box3();
+  function drop(id, player, x, z, y, turn) {
+    const item = get(id);
+    if (item.bag !== undefined) player.set('bag', -1);
+    else { have.delete(id); if (id === 'pistol') holster?.removeFromParent(); }
+    const [, rx, ry, rz] = id === 'shield' ? [0, -Math.PI / 2, 0, 0] : item.rest, t = item.thing;
+    group.add(t); t.visible = true; t.scale.set(1, 1, 1); t.position.set(0, 0, 0); t.rotation.set(rx, ry, rz, 'XYZ');
+    t.rotateOnWorldAxis(V(0, 1, 0), turn); t.updateMatrixWorld(true); bounds.setFromObject(t);
+    t.position.set(x, y + (bounds.isEmpty() ? 0.05 : 0.01 - bounds.min.y), z);
+    Object.assign(item, { x, z, out: true });
+    if (item.bag === undefined) dress(player);
+  }
   function giveBack(id, player) {
-    if (get(id).bag !== undefined) { player.set('bag', -1); return; }
+    if (get(id).bag !== undefined) { player.set('bag', -1); lay(get(id)); return; }
     have.delete(id); lay(get(id));
     if (id === 'pistol') holster?.removeFromParent();
     dress(player);
@@ -211,14 +226,14 @@ export function createGear() {
     group, items, have,
     solid: (x, z) => x > -13.35 && x < -6.15 && ROWS.some((r) => Math.abs(z - r) < 0.55),
     nearest(x, z) { let best = null, d = 1.5; for (const i of items) { const k = Math.hypot(x - i.x, z - i.z); if (k < d) { d = k; best = i; } } return best; },
-    take, giveBack, worn,
+    take, giveBack, worn, drop,
     // under a space suit nothing else you wear is seen
     hide(on) { for (const id of have) { const i = get(id); if (!i.outfit) i.thing.visible = !on; } for (const name in extras) for (const [, part] of extras[name]) part.visible = !on; if (holster) holster.visible = !on; },
     // the bag you are wearing is not also lying on the table
     // the coat's tails fly toward whatever is pulling (fwd: how far it is in front of you, k: how hard)
     wind(fwd, k, t) { extras.coat.forEach(([joint, part], i) => { if (joint !== 'Spine') part.rotation.x = -fwd * k * (0.75 + 0.3 * Math.sin(t * 19 + i * 2)); }); },
-    showBags(player) { for (const i of items) if (i.bag !== undefined) i.thing.visible = !worn(i, player); },
-    reset(player) { for (const id of [...have]) giveBack(id, player); },
+    showBags(player) { for (const i of items) if (i.bag !== undefined) { if (i.out && worn(i, player)) lay(i); i.thing.visible = !worn(i, player); } },
+    reset(player) { for (const id of [...have]) giveBack(id, player); for (const i of items) if (i.out) lay(i); },
     // weapons and the shield go back to the table (handed in, or taken off you)
     surrender(player) { const gone = items.filter((i) => i.forbidden && have.has(i.id)); for (const i of gone) giveBack(i.id, player); return gone.length; },
     forbidden: () => items.some((i) => i.forbidden && have.has(i.id)),
