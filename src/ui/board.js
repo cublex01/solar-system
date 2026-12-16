@@ -12,9 +12,9 @@ async function ask(path, body) {
   return data;
 }
 // asked for when the race begins: the server notes the time, so it can tell later that the race really took that long
-export const startRace = () => ask('race/start', {}).then((d) => d.token, () => null);
-export const postTime = (token, s, name) => ask('race/finish', { token, s, name });
-export const fetchBoard = () => ask('board');
+export const startRace = (kind) => ask('race/start', { kind }).then((d) => d.token, () => null);
+export const postTime = (token, s, name, kind) => ask('race/finish', { token, s, name, kind });
+export const fetchBoard = (kind) => ask(kind ? `board/${kind}` : 'board');
 
 export function fillBoard(box, rows) {
   box.innerHTML = '<div class="wb-tabs"><button type="button" data-tab="today">Today</button><button type="button" data-tab="all">All time</button></div><ol></ol>';

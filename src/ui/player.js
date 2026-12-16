@@ -329,7 +329,7 @@ export function createPlayer() {
       lean('Spine', 0.3); lean('HeadPivot', 0.18); lean('KneeL', 0.2); lean('KneeR', 0.2); lean('HipL', -0.1); lean('HipR', -0.1);
       if (k > 0) this.reach(target, k);
     },
-    get hasBag() { return ready && look.bag >= 0; },
+    get hasBag() { return ready && pack.group.visible; },   // only a bag you can actually see
     bagMouth: (out, depth) => pack.mouth(out, depth),
     // putting something away (t runs forwards) or taking it out (backwards): stoop for it, then lift it over your
     // shoulder into the open bag. Call after update(); ground is where the thing lies.

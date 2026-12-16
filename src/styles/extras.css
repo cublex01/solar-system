@@ -670,3 +670,16 @@ body.helming .topbar, body.helming .bottom, body.helming #panel, body.helming #h
 .walk.touch .walk-car button { width: 62px; height: 62px; font-size: 11px; }
 .walk.touch .walk-car small { display: none; }
 .walk.in-car .walk-tools [data-look], .walk.in-car .walk-tools [data-emote], .walk.in-car .walk-tools [data-camera], .walk.in-car .walk-tools [data-drop] { display: none; }
+.walk-car button.hidden { display: none; }
+.walk-chase { position: absolute; z-index: 3; left: 50%; top: 58px; transform: translateX(-50%); min-width: 232px; box-sizing: border-box; padding: 10px 38px 12px; border-radius: 16px; background: rgba(8, 14, 28, 0.84); border: 1px solid rgba(229, 140, 255, 0.55); color: #f6e9ff; text-align: center; font-family: 'Space Grotesk', Arial, sans-serif; }
+.walk-chase.hidden { display: none; }
+.walk-chase b { display: block; font-size: 26px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.walk-chase span { display: block; font-size: 12px; margin: 3px 0 8px; color: #e58cff; }
+.walk-chase i { display: block; height: 7px; border-radius: 4px; background: rgba(229, 140, 255, 0.18); overflow: hidden; }
+.walk-chase u { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff4a5a, #4a7dff); }
+.walk-chase button { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.08); color: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+.walk.touch .walk-chase { top: 52px; min-width: 190px; padding: 7px 34px 9px; }
+.walk.touch .walk-chase b { font-size: 20px; }
+.walk.chasing .walk-arrow { display: none; }
+.walk-hint, .walk-place { transition: opacity 0.7s ease, visibility 0.7s; }
+.walk.quiet .walk-hint, .walk.quiet .walk-place.idle, .walk .walk-place:empty { opacity: 0 !important; visibility: hidden; }

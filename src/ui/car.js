@@ -29,7 +29,105 @@ export function createCar({ scene, player, clear, walkable, sfx, say }) {
       else { if (o.name === 'door') door = o; sprung.add(o); }
     }
     ready = !!door;
+    if (ready) buildCockpit();
   }, undefined, (err) => console.warn('The police car could not be loaded.', err));
+
+  // ---------------------------------------------------------------- the driver's view: the model's own steering wheel, cut free so it turns,
+  // two gloved hands on it and a speedometer on the dash
+  let wheelAt = null, cockpit = null, dial = null, dialText = '', glass = [];
+  const axis = new THREE.Vector3(), upRim = new THREE.Vector3(), hands = [];
+  function buildCockpit() {
+    const inBox = (v) => v.x > 0.272 && v.x < 0.698 && v.y > 0.693 && v.y < 1.09 && v.z > 0.528 && v.z < 0.748;
+    const found = [];
+    sprung.updateMatrixWorld(true);
+    const inv = sprung.matrixWorld.clone().invert(), v = new THREE.Vector3();
+    sprung.traverse((n) => { if (n.isMesh && n.material.name === 'PoliceInterior' && n.geometry.index) found.push(n); });
+    wheelAt = new THREE.Group(); wheelAt.position.set(0.485, 0.892, 0.64);
+    let top = [0, 0], low = [0, 0];
+    for (const n of found) {
+      if (door === n || door.getObjectById(n.id)) continue;
+      const g = n.geometry, pos = g.attributes.position, ix = g.index.array, m = inv.clone().multiply(n.matrixWorld), keep = [], cut = [];
+      const inside = new Uint8Array(pos.count);
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(m);
+        if (inBox(v)) { inside[i] = 1; if (v.y > 1.03) { top[0] += v.z; top[1]++; } else if (v.y < 0.76) { low[0] += v.z; low[1]++; } }
+      }
+      for (let i = 0; i < ix.length; i += 3) (inside[ix[i]] && inside[ix[i + 1]] && inside[ix[i + 2]] ? cut : keep).push(ix[i], ix[i + 1], ix[i + 2]);
+      if (!cut.length) continue;
+      const free = g.clone(); free.setIndex(cut); free.applyMatrix4(m); free.translate(-0.485, -0.892, -0.64);
+      free.computeBoundingSphere(); free.computeBoundingBox();
+      g.setIndex(keep);
+      wheelAt.add(new THREE.Mesh(free, n.material));
+    }
+    // and the windscreen, so it can be taken out of the way when you look through it
+    const skins = []; sprung.traverse((n) => { if (n.isMesh && n.material.name === 'PoliceExterior' && n.geometry.index && n !== door && !door.getObjectById(n.id)) skins.push(n); });
+    for (const n of skins) {
+      const g = n.geometry, pos = g.attributes.position, ix = g.index.array, m = inv.clone().multiply(n.matrixWorld), keep = [], cut = [], inside = new Uint8Array(pos.count);
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(m);
+        inside[i] = Math.abs(0.887 * v.y + 0.462 * v.z - 1.392) < 0.085 && Math.abs(v.x) < 0.97 && v.y > 0.93 && v.y < 1.42 ? 1 : 0;
+      }
+      for (let i = 0; i < ix.length; i += 3) (inside[ix[i]] && inside[ix[i + 1]] && inside[ix[i + 2]] ? cut : keep).push(ix[i], ix[i + 1], ix[i + 2]);
+      if (!cut.length) continue;
+      const pane = g.clone(); pane.setIndex(cut); g.setIndex(keep);
+      const mesh = new THREE.Mesh(pane, n.material); mesh.position.copy(n.position); mesh.quaternion.copy(n.quaternion); mesh.scale.copy(n.scale);
+      n.parent.add(mesh); glass.push(mesh);
+    }
+    const lean = top[1] && low[1] ? top[0] / top[1] - low[0] / low[1] : 0.14;
+    upRim.set(0, 0.33, lean).normalize(); axis.set(0, -upRim.z, upRim.y);
+    sprung.add(wheelAt);
+
+    cockpit = new THREE.Group(); cockpit.visible = false; sprung.add(cockpit);
+    const glove = new THREE.MeshStandardMaterial({ color: 0x3b3f46, roughness: 0.75 }), sleeve = new THREE.MeshStandardMaterial({ color: 0x1b2433, roughness: 0.9 });
+    for (const side of [1, -1]) {
+      const hand = new THREE.Group();
+      const palm = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.055, 4, 10), glove); palm.scale.z = 0.78; hand.add(palm);
+      for (let f = 0; f < 4; f++) {
+        const finger = new THREE.Mesh(new THREE.TorusGeometry(0.029, 0.011, 6, 12, Math.PI * 1.25), glove);
+        finger.rotation.set(Math.PI / 2, 0, -0.4); finger.position.set(-side * 0.008, -0.036 + f * 0.024, 0.014); hand.add(finger);
+      }
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.05, 1, 12), sleeve);
+      cockpit.add(hand, arm);
+      hands.push({ side, hand, arm, elbow: new THREE.Vector3(0.485 + side * 0.3, 0.74, 0.16) });
+    }
+    const c = document.createElement('canvas'); c.width = 512; c.height = 208;
+    dial = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 0.102), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, toneMapped: false, depthWrite: false, depthTest: false }));
+    dial.material.map.colorSpace = THREE.SRGBColorSpace;
+    dial.position.set(0.485, 1.158, 0.8); dial.rotation.set(0.25, Math.PI, 0, 'YXZ'); dial.renderOrder = 2;
+    cockpit.add(dial);
+    const lampIn = new THREE.PointLight(0x9fc4ff, 0.35, 1.6, 1.5); lampIn.position.set(0.3, 1.28, 0.3); cockpit.add(lampIn);
+  }
+  const upY = new THREE.Vector3(0, 1, 0), grip = new THREE.Vector3(), span = new THREE.Vector3();
+  function drive() {
+    if (!wheelAt) return;
+    const turn = st.steer * 3.4;
+    wheelAt.quaternion.setFromAxisAngle(axis, turn);
+    if (!cockpit.visible) return;
+    const held = clamp(turn, -1.15, 1.15);   // past that the rim slides through your hands
+    for (const h of hands) {
+      grip.copy(upRim).multiplyScalar(0.178 * Math.cos(1.15)); grip.x += h.side * 0.178 * Math.sin(1.15);
+      grip.applyAxisAngle(axis, held);
+      h.hand.position.copy(grip).add(wheelAt.position).addScaledVector(axis, -0.012);
+      h.hand.quaternion.setFromUnitVectors(upY, span.copy(grip).cross(axis).normalize().multiplyScalar(h.side));
+      span.copy(h.hand.position).sub(h.elbow);
+      const long = span.length();
+      h.arm.scale.y = Math.max(0.05, long - 0.045);
+      h.arm.quaternion.setFromUnitVectors(upY, span.normalize());
+      h.arm.position.copy(h.elbow).addScaledVector(span, (long - 0.045) / 2);
+    }
+    const kmh = Math.round(Math.abs(st.v) * 3.6), gear = st.v < -0.5 ? 'R' : kmh < 2 ? 'P' : 'D', text = kmh + gear + (st.siren ? '!' : '');
+    if (text === dialText) return; dialText = text;
+    const c = dial.material.map.image, g = c.getContext('2d');
+    g.clearRect(0, 0, 512, 208);
+    g.fillStyle = 'rgba(3,12,22,0.82)'; g.beginPath(); g.roundRect(4, 4, 504, 200, 28); g.fill();
+    g.strokeStyle = st.siren ? '#ff4a5a' : '#53e6ff'; g.lineWidth = 4; g.stroke();
+    g.fillStyle = '#e9fbff'; g.textAlign = 'right'; g.font = '600 148px system-ui, sans-serif'; g.fillText(String(kmh), 318, 156);
+    g.textAlign = 'left'; g.font = '500 44px system-ui, sans-serif'; g.fillStyle = '#7fb9c9'; g.fillText('km/h', 342, 156);
+    g.font = '700 76px system-ui, sans-serif'; g.fillStyle = gear === 'R' ? '#ffb347' : '#53e6ff'; g.fillText(gear, 350, 96);
+    g.fillStyle = 'rgba(83,230,255,0.18)'; g.fillRect(36, 174, 440, 12);
+    g.fillStyle = kmh > 100 ? '#ff4a5a' : '#53e6ff'; g.fillRect(36, 174, 440 * Math.min(1, kmh / (TOP * 3.6)), 12);
+    dial.material.map.needsUpdate = true;
+  }
 
   // lights exist from the start and are only turned up and down, so nothing has to be rebuilt when they come on
   const beam = new THREE.SpotLight(0xfff0cf, 0, 55, 0.55, 0.6, 1.2);
@@ -219,6 +317,7 @@ export function createCar({ scene, player, clear, walkable, sfx, say }) {
     glow('lamp_right', flash === 2, 0x2060ff, flash === 2 ? 6 : flash ? 0.15 : 0.6);
     glow('lamp_head', on, 0xfff3d0, on ? 5 : 0.4);
     glow('lamp_tail', on, 0xff1810, on ? (st.brake ? 7 : 2) : 0.4);
+    drive();
     sound(dt, throttle);
     return out;
   }
@@ -237,6 +336,7 @@ export function createCar({ scene, player, clear, walkable, sfx, say }) {
     blocks: (x, z) => { if (!ready || st.mode !== 'parked') return false; const [lx, lz] = local(x, z); return Math.abs(lx) < 1.32 && lz > -2.95 && lz < 3.05; },
     toggleSiren() { if (st.mode === 'driving') { st.siren = !st.siren; sfx.play('tap'); } return st.siren; },
     horn(on) { st.horn = on; },
+    cockpit(on) { if (cockpit) { cockpit.visible = on; for (const g of glass) g.visible = !on; } },
     reset() { Object.assign(st, { mode: 'parked', t: 0, ...HOME, v: 0, steer: 0, siren: false, horn: false, brake: false }); if (door) door.rotation.y = 0; },
   };
 }
