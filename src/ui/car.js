@@ -169,7 +169,9 @@ export function createCar({ scene, player, clear, walkable, sfx, say }) {
 
   const world = (lx, lz) => ({ x: st.x + lx * Math.cos(st.h) + lz * Math.sin(st.h), z: st.z - lx * Math.sin(st.h) + lz * Math.cos(st.h) });
   const local = (x, z) => [(x - st.x) * Math.cos(st.h) - (z - st.z) * Math.sin(st.h), (x - st.x) * Math.sin(st.h) + (z - st.z) * Math.cos(st.h)];
-  const EDGE = [[1.05, 2.75], [-1.05, 2.75], [0, 2.8], [1.05, -2.6], [-1.05, -2.6], [0, -2.65], [1.1, 0], [-1.1, 0], [1.1, 1.4], [-1.1, 1.4], [1.1, -1.3], [-1.1, -1.3]];
+  const EDGE = [];   // points round the car's outline, close enough together that not even a lamp post slips between two
+  for (let lz = -2.6; lz <= 2.75; lz += 0.535) EDGE.push([1.05, lz], [-1.05, lz]);
+  for (const lx of [-0.525, 0, 0.525]) EDGE.push([lx, 2.78], [lx, -2.63]);
   const fits = () => EDGE.every(([lx, lz]) => { const p = world(lx, lz); return clear(p.x, p.z); });
 
   // ---------------------------------------------------------------- the engine, siren and horn

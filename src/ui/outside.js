@@ -9,7 +9,7 @@ const PADS = [[-25, 30], [25, 30]];
 const DOME_Z = -36;
 
 export function createOutside() {
-  const group = new THREE.Group(), live = [], solids = PADS.map(([x, z]) => [x, z, 6.6]);
+  const group = new THREE.Group(), live = [], solids = [];
   const lit = (color) => new THREE.MeshBasicMaterial({ color, toneMapped: false });
   const air = (color, opacity, extra = {}) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, ...extra });
   const steel = new THREE.MeshStandardMaterial({ color: 0x5b697c, metalness: 0.92, roughness: 0.3 });
@@ -24,7 +24,7 @@ export function createOutside() {
   const halos = [];
   for (let z = 17; z < 104; z += 10) for (const sx of [-1, 1]) {
     const g = new THREE.Group(); g.position.set(sx * 4.3, 0, z); g.scale.x = sx; group.add(g);
-    add(mast, dark, 0, 0, 0, g); add(strip, cyan, -0.115, 0, 0, g); solids.push([sx * 4.3, z, 0.55]);
+    add(mast, dark, 0, 0, 0, g); add(strip, cyan, -0.115, 0, 0, g); solids.push([sx * 4.3, z, 0.43]);
     add(new THREE.CylinderGeometry(0.3, 0.42, 0.22, 16), dark, 0, 0.11, 0, g);
     add(new THREE.SphereGeometry(0.13, 12, 8), white, -1.0, 4.9, 0, g);
     halos.push(add(halo, cyan, -1.0, 4.9, 0, g));
@@ -45,7 +45,7 @@ export function createOutside() {
     add(new THREE.TorusGeometry(5.6, 0.22, 10, 72, Math.PI), steel, 0, 0, z);
     add(new THREE.TorusGeometry(5.3, 0.05, 8, 72, Math.PI), lit(colour), 0, 0, z);
     add(new THREE.RingGeometry(5.3, 5.62, 72, 1, 0, Math.PI), air(colour, 0.12), 0, 0, z);
-    for (const sx of [-1, 1]) { add(new THREE.BoxGeometry(0.9, 0.7, 0.9), dark, sx * 5.6, 0.35, z); solids.push([sx * 5.6, z, 0.7]); }
+    for (const sx of [-1, 1]) { add(new THREE.BoxGeometry(0.9, 0.7, 0.9), dark, sx * 5.6, 0.35, z); solids.push([sx * 5.6, z, 0.56]); }
     const nodes = Array.from({ length: 3 }, () => add(new THREE.SphereGeometry(0.14, 12, 8), white, 0, 0, z));
     live.push((t) => nodes.forEach((n, i) => { const a = ((t * 0.22 + i / 3) % 1) * Math.PI; n.position.set(Math.cos(a) * 5.6, Math.sin(a) * 5.6, z); }));
   }
@@ -71,7 +71,7 @@ export function createOutside() {
   // ----- searchlights behind the building, sweeping the sky
   const cone = new THREE.CylinderGeometry(3.2, 0.25, 80, 24, 1, true); cone.translate(0, 40, 0);
   [[-19, -12], [19, -12], [-21, -52], [21, -52]].forEach(([x, z], i) => {
-    add(new THREE.CylinderGeometry(1.0, 1.4, 1.2, 16), dark, x, 0.6, z); solids.push([x, z, 1.6]);
+    add(new THREE.CylinderGeometry(1.0, 1.4, 1.2, 16), dark, x, 0.6, z); solids.push([x, z, 1.42]);
     const beam = add(cone, air(0x9fd8ff, 0.055), x, 1.2, z);
     live.push((t) => beam.rotation.set(Math.sin(t * 0.27 + i * 1.7) * 0.42, 0, Math.cos(t * 0.21 + i * 2.3) * 0.5));
   });
@@ -128,5 +128,7 @@ export function createOutside() {
   add(new THREE.SphereGeometry(34, 48, 32), new THREE.MeshBasicMaterial({ map: skin, color: 0xb9b3ad, fog: false }), 0, 0, 0, planet);
   add(new THREE.RingGeometry(44, 66, 96), new THREE.MeshBasicMaterial({ color: 0xc9b89a, transparent: true, opacity: 0.45, side: THREE.DoubleSide, fog: false }), 0, 0, 0, planet).rotation.x = -Math.PI / 2;
 
-  return { group, solids, update: (t) => live.forEach((f) => f(t)) };
+  // the pads are eight-sided, so they are tested as eight flat edges and not as a circle round them
+  const onPad = (x, z) => PADS.some(([px, pz]) => Array.from({ length: 8 }, (_, k) => (k + 0.5) * Math.PI / 4).every((a) => (x - px) * Math.sin(a) + (z - pz) * Math.cos(a) < 6.2));
+  return { group, solids, onPad, update: (t) => live.forEach((f) => f(t)) };
 }

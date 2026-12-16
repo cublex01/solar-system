@@ -683,3 +683,5 @@ body.helming .topbar, body.helming .bottom, body.helming #panel, body.helming #h
 .walk.chasing .walk-arrow { display: none; }
 .walk-hint, .walk-place { transition: opacity 0.7s ease, visibility 0.7s; }
 .walk.quiet .walk-hint, .walk.quiet .walk-place.idle, .walk .walk-place:empty { opacity: 0 !important; visibility: hidden; }
+.walk-use, .walk-car { transition: opacity 0.6s ease, visibility 0.6s; }
+.walk.no-prompt .walk-use, .walk.no-carbar .walk-car { opacity: 0; visibility: hidden; }

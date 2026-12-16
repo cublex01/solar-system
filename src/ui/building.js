@@ -89,6 +89,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   let stepAt = 0, doorOpen = false, gateOpen = false, shownT = 0;
   addEventListener('pointerdown', () => { if (running) sfx.unlock(); }); addEventListener('keydown', () => { if (running) sfx.unlock(); });
   // ----- field gear: the table outside. Take something with E, put it back with E at the same place
+  let promptT = 0, promptWas = '', driveT = 0;
   let chase = null, helpT = 0;   // helpT: how long you have been playing; the instructions go after a while
   let car = null, carCam = null, lookedAt = 0, gear = null, don = null, raised = false, gunUp = 0, drawRaise = () => {};
   // ----- the shooting range: hold the mouse button, Space or FIRE; R reloads
@@ -850,7 +851,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const [a, b] = rel(x, z); if (Math.hypot(a, b) < 13.1) return !blocked(x, z);       // the lab hall
     if (R(x, z, -12.6, 12.6, -23, 10.6, -0.4) || Math.hypot(a, b) < 14.5) return false;   // the building from the outside
     if (R(x, z, -4.5, 4.5, 11, 15, -0.2)) return !(Math.abs(x) > 2.4 && Math.abs(x) < 3.6 && z > 13);   // under the canopy
-    if (outside && outside.solids.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r)) return false;
+    if (outside && (outside.onPad(x, z) || outside.solids.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r))) return false;
     if (lumps.some(([lx, lz, rx, rz]) => ((x - lx) / rx) ** 2 + ((z - lz) / rz) ** 2 < 1)) return false;   // rocks and dunes
     return Math.abs(x) < 170 && z < 170 && z > -170;
   }
@@ -858,7 +859,8 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   function carClear(x, z, theirs = false) {
     if (theirs && Math.hypot(x - car.state.x, z - car.state.z) < 2.4) return false;
     const [a, b] = rel(x, z);
-    if (Math.hypot(a, b) < 15 || R(x, z, -13.2, 13.2, -24, 15.6, 0) || Math.hypot(x - HOME_GATE.x, z - HOME_GATE.z) < 4.2) return false;
+    if (Math.hypot(a, b) < 14.6 || R(x, z, -12.8, 12.8, -23.4, 10.9, 0) || R(x, z, -4.6, 4.6, 10, 15.2, 0)) return false;   // the lab and its canopy
+    if (Math.abs(x - HOME_GATE.x) < 0.7 && Math.abs(z - HOME_GATE.z) < 2.0) return false;                                  // the gate itself
     if (!theirs && chase?.blocks(x, z)) return false;
     if (car.blocks(x, z)) return true;
     return ok(x, z);
@@ -980,7 +982,11 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       let x, z; do { x = (Math.random() - 0.5) * 260; z = (Math.random() - 0.5) * 260 - 20; } while (Math.abs(x) < 34 && z > -62 && z < 70);   // keep the building, the hall and the road clear
       const s = 0.4 + Math.random() * Math.random() * 3.2; e.set(Math.random() * 3, Math.random() * 6, Math.random() * 3); q.setFromEuler(e);
       mx.compose(new THREE.Vector3(x, s * 0.3, z), q, new THREE.Vector3(s * 1.3, s, s * 1.1)); rocks.setMatrixAt(i, mx);
-      if (s > 0.5) lumps.push([x, z, s * 1.15, s * 1.15]);
+      if (s > 0.5) {   // as wide as this rock really is, the way it happens to be lying
+        let rx = 0, rz = 0; const pt = new THREE.Vector3(), verts = rockGeo.attributes.position;
+        for (let k = 0; k < verts.count; k++) { pt.fromBufferAttribute(verts, k).applyMatrix4(mx); rx = Math.max(rx, Math.abs(pt.x - x)); rz = Math.max(rz, Math.abs(pt.z - z)); }
+        lumps.push([x, z, rx * 0.93, rz * 0.93]);
+      }
     } scene.add(rocks);
     const road = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 150), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0.1, map: tex(64, 256, (c, W, H) => { c.fillStyle = '#4a5260'; c.fillRect(0, 0, W, H); c.fillStyle = '#6ff2ff'; for (let y = 0; y < H; y += 64) c.fillRect(W / 2 - 2, y + 8, 4, 30); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(2, 0, 2, H); c.fillRect(W - 4, 0, 2, H); }, [1, 30]) }));
     road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, 89); scene.add(road);
@@ -1384,6 +1390,9 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     coach.tick(!resume.asking && !floating && !riding && loadEl.classList.contains('hidden') && !talking && !consoleOpen && !photo.state.on, !useBtn.classList.contains('hidden'));
     clock += dt;
     if (loadEl.classList.contains('hidden') && !resume.asking) helpT += Math.min(dt, 0.1);
+    promptT = useBtn.classList.contains('hidden') || useText !== promptWas ? 0 : promptT + Math.min(dt, 0.1); promptWas = useText;
+    driveT = car?.state.mode === 'driving' ? driveT + Math.min(dt, 0.1) : 0;
+    root.classList.toggle('no-prompt', !onTouch.matches && promptT > 5); root.classList.toggle('no-carbar', !onTouch.matches && driveT > 8);
     root.classList.toggle('quiet', helpT > 12); placeEl.classList.toggle('idle', !(hintT > 0) && !car?.busy);
     let fx = 0, fz = 0;
     if (keys.KeyW || keys.ArrowUp) fz -= 1; if (keys.KeyS || keys.ArrowDown) fz += 1; if (keys.KeyA) fx -= 1; if (keys.KeyD) fx += 1;
