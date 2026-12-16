@@ -30,6 +30,7 @@ export function createSounds(given = null) {
     rumble: (k) => [['thruster', 0.12 + 0.28 * k, 1, 0, 1.0]],
     wind: (k) => [['pull', 0.08 + 0.3 * k, 0.75 + 0.5 * k, 0, 0.55]],
     warp: () => [['warp', 0.55], ['boom', 0.45, 1, 0.5]],
+    carOpen: () => [['latch', 0.6, 0.9]], carClose: () => [['thud', 0.5, 1.7], ['ding', 0.22, 0.55], ['latch', 0.4, 0.75, 0.03]],
   };
   try { muted = !given && localStorage.getItem('lab-muted') === '1'; } catch (e) { /* fine */ }
 
@@ -67,6 +68,9 @@ export function createSounds(given = null) {
   const SOUNDS = {
     emote(t) { [523, 784].forEach((f, i) => tone(t + i * 0.08, 0.2, 0.04, f)); },
     wear(t) { noise(t, 0.3, 0.07, 'bandpass', 1200, 700, 0.8, 0.05); },
+    carOpen(t) { noise(t, 0.05, 0.16, 'bandpass', 2400, 1600, 2); noise(t + 0.08, 0.4, 0.04, 'bandpass', 700, 1100, 3, 0.08); },
+    carClose(t) { noise(t, 0.16, 0.3, 'lowpass', 900, 160, 0.7, 0.003); tone(t, 0.2, 0.16, 120, 48, 'sine', 0.003); },
+    carStart(t) { for (let i = 0; i < 4; i++) { noise(t + i * 0.13, 0.1, 0.07, 'bandpass', 600, 300, 1.5, 0.01); tone(t + i * 0.13, 0.11, 0.06, 95, 70, 'sawtooth', 0.01); } },
     warp(t) { noise(t, 0.9, 0.16, 'bandpass', 300, 2400, 0.9, 0.3); tone(t + 0.5, 0.7, 0.1, 110, 35, 'sine', 0.05); },
     // a heel on the floor: indoors a firm tap with a little body, outside a soft crunch of sand
     step(t, sand, run) {

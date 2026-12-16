@@ -259,6 +259,13 @@ export function createPlayer() {
       el.quaternion.slerp(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -bend), w);
     },
     face(h) { heading = h; },
+    // folding into a car seat: hips and knees bend and the body drops, k from 0 (standing) to 1 (sat). Call after update()
+    seated(k) {
+      if (k <= 0) return;
+      const to = { HipL: -1.6, HipR: -1.6, KneeL: 1.7, KneeR: 1.7, Spine: 0.3, HeadPivot: 0.15, ShoulderL: -0.7, ShoulderR: -0.7, ElbowL: -0.6, ElbowR: -0.6 };
+      for (const n in to) { const j = joints[n]; if (j) j.rotation.x += (to[n] - j.rotation.x) * k; }
+      group.position.y -= 0.42 * k;
+    },
     // caught in a wormhole's pull: the body gives to it and the clothes snap like flags. pull is a world direction
     // toward it, as long as it is strong (0 to 1). Call after update()
     wind(pull, t) {

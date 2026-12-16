@@ -659,3 +659,14 @@ body.helming .topbar, body.helming .bottom, body.helming #panel, body.helming #h
 .walk.touch .walk-emotes { right: auto; left: 50%; top: auto; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(420px, 62%); grid-template-columns: repeat(4, 1fr); }
 .walk-tools [data-drop].hidden { display: none; }
 .walk.touch .walk-drops small { display: none; }
+/* the police car */
+.walk-car { position: absolute; z-index: 3; right: 14px; bottom: 24px; display: flex; gap: 10px; }
+.walk-car.hidden { display: none; }
+.walk-car button { cursor: pointer; width: 74px; height: 74px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: rgba(8, 20, 34, 0.82); border: 1px solid rgba(111, 242, 255, 0.45); color: #dff9ff; font: 600 13px 'Space Grotesk', Arial, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+.walk-car button:active { background: rgba(111, 242, 255, 0.28); }
+.walk-car button.on { border-color: #ff5a66; background: rgba(255, 50, 70, 0.3); }
+.walk-car small { opacity: 0.55; font-size: 10px; }
+.walk.touch .walk-car { right: max(128px, calc(env(safe-area-inset-right) + 128px)); bottom: max(16px, env(safe-area-inset-bottom)); }
+.walk.touch .walk-car button { width: 62px; height: 62px; font-size: 11px; }
+.walk.touch .walk-car small { display: none; }
+.walk.in-car .walk-tools [data-look], .walk.in-car .walk-tools [data-emote], .walk.in-car .walk-tools [data-camera], .walk.in-car .walk-tools [data-drop] { display: none; }
