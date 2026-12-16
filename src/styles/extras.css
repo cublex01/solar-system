@@ -637,3 +637,11 @@ body.helming .topbar, body.helming .bottom, body.helming #panel, body.helming #h
 .walk-end .wb li i .ico { width: 1.6em; height: 1.6em; display: block; }
 #tmRoom .ico { width: 1.3em; height: 1.3em; vertical-align: middle; }
 .ch-wait { position: absolute; z-index: 60; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 11px 20px; border-radius: 999px; background: rgba(4, 16, 26, 0.92); border: 1px solid rgba(111, 242, 255, 0.55); color: #bff6ff; font: 600 14px 'Space Grotesk', Arial, sans-serif; pointer-events: none; white-space: nowrap; }
+/* choosing a character */
+.walk-look .wl-who { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.walk-look .wl-who button { min-height: 34px; }
+.walk-look .wl-slide { display: grid; gap: 3px; margin-top: 8px; font-size: 11.5px; opacity: 0.95; }
+.walk-look .wl-slide input { width: 100%; margin: 0; height: 28px; accent-color: #6ff2ff; touch-action: none; }
+.walk-look input[data-key="hue"] { -webkit-appearance: none; appearance: none; background: transparent; }
+.walk-look input[data-key="hue"]::-webkit-slider-runnable-track { height: 10px; border-radius: 9px; background: linear-gradient(90deg, #ff5a5a, #ffd24a, #5ae06a, #4ad8ff, #6a6aff, #e05aff, #ff5a5a); }
+.walk-look input[data-key="hue"]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -7px; border-radius: 50%; background: #fff; border: 3px solid #0b1830; box-shadow: 0 0 8px rgba(111, 242, 255, 0.8); }

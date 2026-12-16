@@ -10,6 +10,7 @@ import { createArrow } from './arrow.js';
 import { createResume } from './resume.js';
 import { createRace } from './race.js';
 import { count } from './stats.js';
+import { CHARACTERS } from './characters.js';
 import { ICON } from './icons.js';
 import { createLab } from './lab.js';
 import { createLightPanel } from './lightpanel.js';
@@ -598,7 +599,14 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const hex = (n) => '#' + n.toString(16).padStart(6, '0');
   function drawLook() {
     const l = player.look, dots = (part, list) => list.map((c, i) => `<button class="dot${l[part] === i ? ' on' : ''}" data-${part}="${i}" style="background:${hex(c)}" aria-label="${part} ${i + 1}"></button>`).join('');
-    lookEl.innerHTML = `<div class="wc-head"><b>My look</b><button data-x aria-label="Close">×</button></div><p>Skin</p><div class="wc-go">${dots('skin', SKINS)}</div><p>Head</p><div class="wc-go">${HEADS.map((h) => `<button class="${l.head === h ? 'on' : ''}" data-head="${h}">${{ bald: 'Bald', hair: 'Short hair', cap: 'Cap' }[h]}</button>`).join('')}</div><p>Bag</p><div class="wc-go">${BAG_STYLES.map((n, i) => `<button class="${l.bag >= 0 && l.bagStyle === i ? 'on' : ''}" data-style="${i}">${n}</button>`).join('')}<button class="${l.bag < 0 ? 'on' : ''}" data-bag="-1">None</button></div><p>Bag colour</p><div class="wc-go">${dots('bag', BAGS)}</div><p>Jacket</p><div class="wc-go">${dots('jacket', JACKETS)}</div><p class="walk-credit">Models: <a href="https://sketchfab.com/3d-models/8cab1cbeb82c4396a154f9fc8771417b" target="_blank" rel="noopener">Low-Poly M4a1</a> and <a href="https://sketchfab.com/3d-models/117f542d21954ae0a59afaedadcff338" target="_blank" rel="noopener">Low-Poly M1911</a> by TastyTony, <a href="https://sketchfab.com/3d-models/007f62827476419aa9ff3fc680e63bf9" target="_blank" rel="noopener">Olive Tactical Backpack</a> by dr3wgazmik. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, resized for this app.</p>`;
+    const own = !l.char, st = player.bodyState(), mine = player.bodyStyle(), parts = player.bodyParts();
+    const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const slide = (label, key, min, max, value, part) => `<label class="wl-slide"><span>${label}</span><input type="range" min="${min}" max="${max}" step="0.01" value="${value}" data-key="${key}"${part === undefined ? '' : ` data-part="${esc(part)}"`}></label>`;
+    const custom = own ? '' : st === 'failed' ? '<p>This character could not be loaded. Check your internet and pick it again.</p>' : st !== 'ready' ? '<p>Getting this character…</p>'
+      : slide('Height', 'size', 0.8, 1.2, mine.size || 1) + parts.map((n, i) => `${parts.length > 1 ? `<p>${esc(n.replace(/[_\d]+/g, ' ').trim() || `Part ${i + 1}`)}</p>` : ''}${slide('Colour', 'hue', 0, 1, mine.parts?.[n]?.hue || 0, n)}${slide('Brightness', 'light', 0.4, 1.8, mine.parts?.[n]?.light || 1, n)}`).join('') + '<div class="wc-go"><button data-plain>Back to how it came</button></div>';
+    const who = `<p>Character</p><div class="wc-go wl-who"><button class="${own ? 'on' : ''}" data-char="">Original</button>${CHARACTERS.map((c) => `<button class="${l.char === c.id ? 'on' : ''}" data-char="${c.id}">${c.name}</button>`).join('')}</div>`;
+    const credit = `<p class="walk-credit">Characters from Sketchfab: ${CHARACTERS.map((c) => `<a href="${c.link}" target="_blank" rel="noopener">${c.name}</a> by ${c.by}`).join(', ')}. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, resized and re-animated for this app.</p>`;
+    lookEl.innerHTML = `<div class="wc-head"><b>My look</b><button data-x aria-label="Close">×</button></div>${who}${custom}${!own ? credit : `<p>Skin</p><div class="wc-go">${dots('skin', SKINS)}</div><p>Head</p><div class="wc-go">${HEADS.map((h) => `<button class="${l.head === h ? 'on' : ''}" data-head="${h}">${{ bald: 'Bald', hair: 'Short hair', cap: 'Cap' }[h]}</button>`).join('')}</div><p>Bag</p><div class="wc-go">${BAG_STYLES.map((n, i) => `<button class="${l.bag >= 0 && l.bagStyle === i ? 'on' : ''}" data-style="${i}">${n}</button>`).join('')}<button class="${l.bag < 0 ? 'on' : ''}" data-bag="-1">None</button></div><p>Bag colour</p><div class="wc-go">${dots('bag', BAGS)}</div><p>Jacket</p><div class="wc-go">${dots('jacket', JACKETS)}</div><p class="walk-credit">Models: <a href="https://sketchfab.com/3d-models/8cab1cbeb82c4396a154f9fc8771417b" target="_blank" rel="noopener">Low-Poly M4a1</a> and <a href="https://sketchfab.com/3d-models/117f542d21954ae0a59afaedadcff338" target="_blank" rel="noopener">Low-Poly M1911</a> by TastyTony, <a href="https://sketchfab.com/3d-models/007f62827476419aa9ff3fc680e63bf9" target="_blank" rel="noopener">Olive Tactical Backpack</a> by dr3wgazmik. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, resized for this app.</p>${credit}`}`;
   }
   const closeLook = () => lookEl.classList.add('hidden');
   tools.addEventListener('click', (e) => {
@@ -612,9 +620,16 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
     if ('x' in d) return closeLook();
-    if (d.skin !== undefined) player.set('skin', Number(d.skin)); else if (d.jacket !== undefined) player.set('jacket', Number(d.jacket)); else if (d.head) player.set('head', d.head); else if (d.bag !== undefined) player.set('bag', Number(d.bag)); else if (d.style !== undefined) { player.set('bagStyle', Number(d.style)); if (player.look.bag < 0) player.set('bag', 0); }
+    if ('plain' in d) player.restyle(null);
+    else if (d.char !== undefined) { player.onBody(drawLook); player.set('char', d.char); }
+    else if (d.skin !== undefined) player.set('skin', Number(d.skin)); else if (d.jacket !== undefined) player.set('jacket', Number(d.jacket)); else if (d.head) player.set('head', d.head); else if (d.bag !== undefined) player.set('bag', Number(d.bag)); else if (d.style !== undefined) { player.set('bagStyle', Number(d.style)); if (player.look.bag < 0) player.set('bag', 0); }
     drawLook();
   });
+  lookEl.addEventListener('input', (e) => {
+    const t = e.target; if (!t.dataset?.key) return;
+    player.restyle(t.dataset.part === undefined ? { key: t.dataset.key, value: Number(t.value) } : { part: t.dataset.part, key: t.dataset.key, value: Number(t.value) });
+  });
+  for (const type of ['keydown', 'pointerdown']) lookEl.addEventListener(type, (e) => e.stopPropagation());
   // where the camera may be: inside the same rooms you can be in, so it never looks through a wall
   function roomFor(x, z) {
     if (jail >= 0) return x > -2.8 && x < 2.8 && z > -1.5 && z < 2.75;
@@ -1219,6 +1234,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       // stepping up to the drawer is walked, not slid
       const stepX = hand && hand.walk < 1 ? (hand.spot.x - hand.from.x) * dt * 1.6 : movedX, stepZ = hand && hand.walk < 1 ? (hand.spot.z - hand.from.z) * dt * 1.6 : hand ? -0.0001 : movedZ;
       player.update(dt, clock, me.x, me.z, alarm >= 0 || hop.y ? 0 : stepX, alarm >= 0 || hop.y ? 0 : stepZ,   /* no striding in mid-air */ stow ? stow.face : don ? don.face : me.yaw + Math.PI, carrying && !player.hasBag, shock, down);
+      if (third && !lookEl.classList.contains('hidden') && !down) player.aimBody(clock * 0.8);   // turning round, so you can see what you are choosing
       if (don) {
         player.face(don.face);
         const s = (a, b) => { const q = Math.max(0, Math.min(1, (don.t - a) / (b - a))); return q * q * (3 - 2 * q); };

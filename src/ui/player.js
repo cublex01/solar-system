@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { loadModel } from '../world/glb.js';
 import { createBackpack, BAGS, BAG_STYLES } from './backpack.js';
+import { CHARACTERS, loadCharacter } from './characters.js';
 
 export const SKINS = [0xf1c7a5, 0xd8a178, 0xb27a52, 0x8d5a3b, 0x6b4128, 0x472a1a];
 export const JACKETS = [0x252a33, 0x1f3a5f, 0x5c1f26, 0x2f4a33, 0xb5651d, 0xd9d9d4];
@@ -16,7 +17,17 @@ export function createPlayer() {
   const look = { skin: 3, head: 'hair', jacket: 0, bag: 0, bagStyle: 0 };   // bag: a colour of BAGS, or -1 for none
   const pack = createBackpack();
   try { Object.assign(look, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* the look is just not remembered */ }
-  const joints = {}, mats = {};
+  const joints = {}, mats = {}, ownMeshes = [], bodies = {}, asked = {};
+  let body = null, headOn = true, changed = () => {};
+  function fetchBody(id) {   // a character is only downloaded once somebody picks it
+    const def = CHARACTERS.find((c) => c.id === id);
+    if (!def || asked[id] || !ready) return;
+    asked[id] = 'loading';
+    loadCharacter(def, group, joints, (b) => { bodies[id] = b; asked[id] = 'ready'; b.show(false); paint(); changed(); },
+      (err) => { asked[id] = 'failed'; console.warn('That character could not be loaded.', err); changed(); });
+  }
+  const redraw = group.updateMatrixWorld;   // after every pose is set and before anything is drawn, the chosen body copies it
+  group.updateMatrixWorld = function (force) { if (body) body.sync(); redraw.call(this, force); };
   let outfit = null, capped = false, suited = false, suit = null, ready = false, phase = 0, amp = 0, heading = null, carry = 0;
   const fill = new THREE.PointLight(0xdfeaff, 2.2, 4.5, 1.6); fill.position.set(0.5, 2.1, 1.1); group.add(fill);   // so you can be seen out in the night
 
@@ -34,14 +45,19 @@ export function createPlayer() {
   }
   function paint() {
     if (!ready) return;
+    if (look.char && !asked[look.char]) fetchBody(look.char);
+    body = (!suited && bodies[look.char]) || null;   // in the space suit you are yourself again
+    for (const id in bodies) bodies[id].show(bodies[id] === body);
+    if (body) { body.style((look.styles || {})[look.char] || {}); body.head(headOn); }
+    for (const m of ownMeshes) m.visible = !body;
     tailor(suited ? 1 : CUT[outfit] ?? 1);
     for (const [mesh, skin] of hands) mesh.material = suited ? suitGlove : outfit === 'uniform' ? glove : skin;   // the uniform and the space suit come with gloves
     if (mats.Skin) mats.Skin.color.setHex(SKINS[look.skin] ?? SKINS[3]);
     const wear = suited ? { Jacket: 0xe8ebee, Tee: 0xd3d8de, Jeans: 0xdfe3e8, Shoe: 0x848b94 } : { uniform: { Jacket: 0x555a47, Tee: 0x4a4f3c, Jeans: 0x4c513f, Shoe: 0x2e2a22 }, coat: { Jacket: 0xeef2f4 } }[outfit] || {};
     for (const [name, plain] of [['Jacket', JACKETS[look.jacket] ?? JACKETS[0]], ['Tee', 0xe8e6e0], ['Jeans', 0x2f4a6e], ['Shoe', 0xe9e9e6]]) mats[name]?.color.setHex(wear[name] ?? plain);
-    if (joints.Hair) joints.Hair.visible = !capped && look.head === 'hair';   // a helmet covers it
-    if (joints.Cap) joints.Cap.visible = !capped && !suited && look.head === 'cap';
-    pack.group.visible = look.bag >= 0 && !suited; if (look.bag >= 0) pack.color(BAGS[look.bag] ?? BAGS[0]);
+    if (joints.Hair) joints.Hair.visible = !body && !capped && look.head === 'hair';   // a helmet covers it
+    if (joints.Cap) joints.Cap.visible = !body && !capped && !suited && look.head === 'cap';
+    pack.group.visible = look.bag >= 0 && !suited && !body; if (look.bag >= 0) pack.color(BAGS[look.bag] ?? BAGS[0]);
     pack.style(BAG_STYLES[look.bagStyle] ? look.bagStyle : 0);
   }
   const suitGlove = new THREE.MeshStandardMaterial({ color: 0xc9ced6, roughness: 0.7 });
@@ -106,7 +122,7 @@ export function createPlayer() {
   loadModel('models/player.glb', (gltf) => {
     gltf.scene.traverse((o) => {
       if (o.name) joints[o.name] = o;
-      if (o.isMesh && o.material) mats[o.material.name] = o.material;
+      if (o.isMesh && o.material) { mats[o.material.name] = o.material; ownMeshes.push(o); }
     });
     for (const h of [joints.ElbowL, joints.ElbowR]) h?.traverse((o) => { if (o.isMesh && o.material.name === 'Skin') hands.push([o, o.material]); });
     gltf.scene.traverse((o) => {
@@ -174,7 +190,19 @@ export function createPlayer() {
     // your own eyes: where they are on the body, and the head out of the way while you look through them
     // down: how flat you are lying; then the view sits a little over the chest, so you do not look into your own collar
     eyes(out, down = 0) { const h = joints.HeadPivot; if (!h) return null; group.updateMatrixWorld(true); return h.localToWorld(out.set(0, 0.13 - 0.23 * down, 0.09 + 0.24 * down)); },
-    head(on) { if (joints.HeadPivot) joints.HeadPivot.visible = on; },
+    head(on) { headOn = on; if (joints.HeadPivot) joints.HeadPivot.visible = on; body?.head(on); },
+    // the other characters: which there are, how the chosen one is getting on, and its own colours and height
+    onBody(fn) { changed = fn; },
+    bodyState: () => (look.char ? asked[look.char] || 'loading' : 'ready'),
+    bodyParts: () => (bodies[look.char] ? [...bodies[look.char].parts.keys()] : []),
+    bodyStyle: () => (look.styles || {})[look.char] || {},
+    restyle(change) {
+      const all = look.styles || (look.styles = {}), mine = all[look.char] || (all[look.char] = {});
+      if (change === null) delete all[look.char];
+      else if (change.part !== undefined) { const p = (mine.parts || (mine.parts = {})); p[change.part] = { ...p[change.part], [change.key]: change.value }; }
+      else mine[change.key] = change.value;
+      this.set('styles', all);
+    },
     // stretch the right arm so the hand goes to a point: two bones, so the elbow bends as far as the distance asks
     reach(target, w, side = 'R') {
       const sh = joints['Shoulder' + side], el = joints['Elbow' + side];
