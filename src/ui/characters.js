@@ -6,10 +6,10 @@ import { loadModel } from '../world/glb.js';
 
 const site = 'https://sketchfab.com/3d-models/';
 export const CHARACTERS = [
-  { id: 'sophia', name: 'Sophia', by: 'Renderpeople', link: site + 'dc448c3be0e74f96a55fb475a13433cf' },
+  { id: 'sophia', name: 'Sophia', bind: true, by: 'Renderpeople', link: site + 'dc448c3be0e74f96a55fb475a13433cf' },
   { id: 'business', name: 'Business man', by: 'manoeldarochadeoliveira', link: site + 'b6f6740f883b4749abac47af0045a9dd' },
-  { id: 'cool-girl', name: 'Cool girl', by: 'Rotmill', link: site + '779942ef230c4c05ae7e658a2937c11d' },
-  { id: 'traveler', name: 'Traveler', size: 0.8, by: 'maxpanysh', link: site + 'f86f5f2a779d496c95c9aca8ba13246f' },
+  { id: 'cool-girl', name: 'Cool girl', bind: true, flat: true, by: 'Rotmill', link: site + '779942ef230c4c05ae7e658a2937c11d' },
+  { id: 'traveler', name: 'Traveler', size: 0.8, spread: 0.55, by: 'maxpanysh', link: site + 'f86f5f2a779d496c95c9aca8ba13246f' },
   { id: 'soldier', name: 'Blue soldier', by: 'fabip', link: site + 'ff6076ce837740f9af7a8bcf3f329e40' },
   { id: 'astronaut', name: 'Astronaut', by: 'Muko_Art', link: site + 'c8daa753952e454eb3c6195446751e88' },
 ];
@@ -40,8 +40,23 @@ function find(root, part) {
   return hit;
 }
 
+// some files were saved in the middle of an animation, jaw open and fingers bent: put every bone back as it was modelled
+function asModelled(model) {
+  model.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const { bones, boneInverses } = o.skeleton, index = new Map(bones.map((b, i) => [b, i]));
+    bones.forEach((b, i) => {
+      const up = index.get(b.parent);
+      if (up === undefined) return;
+      b.matrix.copy(boneInverses[up]).multiply(boneInverses[i].clone().invert());
+      b.matrix.decompose(b.position, b.quaternion, b.scale);
+    });
+  });
+}
+
 function tintable(material) {
   const m = material.clone(), u = { uHue: { value: 0 }, uLight: { value: 1 } };
+  if (m.transparent) { m.transparent = false; m.depthWrite = true; m.alphaTest = 0.12; }   // skin and hair marked see-through draw in the wrong order
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.fragmentShader = 'uniform float uHue, uLight;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
@@ -58,6 +73,7 @@ export function loadCharacter(def, group, joints, done, failed) {
     try {
       const model = gltf.scene, holder = new THREE.Group(), fit = new THREE.Group();
       fit.add(model); holder.add(fit);
+      if (def.bind) asModelled(model);
       const parts = new Map();
       model.traverse((o) => {
         if (!o.isMesh) return;
@@ -65,6 +81,7 @@ export function loadCharacter(def, group, joints, done, failed) {
         if (!worn) { o.visible = false; return; }   // some files carry an extra copy of the character, standing frozen beside it
         o.frustumCulled = false;
         const name = o.material.name || 'body';
+        if (def.flat) { o.material.normalMap = null; o.material.aoMap = null; }   // hers shade the cuffs black
         if (!parts.has(name)) parts.set(name, tintable(o.material));
         o.material = parts.get(name).material;
       });
@@ -117,7 +134,7 @@ export function loadCharacter(def, group, joints, done, failed) {
       };
       for (const [s, x] of [['L', 1], ['R', -1]]) {
         const b = bones[s];
-        aim(b.arm, b.fore, new THREE.Vector3(0.14 * x, -1, 0)); aim(b.fore, b.hand, new THREE.Vector3(0.1 * x, -1, 0.06));
+        aim(b.arm, b.fore, new THREE.Vector3((def.spread || 0.14) * x, -1, 0)); aim(b.fore, b.hand, new THREE.Vector3((def.spread || 0.1) * x, -1, 0.06));
         aim(b.hip, b.knee, new THREE.Vector3(0.015 * x, -1, 0)); aim(b.knee, b.foot, new THREE.Vector3(0, -1, -0.02));
       }
       holder.updateMatrixWorld(true);

@@ -11,6 +11,7 @@ import { createResume } from './resume.js';
 import { createRace } from './race.js';
 import { count } from './stats.js';
 import { CHARACTERS } from './characters.js';
+import { createStudio } from './studio.js';
 import { ICON } from './icons.js';
 import { createLab } from './lab.js';
 import { createLightPanel } from './lightpanel.js';
@@ -609,6 +610,25 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     lookEl.innerHTML = `<div class="wc-head"><b>My look</b><button data-x aria-label="Close">×</button></div>${who}${custom}${!own ? credit : `<p>Skin</p><div class="wc-go">${dots('skin', SKINS)}</div><p>Head</p><div class="wc-go">${HEADS.map((h) => `<button class="${l.head === h ? 'on' : ''}" data-head="${h}">${{ bald: 'Bald', hair: 'Short hair', cap: 'Cap' }[h]}</button>`).join('')}</div><p>Bag</p><div class="wc-go">${BAG_STYLES.map((n, i) => `<button class="${l.bag >= 0 && l.bagStyle === i ? 'on' : ''}" data-style="${i}">${n}</button>`).join('')}<button class="${l.bag < 0 ? 'on' : ''}" data-bag="-1">None</button></div><p>Bag colour</p><div class="wc-go">${dots('bag', BAGS)}</div><p>Jacket</p><div class="wc-go">${dots('jacket', JACKETS)}</div><p class="walk-credit">Models: <a href="https://sketchfab.com/3d-models/8cab1cbeb82c4396a154f9fc8771417b" target="_blank" rel="noopener">Low-Poly M4a1</a> and <a href="https://sketchfab.com/3d-models/117f542d21954ae0a59afaedadcff338" target="_blank" rel="noopener">Low-Poly M1911</a> by TastyTony, <a href="https://sketchfab.com/3d-models/007f62827476419aa9ff3fc680e63bf9" target="_blank" rel="noopener">Olive Tactical Backpack</a> by dr3wgazmik. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, resized for this app.</p>${credit}`}`;
   }
   const closeLook = () => lookEl.classList.add('hidden');
+  let studio = null, inStudio = false, studioDrag = null;
+  function studioNow() {   // My look takes you to the character lab, unless you are somewhere you cannot just step out of
+    const on = !lookEl.classList.contains('hidden') && !!player && !onMoon && !journey?.state.active && jail < 0 && alarm < 0 && warp < 0 && !suck;
+    if (on !== inStudio) {
+      inStudio = on; studioDrag = null; root.classList.toggle('studio', on);
+      if (on) { studio ||= createStudio(scene.environment); studio.reset(); player.head(true); }
+    }
+    return on;
+  }
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) root.addEventListener(type, (e) => {
+    if (!inStudio || (e.target !== canvas && !studioDrag)) return;
+    if (lookEl.contains(e.target) && !studioDrag) return;
+    e.stopPropagation();
+    const x = touchAt(e).x;
+    if (type === 'pointerdown') { studioDrag = { id: e.pointerId, x }; try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* fine */ } }
+    else if (type === 'pointermove') { if (studioDrag?.id === e.pointerId) { studio.turn((x - studioDrag.x) * 0.012); studioDrag.x = x; } }
+    else studioDrag = null;
+  }, true);
+  canvas.addEventListener('click', (e) => { if (inStudio) e.stopImmediatePropagation(); }, true);
   tools.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !player || 'sound' in b.dataset || 'raise' in b.dataset) return; b.blur();
     if ('missions' in b.dataset) return closeLook();
@@ -1150,7 +1170,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     });
     if (loadEl.classList.contains('hidden')) resume.tick();
     race.tick({ rocks: onMoon && moon && !landing?.state.active ? moon.found() : 0, off: !!journey?.state.active || jail >= 0 });
-    arrow.tick(chamberOpen() ? null : heading(), camera, root);
+    arrow.tick(chamberOpen() || studioNow() ? null : heading(), camera, root);
     if (chamberOpen()) return;          // the time machine room is open on top: wait
     if (loadEl.classList.contains('hidden')) auto.tick();
     const trip = !!journey?.state.active, floating = trip && (journey.state.phase === 'aboard' || journey.state.phase === 'walk'), riding = (trip && !floating) || !!(onMoon && landing?.state.active);
@@ -1161,7 +1181,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (keys.KeyW || keys.ArrowUp) fz -= 1; if (keys.KeyS || keys.ArrowDown) fz += 1; if (keys.KeyA) fx -= 1; if (keys.KeyD) fx += 1;
     if (keys.ArrowLeft) me.yaw += dt * 1.9; if (keys.ArrowRight) me.yaw -= dt * 1.9;
     if (stick) { fx += stick.dx; fz += stick.dy; }
-    if (warp >= 0 || alarm >= 0 || wake > 0 || handover?.active || stow || don || suck || race.counting) { fx = fz = 0; }
+    if (warp >= 0 || alarm >= 0 || wake > 0 || handover?.active || stow || don || suck || race.counting || inStudio) { fx = fz = 0; }
     const m = Math.hypot(fx, fz); if (m > 1) { fx /= m; fz /= m; }
     const sp = (fast() ? 8.5 : 4.4) * dt, c = Math.cos(me.yaw), s = Math.sin(me.yaw);
     if (journey?.state.active) {
@@ -1234,7 +1254,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       // stepping up to the drawer is walked, not slid
       const stepX = hand && hand.walk < 1 ? (hand.spot.x - hand.from.x) * dt * 1.6 : movedX, stepZ = hand && hand.walk < 1 ? (hand.spot.z - hand.from.z) * dt * 1.6 : hand ? -0.0001 : movedZ;
       player.update(dt, clock, me.x, me.z, alarm >= 0 || hop.y ? 0 : stepX, alarm >= 0 || hop.y ? 0 : stepZ,   /* no striding in mid-air */ stow ? stow.face : don ? don.face : me.yaw + Math.PI, carrying && !player.hasBag, shock, down);
-      if (third && !lookEl.classList.contains('hidden') && !down) player.aimBody(clock * 0.8);   // turning round, so you can see what you are choosing
+      if (third && !inStudio && !lookEl.classList.contains('hidden') && !down) player.aimBody(clock * 0.8);   // turning round, so you can see what you are choosing
       if (don) {
         player.face(don.face);
         const s = (a, b) => { const q = Math.max(0, Math.min(1, (don.t - a) / (b - a))); return q * q * (3 - 2 * q); };
@@ -1335,7 +1355,8 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     lens(); quake();
     const shown = jail >= 0 ? prison.scene : scene;
     photoView(dt, shown, deck, roomFor);
-    if (glow) { glow.render(shown); slow = Math.max(0, slow + (dt > 0.034 ? dt : -dt * 2)); if (slow > 3) glow = null; } else renderer.render(shown, camera);
+    if (inStudio) studio.render(renderer, player.group, dt, clock, root.clientWidth, root.clientHeight, lookEl.offsetWidth + 14);
+    else if (glow) { glow.render(shown); slow = Math.max(0, slow + (dt > 0.034 ? dt : -dt * 2)); if (slow > 3) glow = null; } else renderer.render(shown, camera);
     photo.take(canvas);
   }
 

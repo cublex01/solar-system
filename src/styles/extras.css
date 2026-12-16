@@ -645,3 +645,6 @@ body.helming .topbar, body.helming .bottom, body.helming #panel, body.helming #h
 .walk-look input[data-key="hue"] { -webkit-appearance: none; appearance: none; background: transparent; }
 .walk-look input[data-key="hue"]::-webkit-slider-runnable-track { height: 10px; border-radius: 9px; background: linear-gradient(90deg, #ff5a5a, #ffd24a, #5ae06a, #4ad8ff, #6a6aff, #e05aff, #ff5a5a); }
 .walk-look input[data-key="hue"]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -7px; border-radius: 50%; background: #fff; border: 3px solid #0b1830; box-shadow: 0 0 8px rgba(111, 242, 255, 0.8); }
+/* the character lab: only the room, you and the panel */
+.walk.studio > :not(canvas):not(.walk-look):not(.walk-load) { visibility: hidden !important; }
+.walk.studio .walk-console.walk-look { top: 14px; bottom: auto; right: 14px; width: min(300px, 46%); max-height: calc(100% - 28px); z-index: 6; }
