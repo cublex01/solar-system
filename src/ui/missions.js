@@ -9,7 +9,7 @@ const LIST = [
 ];
 const KEY = 'lab-missions';
 
-export function createMissions(root, tools, cheer) {
+export function createMissions(root, tools, cheer, more) {
   let done = new Set(), now = {}, drawn = '', wonTimer = 0, arrowOn = true;
   try { arrowOn = localStorage.getItem('lab-arrow') !== 'off'; } catch (err) { /* private mode */ }
   try { done = new Set((localStorage.getItem(KEY) || '').split(',').filter((id) => LIST.some((m) => m.id === id))); } catch (err) { /* private mode */ }
@@ -17,20 +17,24 @@ export function createMissions(root, tools, cheer) {
   const panel = document.createElement('div'); panel.className = 'walk-console walk-missions hidden';
   const won = document.createElement('div'); won.className = 'walk-won'; won.setAttribute('role', 'status');
   const badge = document.createElement('div'); badge.className = 'walk-badge hidden';
-  badge.innerHTML = `<svg viewBox="0 0 120 150" aria-hidden="true"><path d="M30 4h22l18 50H46zM90 4H68L50 54h24z" fill="#3b7bff"/><circle cx="60" cy="98" r="48" fill="#f0a345"/><circle cx="60" cy="98" r="39" fill="#0b1830" stroke="#ffe1a8" stroke-width="3"/><path d="M60 66l9 21 23 2-17 15 5 23-20-12-20 12 5-23-17-15 23-2z" fill="#ffd08a"/></svg><b>Astronaut</b><p>You got into the secret lab, started the time machine, landed on the Moon, found every rock and fixed the space station. All five missions done.</p><button type="button">Keep exploring</button>`;
-  badge.querySelector('button').onclick = () => badge.classList.add('hidden');
+  badge.innerHTML = `<svg viewBox="0 0 120 150" aria-hidden="true"><path d="M30 4h22l18 50H46zM90 4H68L50 54h24z" fill="#3b7bff"/><circle cx="60" cy="98" r="48" fill="#f0a345"/><circle cx="60" cy="98" r="39" fill="#0b1830" stroke="#ffe1a8" stroke-width="3"/><path d="M60 66l9 21 23 2-17 15 5 23-20-12-20 12 5-23-17-15 23-2z" fill="#ffd08a"/></svg><b>Astronaut</b><p>You got into the secret lab, started the time machine, landed on the Moon, found every rock and fixed the space station. All five missions done.</p><button type="button" data-card>Share my medal</button><button type="button" data-keep>Keep exploring</button>`;
+  badge.querySelector('[data-keep]').onclick = () => badge.classList.add('hidden');
+  badge.querySelector('[data-card]').onclick = () => { badge.classList.add('hidden'); more.card(); };
   root.append(panel, won, badge);
   function draw() {
     const key = [...done].join() + JSON.stringify(now) + arrowOn;
     if (key === drawn) return; drawn = key;
     btn.textContent = done.size === LIST.length ? '★ Astronaut' : `Missions ${done.size}/${LIST.length}`;
     panel.innerHTML = '<div class="wm-head"><b>Missions</b><button type="button" data-x aria-label="Close">×</button></div>'
+      + '<button type="button" class="wm-race" data-race>⏱ Race to the Moon</button>' + (done.size === LIST.length ? '<button type="button" data-card>Share my medal</button>' : '')
       + LIST.map((m, i) => { const ok = done.has(m.id), count = !ok && m.of && now[m.id] ? ` · ${now[m.id]} of ${m.of}` : ''; return `<div class="wm-row${ok ? ' done' : ''}"><i>${ok ? '✓' : i + 1}</i><span><b>${m.title}${count}</b><small>${m.how}</small></span></div>`; }).join('')
       + (done.size < LIST.length ? `<button type="button" data-arrow>${arrowOn ? 'Hide the arrow' : 'Show me the way'}</button>` : '');
   }
   btn.onclick = () => { btn.blur(); panel.classList.toggle('hidden'); if (!panel.classList.contains('hidden') && document.exitPointerLock) document.exitPointerLock(); };
   panel.addEventListener('click', (e) => {
     if (e.target.closest('[data-x]')) panel.classList.add('hidden');
+    if (e.target.closest('[data-race]')) { panel.classList.add('hidden'); more.race(); }
+    if (e.target.closest('[data-card]')) { panel.classList.add('hidden'); more.card(); }
     if (e.target.closest('[data-arrow]')) {
       arrowOn = !arrowOn; panel.classList.add('hidden'); draw();
       try { localStorage.setItem('lab-arrow', arrowOn ? 'on' : 'off'); } catch (err) { /* private mode */ }
