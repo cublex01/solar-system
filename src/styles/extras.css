@@ -685,3 +685,6 @@ body.helming .topbar, body.helming .bottom, body.helming #panel, body.helming #h
 .walk.quiet .walk-hint, .walk.quiet .walk-place.idle, .walk .walk-place:empty { opacity: 0 !important; visibility: hidden; }
 .walk-use, .walk-car { transition: opacity 0.6s ease, visibility 0.6s; }
 .walk.no-prompt .walk-use, .walk.no-carbar .walk-car { opacity: 0; visibility: hidden; }
+/* on a computer the prompt is just words over the game; on a phone it stays a button you can see to tap */
+.walk:not(.touch) .walk-use, .walk:not(.touch) .walk-use:hover { background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; animation: none; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 10px rgba(0, 0, 0, 0.6); }
+.walk:not(.touch) .walk-use kbd { background: none; border: 0; box-shadow: none; color: #ffb75e; }
