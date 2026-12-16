@@ -1,5 +1,7 @@
 // What there is to do at the secret lab: five missions, ticked off as you do them and remembered on this device.
 // All five done earns the Astronaut badge.
+import { count as tally } from './stats.js';
+import { ICON } from './icons.js';
 const LIST = [
   { id: 'key', title: 'Get your access key', how: 'Go into the lab and talk to the officer at reception.', done: (s) => s.key },
   { id: 'machine', title: 'Start the time machine', how: 'Through the gate, lights on, then use the big machine in the hall.', done: (s) => s.machine },
@@ -26,7 +28,7 @@ export function createMissions(root, tools, cheer, more) {
     if (key === drawn) return; drawn = key;
     btn.textContent = done.size === LIST.length ? '★ Astronaut' : `Missions ${done.size}/${LIST.length}`;
     panel.innerHTML = '<div class="wm-head"><b>Missions</b><button type="button" data-x aria-label="Close">×</button></div>'
-      + '<button type="button" class="wm-race" data-race>⏱ Race to the Moon</button>' + (done.size === LIST.length ? '<button type="button" data-card>Share my medal</button>' : '')
+      + `<button type="button" class="wm-race" data-race>${ICON.stopwatch} Race to the Moon</button><button type="button" data-board>${ICON.trophy} Leaderboard</button>` + (done.size === LIST.length ? '<button type="button" data-card>Share my medal</button>' : '')
       + LIST.map((m, i) => { const ok = done.has(m.id), count = !ok && m.of && now[m.id] ? ` · ${now[m.id]} of ${m.of}` : ''; return `<div class="wm-row${ok ? ' done' : ''}"><i>${ok ? '✓' : i + 1}</i><span><b>${m.title}${count}</b><small>${m.how}</small></span></div>`; }).join('')
       + (done.size < LIST.length ? `<button type="button" data-arrow>${arrowOn ? 'Hide the arrow' : 'Show me the way'}</button>` : '');
   }
@@ -34,6 +36,7 @@ export function createMissions(root, tools, cheer, more) {
   panel.addEventListener('click', (e) => {
     if (e.target.closest('[data-x]')) panel.classList.add('hidden');
     if (e.target.closest('[data-race]')) { panel.classList.add('hidden'); more.race(); }
+    if (e.target.closest('[data-board]')) { panel.classList.add('hidden'); more.board(); }
     if (e.target.closest('[data-card]')) { panel.classList.add('hidden'); more.card(); }
     if (e.target.closest('[data-arrow]')) {
       arrowOn = !arrowOn; panel.classList.add('hidden'); draw();
@@ -49,7 +52,7 @@ export function createMissions(root, tools, cheer, more) {
       for (const m of LIST) {
         if (m.of) now[m.id] = m.now(s);
         if (done.has(m.id) || !m.done(s)) continue;
-        done.add(m.id);
+        done.add(m.id); tally(m.id);
         try { localStorage.setItem(KEY, [...done].join(',')); } catch (err) { /* private mode */ }
         const all = done.size === LIST.length;
         won.textContent = `✓ Mission complete: ${m.title}`; won.classList.add('on');

@@ -1,3 +1,4 @@
+import { ICON } from './icons.js';
 // The time machine panel: type a year, drag through all of time, jump to an age, and read or watch the big events.
 // The clock itself lives in main.js (it can run backward, to the Big Bang, or forward to the Sun's end).
 import { HISTORY, JUMPS, TAGS, yearToDays, daysToYear, ageText } from '../data/history.js';
@@ -265,7 +266,7 @@ export function initTimeMachine(api, byId) {
     onList(y) { showPanel(); hideCard(); earthView(); api.setPaused(true); travel(y); },
   });
   const room = document.createElement('button');
-  room.id = 'tmRoom'; room.textContent = '⚙'; room.title = 'Back to the time machine room'; room.setAttribute('aria-label', 'Open the time machine room');
+  room.id = 'tmRoom'; room.innerHTML = ICON.gear; room.title = 'Back to the time machine room'; room.setAttribute('aria-label', 'Open the time machine room');
   $('#tmMin').before(room);
   room.onclick = () => { panel.classList.add('hidden'); chamber.open(yearNow()); };
 

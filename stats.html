@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>Game stats</title>
+<style>
+body { margin: 0; background: #050b16; color: #eaf2ff; font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 560px; margin: auto; padding: 24px 16px 60px; }
+h1 { font-size: 22px; margin: 0 0 14px; } h2 { font-size: 15px; margin: 28px 0 10px; color: #ffd08a; }
+.tabs { display: flex; gap: 8px; } button { cursor: pointer; border-radius: 999px; border: 1px solid #345; background: none; color: inherit; padding: 8px 14px; font: inherit; }
+button.on { background: #f0a345; border-color: #f0a345; color: #2a1a06; font-weight: 600; }
+.row { margin: 10px 0; } .row div { display: flex; justify-content: space-between; gap: 12px; }
+.bar { height: 8px; border-radius: 9px; background: #12233d; overflow: hidden; margin-top: 4px; } .bar i { display: block; height: 100%; background: #f0a345; }
+.who { display: flex; align-items: center; gap: 10px; margin: 6px 0; } .who span { flex: 1; } .who button { padding: 4px 10px; font-size: 13px; }
+p.note { color: #8ba0bd; font-size: 13px; }
+</style>
+<main>
+  <h1>How the game is doing</h1>
+  <div id="out">Loading…</div>
+</main>
+<script type="module">
+const out = document.getElementById('out'), key = location.hash.slice(1);
+const STEPS = [['visit', 'Opened the site'], ['lab', 'Went into the lab'], ['key', 'Got the access key'], ['machine', 'Started the time machine'], ['moon', 'Landed on the Moon'], ['rocks', 'Found all 5 rocks'], ['spacewalk', 'Finished the spacewalk']];
+const MORE = [['race_start', 'Races started'], ['race_finish', 'Races finished'], ['challenge', 'Tapped Challenge a friend'], ['from_challenge', 'Arrived from a challenge'], ['card', 'Made a card']];
+let data, range = 7;
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+async function load(extra = {}) {
+  const r = await fetch('/api/admin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key, ...extra }) });
+  if (r.status === 403) throw new Error('This page only opens with your private link.');
+  if (!r.ok) throw new Error('The stats can\u2019t be reached right now. Refresh in a moment.');
+  data = await r.json(); draw();
+}
+function draw() {
+  const sum = (e) => data.days.slice(0, range).reduce((n, d) => n + (d[e] || 0), 0);
+  const tabs = el('div', null, 'tabs');
+  for (const [n, label] of [[1, 'Today'], [7, '7 days'], [30, '30 days']]) { const b = el('button', label, n === range ? 'on' : ''); b.onclick = () => { range = n; draw(); }; tabs.append(b); }
+  const parts = [tabs, el('h2', 'How far people get')], top = Math.max(1, sum('visit'));
+  for (const [e, label] of STEPS) {
+    const row = el('div', null, 'row'), line = el('div'), bar = el('div', null, 'bar'), fill = el('i');
+    line.append(el('span', label), el('b', sum('visit') ? `${sum(e)}  (${Math.round(sum(e) / top * 100)}%)` : String(sum(e))));
+    fill.style.width = Math.min(100, sum(e) / top * 100) + '%'; bar.append(fill); row.append(line, bar); parts.push(row);
+  }
+  parts.push(el('p', 'Each step counts once a day per phone or computer. Days are in UTC.', 'note'), el('h2', 'Racing and sharing'));
+  for (const [e, label] of MORE) { const row = el('div', null, 'row'), line = el('div'); line.append(el('span', label), el('b', String(sum(e)))); row.append(line); parts.push(row); }
+  parts.push(el('h2', 'Names on the leaderboard'));
+  const rows = [...new Map([...data.all, ...data.today].map((r) => [r.id, r])).values()].sort((a, b) => a.s - b.s);
+  if (!rows.length) parts.push(el('p', 'Nobody yet.', 'note'));
+  for (const r of rows) {
+    const who = el('div', null, 'who'), b = el('button', 'Remove');
+    b.onclick = () => { if (confirm(`Take ${r.name} off the leaderboard?`)) load({ remove: r.id }).catch((err) => alert(err.message)); };
+    who.append(el('span', r.name), el('b', `${Math.floor(r.s / 60)}:${String(r.s % 60).padStart(2, '0')}`), b); parts.push(who);
+  }
+  out.replaceChildren(...parts);
+}
+load().catch((err) => { out.textContent = err.message; });
+</script>
+</html>

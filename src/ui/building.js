@@ -9,6 +9,8 @@ import { createMissions } from './missions.js';
 import { createArrow } from './arrow.js';
 import { createResume } from './resume.js';
 import { createRace } from './race.js';
+import { count } from './stats.js';
+import { ICON } from './icons.js';
 import { createLab } from './lab.js';
 import { createLightPanel } from './lightpanel.js';
 import { createHallTech } from './halltech.js';
@@ -70,7 +72,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const itemAt = { ...ITEM_HOME }, hold = new THREE.Vector3();
   const alertEl = document.createElement('div'); alertEl.className = 'walk-alert hidden'; root.appendChild(alertEl);
   const cellEl = document.createElement('div'); cellEl.className = 'walk-console walk-talk hidden'; root.appendChild(cellEl);
-  const warn = (t) => { alertEl.textContent = t; alertEl.classList.toggle('hidden', !t); };
+  const warn = (t, icon) => { alertEl.textContent = t; if (icon) alertEl.insertAdjacentHTML('afterbegin', ICON[icon] + ' '); alertEl.classList.toggle('hidden', !t); };
   const nearItem = () => !carrying && Math.hypot(me.x - itemAt.x, me.z - itemAt.z) < 2.3;
   const nearBin = () => carrying && Math.hypot(me.x - BIN.x, me.z - BIN.z) < 1.8;
   // ----- sound: footsteps, doors, the drawer and scanner, beeps and chimes (the button under "My look" mutes them)
@@ -432,7 +434,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   }
   function raiseAlarm() {
     stow = null; don = null; raised = false; alarm = 0; zapped = false; closeConsole(); closeTalk(); if (document.exitPointerLock) document.exitPointerLock();
-    warn('⚠ ALARM · forbidden item detected'); if (!sfx.muted) siren(1.6);
+    warn('ALARM · forbidden item detected', 'warning'); if (!sfx.muted) siren(1.6);
   }
   function toCell() {
     alarm = -1; jail = 30; wake = 4.2; player && player.reset(Math.PI); if (gear && player) gear.surrender(player); drawRaise(); carrying = false; helped = asked = false; accessKey = ''; keyEl.classList.add('hidden'); Object.assign(itemAt, ITEM_HOME);
@@ -476,7 +478,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   };
   soundBtn.addEventListener('click', () => { sfx.setMuted(!sfx.muted); soundLabel(); sfx.play('beep'); soundBtn.blur(); });
   soundLabel();
-  const missions = createMissions(root, tools, (kind) => { sfx.play('granted'); buzz(kind === 'all' ? [40, 60, 40, 60, 160] : [25, 50, 40]); }, { race: () => race.begin(), card: () => race.card() });
+  const missions = createMissions(root, tools, (kind) => { sfx.play('granted'); buzz(kind === 'all' ? [40, 60, 40, 60, 160] : [25, 50, 40]); }, { race: () => race.begin(), card: () => race.card(), board: () => race.board() });
   const race = createRace(root, {
     restart() { resume.hide(); closeLook(); photo.close(); start(true); },
     open: () => { if (!running) open(); },
@@ -1103,7 +1105,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       <div class="wc-steps">${steps.map((v) => `<button data-s="${v}">${v < 0 ? '◀ ' + -v : v + ' ▶'}</button>`).join('')}</div>
       <div class="wc-set"><input type="text" placeholder="a year, e.g. 1914, 44 BC, 66 million years ago" aria-label="Year"><button data-set>Set</button></div>
       <div class="wc-quick">${QUICK.map(([n], i) => `<button data-q="${i}">${n}</button>`).join('')}</div>
-      <div class="wc-go"><button class="wc-travel" data-go>▶ Travel</button><button data-home>↺ Back to today</button><button data-room>⚙ Machine room</button></div>`;
+      <div class="wc-go"><button class="wc-travel" data-go>▶ Travel</button><button data-home>↺ Back to today</button><button data-room>${ICON.gear} Machine room</button></div>`;
   }
   consoleEl.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -1189,7 +1191,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (alarm >= 0) {
       alarm += dt;
       me.pitch += (-0.3 - me.pitch) * Math.min(1, dt * 3);
-      if (!zapped && alarm > 0.7) { zapped = true; warn('⚡ ELECTRIC SHOCK'); if (!sfx.muted) crackle(1.7); }
+      if (!zapped && alarm > 0.7) { zapped = true; warn('ELECTRIC SHOCK', 'bolt'); if (!sfx.muted) crackle(1.7); }
       if (alarm > 3.8) { warn('You are unconscious…'); flashEl.style.transition = 'none'; flashEl.style.background = '#000'; flashEl.style.opacity = String(Math.min(1, (alarm - 3.8) / 1.3)); }
       if (alarm > 5.4) toCell();
     }
@@ -1348,6 +1350,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   }
   const KEY_ART = '<svg viewBox="0 0 36 26" aria-hidden="true"><rect class="card" x="1" y="1" width="34" height="24" rx="5"/><rect class="chip" x="6" y="8" width="10" height="10" rx="2"/><path class="trace" d="M11 8v10M6 13h10"/><path class="wave" d="M21 10q2.6 3 0 6M25 8q4 5 0 10M29 6q5.4 7 0 14"/></svg><span><small>Access pass</small><b></b></span>';
   function start(again = false) {
+    count('lab');
     fromMoon(); settle(); journey.reset(); player?.spacesuit(false); gear?.hide(false); deck = 0; scoreEl.classList.remove('up'); flashEl.style.background = ''; hop.y = hop.v = 0; stow = don = null; raised = false; gunUp = 0; if (gear && player) gear.reset(player); drawRaise(); doorOpen = gateOpen = false; sfx.unlock(); closeConsole(); closeTalk(); Object.assign(me, { x: 0, z: 27, yaw: 0, pitch: -0.03 }); placeName = '';
     range?.reset(); trigger = button = pulled = atRange = false; kick = 0; carrying = false; alarm = jail = -1; wake = 0; camD = 3.2; player && player.reset(Math.PI); closeLook(); Object.assign(itemAt, ITEM_HOME); warn(''); cellEl.classList.add('hidden'); flashEl.style.background = '';
     resize(); if (!warmed) { warmed = true; setTimeout(() => { if (running && !journey.state.active) journey.warm(renderer, camera, player?.group, !!glow); }, 6000); }

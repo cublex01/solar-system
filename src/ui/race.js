@@ -1,6 +1,9 @@
 // Race to the Moon: the clock runs from the road outside the lab until all five Moon rocks are found. Afterwards you
 // can send a friend a link with your time on it, or make a picture card to post.
 import { drawCard } from './card.js';
+import { ICON } from './icons.js';
+import { count as tally } from './stats.js';
+import { startRace, postTime, fetchBoard, fillBoard } from './board.js';
 
 const KEY = 'lab-best';
 export const clockText = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -16,7 +19,7 @@ async function send(data, button, fallback) {
 }
 
 export function createRace(root, game) {
-  let state = 'off', t0 = 0, took = 0, best = 0, rival = 0, waiting = false;
+  let state = 'off', t0 = 0, took = 0, best = 0, rival = 0, waiting = false, ticket = null;
   try { best = Math.max(0, Number(localStorage.getItem(KEY)) || 0); } catch (err) { /* private mode */ }
   const make = (cls, html = '') => { const el = document.createElement('div'); el.className = `${cls} hidden`; el.innerHTML = html; root.appendChild(el); return el; };
   const timer = make('walk-timer', '<span></span><small></small><button type="button" aria-label="Stop the race">×</button>');
@@ -28,6 +31,7 @@ export function createRace(root, game) {
 
   function begin() {
     shut(); game.restart();
+    tally('race_start', true); ticket = startRace();
     state = 'count'; t0 = performance.now() + 3000;
     timer.classList.remove('hidden'); root.classList.add('racing');
     timer.children[1].textContent = rival ? `beat ${clockText(rival)}` : best ? `best ${clockText(best)}` : '';
@@ -37,13 +41,44 @@ export function createRace(root, game) {
     stop();
     const record = !best || took < best;
     if (record) { best = took; try { localStorage.setItem(KEY, String(best)); } catch (err) { /* private mode */ } }
-    game.cheer();
+    game.cheer(); tally('race_finish', true);
     const verdict = rival ? (took < rival ? `You beat ${clockText(rival)}!` : took === rival ? `A dead heat with ${clockText(rival)}!` : `${clockText(rival)} is still the time to beat.`) : record ? 'Your best time yet!' : `Your best is ${clockText(best)}.`;
     panel(`<b>You made it to the Moon and found all 5 rocks in</b><strong>${clockText(took)}</strong><p>${verdict}</p>
-      <button type="button" class="main" data-dare>Challenge a friend</button><button type="button" data-card>Make my card</button>
+      <button type="button" class="main" data-post>Put me on the leaderboard</button>
+      <button type="button" data-dare>Challenge a friend</button><button type="button" data-card>Make my card</button>
       <button type="button" data-again>Race again</button><button type="button" data-x>Keep exploring</button>`);
   }
+  function board(rows, note = '') {
+    panel(`<b>${ICON.trophy} Fastest to the Moon</b><div class="wb"></div><p class="wb-note"></p><button type="button" class="main" data-race>Race now</button><button type="button" data-x>Close</button>`);
+    end.querySelector('.wb-note').textContent = note;
+    const box = end.querySelector('.wb');
+    if (rows) return fillBoard(box, rows);
+    box.textContent = 'Loading…';
+    fetchBoard().then((got) => fillBoard(box, got), () => { box.textContent = 'The leaderboard can’t be reached right now. Try again in a moment.'; });
+  }
+  function enter() {
+    let name = '';
+    try { name = localStorage.getItem('lab-name') || ''; } catch (err) { /* no name yet */ }
+    const mine = { took, ticket };
+    panel(`<b>Put your time on the leaderboard</b><strong>${clockText(took)}</strong>
+      <input type="text" maxlength="20" placeholder="Your name" aria-label="Your name"><p class="wb-note">Everyone who plays can see this name, so a nickname is best.</p>
+      <button type="button" class="main" data-ok>Add my time</button><button type="button" data-x>Not now</button>`);
+    const input = end.querySelector('input'), note = end.querySelector('.wb-note'), ok = end.querySelector('[data-ok]');
+    input.value = name;
+    for (const type of ['keydown', 'keyup']) input.addEventListener(type, (e) => e.stopPropagation());
+    ok.onclick = async () => {
+      if (input.value.trim().length < 2) { note.textContent = 'Type your name first.'; return; }
+      ok.disabled = true; note.textContent = 'Sending…';
+      try {
+        const got = await postTime(await mine.ticket, mine.took, input.value);
+        try { localStorage.setItem('lab-name', input.value.trim()); } catch (err) { /* private mode */ }
+        if (ticket === mine.ticket) ticket = null;
+        board(got.board, got.today ? `You’re number ${got.today} today${got.all ? ` and number ${got.all} of all time` : ''}.` : 'Your time is in. Get a bit faster to make the list.');
+      } catch (err) { ok.disabled = false; note.textContent = err.message; }
+    };
+  }
   function card() {
+    tally('card', true);
     const astronaut = game.allDone();
     let name = '';
     try { name = localStorage.getItem('lab-name') || ''; } catch (err) { /* no name yet */ }
@@ -71,12 +106,15 @@ export function createRace(root, game) {
     if ('x' in b.dataset) shut();
     else if ('again' in b.dataset) begin();
     else if ('card' in b.dataset) card();
-    else if ('dare' in b.dataset) send({ text: `I flew to the Moon and found all 5 rocks in ${clockText(took)}. Can you beat me?`, url: `${home()}?beat=${took}` }, b);
+    else if ('post' in b.dataset) enter();
+    else if ('race' in b.dataset) begin();
+    else if ('dare' in b.dataset) tally('challenge', true), send({ text: `I flew to the Moon and found all 5 rocks in ${clockText(took)}. Can you beat me?`, url: `${home()}?beat=${took}` }, b);
   });
 
   // somebody opened a friend's link: show the time to beat
   const asked = Number(new URLSearchParams(location.search).get('beat'));
   if (Number.isInteger(asked) && asked > 0 && asked < 36000) {
+    tally('from_challenge');
     const hello = document.createElement('div'); hello.className = 'beat-card';
     hello.innerHTML = `<span>A friend flew to the Moon and found all 5 rocks in</span><b>Can you beat ${clockText(asked)}?</b><button type="button">Start the race</button><button type="button" class="no">Just look around</button>`;
     hello.addEventListener('click', (e) => {
@@ -93,7 +131,7 @@ export function createRace(root, game) {
   }
 
   return {
-    begin, card,
+    begin, card, board: () => board(),
     get active() { return state !== 'off'; },
     get counting() { return state === 'count'; },
     get waiting() { return waiting; },

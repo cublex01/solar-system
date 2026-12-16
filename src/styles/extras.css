@@ -614,3 +614,25 @@ body.helming .topbar, body.helming .bottom, body.helming #panel, body.helming #h
 .beat-card b { font: 700 22px 'Space Grotesk', Arial, sans-serif; color: #ffd08a; }
 .beat-card button { cursor: pointer; min-height: 42px; border-radius: 999px; border: 0; font: 700 14px 'Space Grotesk', Arial, sans-serif; background: linear-gradient(135deg, #ffd08a, #f0a345); color: #2a1a06; }
 .beat-card button.no { min-height: 32px; background: none; color: #cbb892; font-weight: 500; font-size: 12.5px; }
+
+/* the leaderboard */
+.walk-end button:disabled { opacity: 0.5; }
+.walk-end .wb { display: grid; gap: 6px; font-size: 13px; }
+.walk-end .wb-tabs { display: flex; gap: 6px; }
+.walk-end .wb-tabs button { flex: 1; min-height: 32px; font-size: 12.5px; }
+.walk-end .wb-tabs button.on { background: rgba(255, 196, 110, 0.2); }
+.walk-end .wb ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.walk-end .wb li { display: flex; gap: 10px; align-items: center; padding: 7px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); }
+.walk-end .wb li:first-child { background: rgba(255, 196, 110, 0.18); }
+.walk-end .wb li i { font-style: normal; width: 1.6em; }
+.walk-end .wb li span { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; unicode-bidi: plaintext; }
+.walk-end .wb li em { font-style: normal; color: #ffd08a; font-variant-numeric: tabular-nums; }
+.walk-end .wb-note:empty { display: none; }
+.walk.turned .walk-end { padding: 6px; }
+.walk.turned .walk-end > div { gap: 6px; padding: 10px 14px; }
+.walk.turned .walk-end strong { font-size: 36px; }
+.walk.turned .walk-end button, .walk.turned .walk-end a { min-height: 32px; font-size: 12.5px; }
+/* drawn icons, sized to the text they sit in */
+.ico { width: 1.25em; height: 1.25em; vertical-align: -0.28em; flex: none; display: inline-block; }
+.walk-end .wb li i .ico { width: 1.6em; height: 1.6em; display: block; }
+#tmRoom .ico { width: 1.3em; height: 1.3em; vertical-align: middle; }
