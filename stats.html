@@ -10,6 +10,8 @@ button.on { background: #f0a345; border-color: #f0a345; color: #2a1a06; font-wei
 .row { margin: 10px 0; } .row div { display: flex; justify-content: space-between; gap: 12px; }
 .bar { height: 8px; border-radius: 9px; background: #12233d; overflow: hidden; margin-top: 4px; } .bar i { display: block; height: 100%; background: #f0a345; }
 .who { display: flex; align-items: center; gap: 10px; margin: 6px 0; } .who span { flex: 1; } .who button { padding: 4px 10px; font-size: 13px; }
+.place { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 10px 12px; border-radius: 14px; background: #0b1729; }
+.place span { flex: 1; display: grid; } .place small { color: #8ba0bd; font-size: 12px; } .place button { padding: 6px 12px; font-size: 13px; white-space: nowrap; }
 p.note { color: #8ba0bd; font-size: 13px; }
 </style>
 <main>
@@ -20,6 +22,7 @@ p.note { color: #8ba0bd; font-size: 13px; }
 const out = document.getElementById('out'), key = location.hash.slice(1);
 const STEPS = [['visit', 'Opened the site'], ['lab', 'Went into the lab'], ['key', 'Got the access key'], ['machine', 'Started the time machine'], ['moon', 'Landed on the Moon'], ['rocks', 'Found all 5 rocks'], ['spacewalk', 'Finished the spacewalk']];
 const MORE = [['race_start', 'Races started'], ['race_finish', 'Races finished'], ['challenge', 'Tapped Challenge a friend'], ['from_challenge', 'Arrived from a challenge'], ['card', 'Made a card']];
+const PLACES = [['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['whatsapp', 'WhatsApp'], ['snapchat', 'Snapchat'], ['youtube', 'YouTube'], ['x', 'X']];
 let data, range = 7;
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 async function load(extra = {}) {
@@ -40,6 +43,16 @@ function draw() {
   }
   parts.push(el('p', 'Each step counts once a day per phone or computer. Days are in UTC.', 'note'), el('h2', 'Racing and sharing'));
   for (const [e, label] of MORE) { const row = el('div', null, 'row'), line = el('div'); line.append(el('span', label), el('b', String(sum(e)))); row.append(line); parts.push(row); }
+  parts.push(el('h2', 'Where people come from'), el('p', 'Copy the link for the place you are posting on, and post that one.', 'note'));
+  let named = 0;
+  for (const [id, label] of [...PLACES].sort((a, b) => sum(`visit@${b[0]}`) - sum(`visit@${a[0]}`))) {
+    const n = sum(`visit@${id}`), box = el('div', null, 'place'), text = el('span'), b = el('button', 'Copy link'), link = `${location.origin}/?from=${id}`;
+    named += n;
+    text.append(el('b', label), el('small', `${n} opened  \u00b7  ${sum(`lab@${id}`)} went into the lab  \u00b7  ${sum(`moon@${id}`)} landed on the Moon`));
+    b.onclick = () => navigator.clipboard.writeText(link).then(() => { b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 1500); }, () => prompt('Copy this link:', link));
+    box.append(text, b); parts.push(box);
+  }
+  parts.push(el('p', `${Math.max(0, sum('visit') - named)} opened it some other way (typed it in, or a link without a name on it).`, 'note'));
   parts.push(el('h2', 'Names on the leaderboard'));
   const rows = [...new Map([...data.all, ...data.today].map((r) => [r.id, r])).values()].sort((a, b) => a.s - b.s);
   if (!rows.length) parts.push(el('p', 'Nobody yet.', 'note'));
