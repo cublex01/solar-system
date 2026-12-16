@@ -1,6 +1,7 @@
 // The time machine room: a 3D machine in the style H. G. Wells described in 1895 (brass, nickel, ivory, rock crystal,
 // a saddle, two levers). Turn the big brass wheel to choose a time; a screen above the machine shows a picture from
 // that time while you turn it, and the lever sends the real clock there.
+import { createAutoQuality } from './autoquality.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -287,6 +288,11 @@ export function createChamber(ctx) {
     loadModel('models/time-machine.glb', (gltf) => { try { useModel(gltf); } catch (e) { console.warn('The time machine model could not be used; keeping the built-in machine.', e); } }, undefined, () => {});
   }
   let open_ = false;
+  // on a phone that cannot keep up: lower resolution first, then no glow, then shadows that stay still
+  const auto = createAutoQuality(4, (level) => {
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, [2, 1.25, 1, 0.75][level])); composer.setPixelRatio(renderer.getPixelRatio());
+    bloom.enabled = level < 2; renderer.shadowMap.autoUpdate = level < 3; renderer.shadowMap.needsUpdate = true; resize();
+  });
   // on a phone the room is used sideways, like the lab: held upright, it is drawn turned a quarter and touches are turned with it
   const coarse = matchMedia('(pointer: coarse)');
   let turned = false;
@@ -572,6 +578,7 @@ export function createChamber(ctx) {
   function frame(ts) {
     if (!open_) return;
     raf = requestAnimationFrame(frame);
+    auto.tick();
     const dt = Math.min(0.05, (ts - last) / 1000 || 0.016); last = ts; clock += dt;
     // the wheel follows the chosen time, and the faster it turns the more energy the machine has
     const before = wheelRot; wheelRot += (wheelTarget - wheelRot) * Math.min(1, dt * 9); wheel.rotation.z = wheelRot;

@@ -3,6 +3,7 @@
 // First person: WASD / arrows to walk, Shift to run, drag or mouse to look, E (or tap the prompt) to use the time machine. Phones: left side walks, the rest looks.
 import * as THREE from 'three';
 import { loadModel, loads } from '../world/glb.js';
+import { createAutoQuality } from './autoquality.js';
 import { createLab } from './lab.js';
 import { createLightPanel } from './lightpanel.js';
 import { createHallTech } from './halltech.js';
@@ -511,6 +512,8 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
 
   // the glow round the lights costs some speed: it is left off on touch screens, and switched off if the frames drag
   let glow = null, slow = 0, shade = null;
+  // on a phone that cannot keep up, the picture is drawn at a lower resolution, a step at a time
+  const auto = createAutoQuality(4, (level) => { renderer.setPixelRatio(Math.min(devicePixelRatio, [1.75, 1.25, 1, 0.75][level])); resize(); });
 
   // handing your ID over: the officer's moving arm, and the camera swinging round to watch
   let handover = null, officerArm = null, officerGrip = null;
@@ -997,6 +1000,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
     if (chamberOpen()) return;          // the time machine room is open on top: wait
+    if (loadEl.classList.contains('hidden')) auto.tick();
     clock += dt;
     let fx = 0, fz = 0;
     if (keys.KeyW || keys.ArrowUp) fz -= 1; if (keys.KeyS || keys.ArrowDown) fz += 1; if (keys.KeyA) fx -= 1; if (keys.KeyD) fx += 1;
