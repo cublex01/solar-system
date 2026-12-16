@@ -100,7 +100,7 @@ export function createMoon(env) {
   const back = createGate('BACK TO THE LAB', env, 0x7c7c80); add(back.group, GATE.x, 0, GATE.z); back.group.rotation.y = Math.PI;   // its mouth faces the landing ground for (const s of [-1.55, -1.1, 1.1, 1.55]) solids.push([GATE.x + s, GATE.z, 0.42]);
   // the lab's own flag, held out on a rod since there is no wind to fly it
   const pole = std(0xcfd4da, 0.3, 0.9);
-  add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 10), pole), 4.5, 1.2, -8); solids.push([4.5, -8, 0.3]);
+  add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 10), pole), 4.5, 1.2, -8); solids.push([4.5, -8, 0.3, 2.4]);
   add(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.2, 8), pole), 5.1, 2.34, -8).rotation.z = Math.PI / 2;
   add(new THREE.Mesh(new THREE.PlaneGeometry(1.16, 0.74), std(0xffffff, 0.8, 0, { side: THREE.DoubleSide, map: canvas(384, 256, (g) => { g.fillStyle = '#10243f'; g.fillRect(0, 0, 384, 256); g.fillStyle = '#ffc46e'; g.beginPath(); g.arc(192, 108, 46, 0, 7); g.fill(); g.strokeStyle = '#6ff2ff'; g.lineWidth = 10; g.beginPath(); g.ellipse(192, 108, 90, 22, -0.3, 0, 7); g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = "700 40px 'Space Grotesk', Arial"; g.fillText('SECRET LAB', 192, 218); }) })), 5.12, 1.95, -8);
   for (const [x, z, ry, title, lines] of [
@@ -109,7 +109,7 @@ export function createMoon(env) {
     [2, -17, 0, 'THE EARTH', ['About 384,000 km away.', 'People first walked', 'on the Moon in 1969.']],
   ]) {
     const board = words(title, lines); add(board, x, ground(x, z) + 1.5, z).rotation.y = ry;
-    add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 8), pole), x, ground(x, z) + 0.5, z); solids.push([x, z, 0.6]);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 8), pole), x, ground(x, z) + 0.5, z); solids.push([x, z, 0.6, ground(x, z) + 2.05]);
   }
 
   // ----- five rock samples to find, each under a small light
@@ -132,10 +132,10 @@ export function createMoon(env) {
   }
 
   const you = { y: 0, vy: 0, vx: 0, vz: 0, air: false, held: false, walked: 0, side: 1, high: 0, best: 0 };
-  const free = (x, z) => Math.hypot(x, z) < EDGE && !ship.blocks(x, z, you.y) && !(z > GATE.z - 0.02 && z < GATE.z + 0.5 && Math.abs(x - GATE.x) < 1.3) && !solids.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r)
+  const free = (x, z) => Math.hypot(x, z) < EDGE && !ship.blocks(x, z, you.y) && !(z > GATE.z - 0.02 && z < GATE.z + 0.5 && Math.abs(x - GATE.x) < 1.3) && !solids.some(([sx, sz, r, top = Infinity]) => top - you.y > 0.35 && Math.hypot(x - sx, z - sz) < r)
     && !boulders.some(([bx, bz, r, top]) => top - you.y > 0.35 && Math.hypot(x - bx, z - bz) < r + 0.22);
   // what is under your feet: the ground, or the top of a rock you have stepped or jumped onto
-  const floorAt = (x, z) => ship.floor(x, z, you.y) ?? boulders.reduce((y, [bx, bz, r, top]) => (top > y && top - you.y <= 0.35 && Math.hypot(x - bx, z - bz) < r + 0.12 ? top : y), ground(x, z));
+  const floorAt = (x, z) => ship.floor(x, z, you.y) ?? [...boulders, ...solids.filter((o) => o[3])].reduce((y, [bx, bz, r, top]) => (top > y && top - you.y <= 0.35 && Math.hypot(x - bx, z - bz) < r + 0.12 ? top : y), ground(x, z));
   return {
     scene, ground, floorAt, you, samples, ship, shipFace, landerAt: LANDER,
     // where he stands when the door has come down: just inside it, looking out

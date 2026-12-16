@@ -678,7 +678,15 @@ export function createShip(env, at, ground, face) {
   const rampY = (lz) => ground + DECK * Math.max(0, Math.min(1, (END - lz) / (END - HINGE)));
   const inRoom = (lx, lz) => Math.abs(lx) < WIDE && lz > BACK && lz <= FRONT;
   const hull = (lx, lz) => (Math.abs(lx) < 4.75 && lz > -5.5 && lz < 4.5) || (lz >= 4.5 && lz < 5.9 && Math.abs(lx) > 1.3 && Math.abs(lx) < 3.6);
-  const gear = (lx, lz) => Math.abs(lx) >= 4.75 && Math.abs(lx) < 6.6 && (Math.abs(lz + 3.6) < 0.65 || Math.abs(lz - 2.8) < 0.65);
+  // how high the landing leg is at this spot, shaped as it is drawn: low toes, the foot pad, then the strut climbing
+  // to the knee. Nothing where there is only air, so you can walk past, step up, or jump over
+  const gear = (lx, lz) => {
+    const u = Math.abs(lx), d = Math.min(Math.abs(lz + 3.6), Math.abs(lz - 2.8));
+    let top = null;
+    if (u > 5.35 && u < 6.82 && d < 0.55) top = u > 6.28 ? 0.125 : 0.18;
+    if (u >= 4.75 && u < 5.95 && d < 0.27) top = Math.max(0.44, 1.4 - Math.max(0, u - 4.95) * 1.1);
+    return top === null ? null : ground + top;
+  };
   const snout = (lx, lz) => lz <= -5.5 && lz > -9.9 && Math.abs(lx) < 3.4 - (-5.5 - lz) * 0.5;
   // the runner: the four feet of its arches are solid, and its deck is a step up
   const legs = (lx, lz) => [-0.66, 0.66].some((dx) => [-0.84, 0.84].some((dz) => Math.hypot(lx - RX - dx, lz - RZ - dz) < 0.3));
@@ -699,7 +707,8 @@ export function createShip(env, at, ground, face) {
       const [lx, lz] = local(x, z);
       if (onRamp(lx, lz)) return rampY(lz) - yy > 0.35;
       if (Math.abs(lx) < 1.55 && lz > FRONT && lz < END && rampY(lz) - yy > 0.35) return true;   // beside it, a shoulder's width off, or you stand half inside it
-      if (snout(lx, lz) || gear(lx, lz)) return true;
+      const leg = gear(lx, lz);
+      if (snout(lx, lz) || (leg !== null && leg - yy > 0.35)) return true;
       if (!hull(lx, lz)) return false;
       return aboard(yy) ? !inRoom(lx, lz) || things(lx, lz) : true;
     },
@@ -707,6 +716,7 @@ export function createShip(env, at, ground, face) {
     floor(x, z, yy) {
       const [lx, lz] = local(x, z);
       if (onRamp(lx, lz) && rampY(lz) - yy <= 0.35) return rampY(lz);
+      const leg = gear(lx, lz); if (leg !== null && leg - yy <= 0.35) return leg;
       return inRoom(lx, lz) && aboard(yy) ? ground + DECK + step(lx, lz) : null;
     },
     inside(x, z, yy) { const [lx, lz] = local(x, z); return inRoom(lx, lz) && aboard(yy); },
