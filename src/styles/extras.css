@@ -648,3 +648,4 @@ body.helming .topbar, body.helming .bottom, body.helming #panel, body.helming #h
 /* the character lab: only the room, you and the panel */
 .walk.studio > :not(canvas):not(.walk-look):not(.walk-load) { visibility: hidden !important; }
 .walk.studio .walk-console.walk-look { top: 14px; bottom: auto; right: 14px; width: min(300px, 46%); max-height: calc(100% - 28px); z-index: 6; }
+.walk-look button.wl-play { display: block; width: 100%; min-height: 42px; margin-top: 10px; border-radius: 12px; border: 0; background: linear-gradient(180deg, #8ff6ff, #35d6ee); color: #04202a; font-weight: 700; font-size: 15px; position: sticky; top: 0; z-index: 2; box-shadow: 0 0 18px rgba(111, 242, 255, 0.55); }

@@ -17,6 +17,7 @@ export function createPlayer() {
   const look = { skin: 3, head: 'hair', jacket: 0, bag: 0, bagStyle: 0 };   // bag: a colour of BAGS, or -1 for none
   const pack = createBackpack();
   try { Object.assign(look, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* the look is just not remembered */ }
+  if (look.char && !CHARACTERS.some((c) => c.id === look.char)) look.char = '';   // a character that has since been taken out
   const joints = {}, mats = {}, ownMeshes = [], bodies = {}, asked = {};
   let body = null, headOn = true, changed = () => {};
   function fetchBody(id) {   // a character is only downloaded once somebody picks it

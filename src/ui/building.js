@@ -610,9 +610,19 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       : slide('Height', 'size', 0.8, 1.2, mine.size || 1) + parts.map((n, i) => `${parts.length > 1 ? `<p>${esc(n.replace(/[_\d]+/g, ' ').trim() || `Part ${i + 1}`)}</p>` : ''}${slide('Colour', 'hue', 0, 1, mine.parts?.[n]?.hue || 0, n)}${slide('Brightness', 'light', 0.4, 1.8, mine.parts?.[n]?.light || 1, n)}`).join('') + '<div class="wc-go"><button data-plain>Back to how it came</button></div>';
     const who = `<p>Character</p><div class="wc-go wl-who"><button class="${own ? 'on' : ''}" data-char="">Original</button>${CHARACTERS.map((c) => `<button class="${l.char === c.id ? 'on' : ''}" data-char="${c.id}">${c.name}</button>`).join('')}</div>`;
     const credit = `<p class="walk-credit">Characters from Sketchfab: ${CHARACTERS.map((c) => `<a href="${c.link}" target="_blank" rel="noopener">${c.name}</a> by ${c.by}`).join(', ')}. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, resized and re-animated for this app.</p>`;
-    lookEl.innerHTML = `<div class="wc-head"><b>My look</b><button data-x aria-label="Close">×</button></div>${who}${custom}${!own ? credit : `<p>Skin</p><div class="wc-go">${dots('skin', SKINS)}</div><p>Head</p><div class="wc-go">${HEADS.map((h) => `<button class="${l.head === h ? 'on' : ''}" data-head="${h}">${{ bald: 'Bald', hair: 'Short hair', cap: 'Cap' }[h]}</button>`).join('')}</div><p>Bag</p><div class="wc-go">${BAG_STYLES.map((n, i) => `<button class="${l.bag >= 0 && l.bagStyle === i ? 'on' : ''}" data-style="${i}">${n}</button>`).join('')}<button class="${l.bag < 0 ? 'on' : ''}" data-bag="-1">None</button></div><p>Bag colour</p><div class="wc-go">${dots('bag', BAGS)}</div><p>Jacket</p><div class="wc-go">${dots('jacket', JACKETS)}</div><p class="walk-credit">Models: <a href="https://sketchfab.com/3d-models/8cab1cbeb82c4396a154f9fc8771417b" target="_blank" rel="noopener">Low-Poly M4a1</a> and <a href="https://sketchfab.com/3d-models/117f542d21954ae0a59afaedadcff338" target="_blank" rel="noopener">Low-Poly M1911</a> by TastyTony, <a href="https://sketchfab.com/3d-models/007f62827476419aa9ff3fc680e63bf9" target="_blank" rel="noopener">Olive Tactical Backpack</a> by dr3wgazmik. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, resized for this app.</p>${credit}`}`;
+    lookEl.innerHTML = `<div class="wc-head"><b>${picking ? 'Choose your character' : 'My look'}</b><button data-x aria-label="Close">×</button></div>${picking ? '<button class="wl-play" data-play>Play</button>' : ''}${who}${custom}${!own ? credit : `<p>Skin</p><div class="wc-go">${dots('skin', SKINS)}</div><p>Head</p><div class="wc-go">${HEADS.map((h) => `<button class="${l.head === h ? 'on' : ''}" data-head="${h}">${{ bald: 'Bald', hair: 'Short hair', cap: 'Cap' }[h]}</button>`).join('')}</div><p>Bag</p><div class="wc-go">${BAG_STYLES.map((n, i) => `<button class="${l.bag >= 0 && l.bagStyle === i ? 'on' : ''}" data-style="${i}">${n}</button>`).join('')}<button class="${l.bag < 0 ? 'on' : ''}" data-bag="-1">None</button></div><p>Bag colour</p><div class="wc-go">${dots('bag', BAGS)}</div><p>Jacket</p><div class="wc-go">${dots('jacket', JACKETS)}</div><p class="walk-credit">Models: <a href="https://sketchfab.com/3d-models/8cab1cbeb82c4396a154f9fc8771417b" target="_blank" rel="noopener">Low-Poly M4a1</a> and <a href="https://sketchfab.com/3d-models/117f542d21954ae0a59afaedadcff338" target="_blank" rel="noopener">Low-Poly M1911</a> by TastyTony, <a href="https://sketchfab.com/3d-models/007f62827476419aa9ff3fc680e63bf9" target="_blank" rel="noopener">Olive Tactical Backpack</a> by dr3wgazmik. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, resized for this app.</p>${credit}`}`;
   }
-  const closeLook = () => lookEl.classList.add('hidden');
+  let picking = false;   // the first visit: you choose who to be before you set off
+  const closeLook = () => {
+    lookEl.classList.add('hidden');
+    if (picking) { picking = false; try { localStorage.setItem('lab-picked', '1'); } catch (e) { /* asked again next time */ } }
+  };
+  function offerCharacters() {
+    try { if (localStorage.getItem('lab-picked')) return; } catch (e) { return; }
+    if (!player || resume.asking || race.waiting || race.active || onMoon) return;
+    picking = true; third = true; if (document.exitPointerLock) document.exitPointerLock();
+    player.onBody(drawLook); drawLook(); lookEl.scrollTop = 0; lookEl.classList.remove('hidden');
+  }
   let studio = null, inStudio = false, studioDrag = null;
   function studioNow() {   // My look takes you to the character lab, unless you are somewhere you cannot just step out of
     const on = !lookEl.classList.contains('hidden') && !!player && !onMoon && !journey?.state.active && jail < 0 && alarm < 0 && warp < 0 && !suck;
@@ -642,7 +652,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   lookEl.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
-    if ('x' in d) return closeLook();
+    if ('x' in d || 'play' in d) return closeLook();
     if ('plain' in d) player.restyle(null);
     else if (d.char !== undefined) { player.onBody(drawLook); player.set('char', d.char); }
     else if (d.skin !== undefined) player.set('skin', Number(d.skin)); else if (d.jacket !== undefined) player.set('jacket', Number(d.jacket)); else if (d.head) player.set('head', d.head); else if (d.bag !== undefined) player.set('bag', Number(d.bag)); else if (d.style !== undefined) { player.set('bagStyle', Number(d.style)); if (player.look.bag < 0) player.set('bag', 0); }
@@ -1358,15 +1368,26 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     lens(); quake();
     const shown = jail >= 0 ? prison.scene : scene;
     photoView(dt, shown, deck, roomFor);
-    if (inStudio) studio.render(renderer, player.group, dt, clock, root.clientWidth, root.clientHeight, lookEl.offsetWidth + 14);
+    if (!loadEl.classList.contains('hidden')) { /* nobody can see it yet, and drawing it now would build every shader one at a time */ }
+    else if (inStudio) studio.render(renderer, player.group, dt, clock, root.clientWidth, root.clientHeight, lookEl.offsetWidth + 14);
     else if (glow) { glow.render(shown); slow = Math.max(0, slow + (dt > 0.034 ? dt : -dt * 2)); if (slow > 3) glow = null; } else renderer.render(shown, camera);
     photo.take(canvas);
   }
 
-  function prepare() {   // draw the dark workshop once behind the loading screen, so switching the lights on has nothing left to build
+  async function prepare() {   // get everything ready behind the loading screen, the dark workshop too, so nothing is left to build later
     if (!renderer || !lab) return;
-    const was = lab.group.visible, culled = [];
+    let was = lab.group.visible;
     lab.group.visible = true;
+    try {   // the shaders first, all at once and off the main thread where the browser can
+      const into = glow ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }) : null;
+      renderer.setRenderTarget(into);
+      const built = renderer.compileAsync(scene, camera);
+      renderer.setRenderTarget(null); lab.group.visible = was;
+      await Promise.race([built, new Promise((go) => setTimeout(go, 15000))]);
+      into?.dispose();
+    } catch (err) { console.warn('The shaders could not be built early.', err); }
+    was = lab.group.visible; lab.group.visible = true;
+    const culled = [];
     scene.traverse((o) => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
     try { if (glow) glow.render(scene); else renderer.render(scene, camera); } catch (err) { console.warn('The workshop could not be prepared early.', err); }
     for (const o of culled) o.frustumCulled = true;
@@ -1380,8 +1401,13 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       const pc = Math.round(10 + 90 * k); bar.style.width = pc + '%'; num.textContent = pc + '%';
       if (k >= 1 && !ready) ready = now;
       if ((ready && now - ready > 700) || now - since > 30000) {
-        clearInterval(loadTimer); prepare(); loadEl.classList.add('hidden');
-        say(coarse.matches ? 'You have landed at the secret lab. Drag on the left to walk, on the right to look.' : 'You have landed at the secret lab. Walk forward (W) to the door.');
+        clearInterval(loadTimer);
+        prepare().then(() => {
+          if (!running || loadEl.classList.contains('hidden')) return;
+          loadEl.classList.add('hidden');
+          say(coarse.matches ? 'You have landed at the secret lab. Drag on the left to walk, on the right to look.' : 'You have landed at the secret lab. Walk forward (W) to the door.');
+          offerCharacters();
+        });
       }
     }, 150);
   }

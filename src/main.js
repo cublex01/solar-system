@@ -2565,3 +2565,12 @@ boot().catch((err) => {
   console.error(err);
   $('#loaderText').textContent = 'Something went wrong: ' + err.message;
 });
+
+// The lab's models are the long wait when you first go in, so fetch them quietly while the solar system is being looked at.
+addEventListener('load', () => setTimeout(async () => {
+  const net = navigator.connection;
+  if (net && (net.saveData || /2g/.test(net.effectiveType || ''))) return;
+  const names = ['player', 'lab', 'lab-officer', 'time-machine', 'gear_pack', 'gear_rifle', 'gear_pistol', 'ship-cruiser', 'ship-courier'];
+  try { const id = JSON.parse(localStorage.getItem('lab-look'))?.char; if (id && /^[a-z-]+$/.test(id)) names.push(`characters/${id}`); } catch (e) { /* no character yet */ }
+  for (const n of names) { try { await (await fetch(`models/${n}.glb.gz`, { priority: 'low' })).arrayBuffer(); } catch (e) { return; } }
+}, 3500));

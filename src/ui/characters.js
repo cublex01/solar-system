@@ -9,7 +9,7 @@ export const CHARACTERS = [
   { id: 'sophia', name: 'Sophia', bind: true, fingers: true, by: 'Renderpeople', link: site + 'dc448c3be0e74f96a55fb475a13433cf' },
   { id: 'business', name: 'Business man', fingers: true, flat: true, by: 'manoeldarochadeoliveira', link: site + 'b6f6740f883b4749abac47af0045a9dd' },
   { id: 'cool-girl', name: 'Cool girl', bind: true, flat: true, fingers: true, by: 'Rotmill', link: site + '779942ef230c4c05ae7e658a2937c11d' },
-  { id: 'traveler', name: 'Traveler', size: 0.8, spread: 0.55, by: 'maxpanysh', link: site + 'f86f5f2a779d496c95c9aca8ba13246f' },
+  { id: 'caine', name: 'Caine', one: true, by: 'FoFLaFe', link: site + '7b20bbdf9d19412583e888062715edfa' },
   { id: 'soldier', name: 'Blue soldier', by: 'fabip', link: site + 'ff6076ce837740f9af7a8bcf3f329e40' },
   { id: 'astronaut', name: 'Astronaut', fingers: true, by: 'Muko_Art', link: site + 'c8daa753952e454eb3c6195446751e88' },
 ];
@@ -20,12 +20,12 @@ const BONES = {
   astronaut: (s) => { const S = side('Left', 'Right')[s]; return { hip: `${S}UpLeg_`, knee: `${S}Leg_`, foot: `${S}Foot_`, arm: `${S}Arm_`, fore: `${S}ForeArm_`, hand: `${S}Hand_` }; },
   soldier: (s) => { const S = side('Left', 'Right')[s]; return { hip: `${S}UpLeg_`, knee: `${S}Leg_`, foot: `${S}Foot_`, arm: `${S}Arm_`, fore: `${S}ForeArm_`, hand: `${S}Hand_` }; },
   business: (s) => ({ hip: `Upper_Leg_${s}_`, knee: `Lower_Leg_${s}_`, foot: `Foot_${s}_`, arm: `Upper_Arm_${s}_`, fore: `Lower_Arm_${s}_`, hand: `Hand_${s}_` }),
-  traveler: (s) => ({ hip: `thigh${s}_`, knee: `shin${s}_`, foot: `foot${s}_`, arm: `upper_arm${s}_`, fore: `forearm${s}_`, hand: `hand${s}_` }),
+  caine: (s) => { const S = side('Left', 'Right')[s]; return { hip: `${S}UpLeg_`, knee: `${S}Leg_`, foot: `${S}Foot_`, arm: `${S}Arm_`, fore: `${S}ForeArm_`, hand: `${S}Hand_` }; },
   'cool-girl': (s) => { const k = s.toLowerCase(); return { hip: `thigh_${k}_`, knee: `calf_${k}_`, foot: `foot_${k}_`, arm: `upperarm_${k}_`, fore: `lowerarm_${k}_`, hand: `hand_${k}_` }; },
   sophia: (s) => { const k = s.toLowerCase(); return { hip: `upperleg_${k}_`, knee: `lowerleg_${k}_`, foot: `foot_${k}_`, arm: `upperarm_${k}_`, fore: `lowerarm_${k}_`, hand: `hand_${k}_` }; },
 };
 const MIDDLE = {
-  astronaut: ['Spine1_', 'Head_'], soldier: ['Spine01_', 'Head_'], business: ['Spine_1_', 'Head_'], traveler: ['spine002_', 'HEAD_'],
+  astronaut: ['Spine1_', 'Head_'], soldier: ['Spine01_', 'Head_'], business: ['Spine_1_', 'Head_'], caine: ['Spine01_', 'Head_'],
   'cool-girl': ['spine_02_', 'head_'], sophia: ['spine_02_', 'head_'],
 };
 const HEAD_HEIGHT = 1.5;   // how high a head bone sits above the floor, to match the built-in character
@@ -74,16 +74,17 @@ export function loadCharacter(def, group, joints, done, failed) {
       const model = gltf.scene, holder = new THREE.Group(), fit = new THREE.Group();
       fit.add(model); holder.add(fit);
       if (def.bind) asModelled(model);
-      const parts = new Map();
+      const parts = new Map(), made = new Map(), followers = [];
       model.traverse((o) => {
         if (!o.isMesh) return;
         let worn = o.isSkinnedMesh; for (let p = o.parent; p && !worn; p = p.parent) worn = p.isBone;
         if (!worn) { o.visible = false; return; }   // some files carry an extra copy of the character, standing frozen beside it
         o.frustumCulled = false;
-        const name = o.material.name || 'body';
+        const name = def.one ? 'body' : o.material.name || 'body';   // one: dozens of materials, coloured together
+        const skin = def.one ? o.material.uuid : name;
         if (def.flat) { o.material.normalMap = null; o.material.aoMap = null; }   // these files' shading layers turn cuffs black or hands white
-        if (!parts.has(name)) parts.set(name, tintable(o.material));
-        o.material = parts.get(name).material;
+        if (!made.has(skin)) { const p = tintable(o.material); made.set(skin, p); if (!parts.has(name)) parts.set(name, p); else followers.push([name, p]); }
+        o.material = made.get(skin).material;
       });
       holder.updateMatrixWorld(true);
       const get = (part) => { const b = find(model, part); if (!b) throw new Error(`${def.id}: no bone called ${part}`); return b; };
@@ -191,7 +192,7 @@ export function loadCharacter(def, group, joints, done, failed) {
         head(on) { head.scale.copy(headSize).multiplyScalar(on ? 1 : 0.001); },
         style(look) {
           holder.scale.setScalar(look.size || 1);
-          for (const [name, p] of parts) { const c = (look.parts || {})[name] || {}; p.u.uHue.value = c.hue || 0; p.u.uLight.value = c.light || 1; }
+          for (const [name, p] of [...parts, ...followers]) { const c = (look.parts || {})[name] || {}; p.u.uHue.value = c.hue || 0; p.u.uLight.value = c.light || 1; }
         },
         sync() {
           if (!holder.visible) return;
