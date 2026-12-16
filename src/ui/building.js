@@ -758,6 +758,36 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   // ---------------------------------------------------------------- input
   function resize() { if (!renderer) return; const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 0.8 ? 84 : 72; camera.updateProjectionMatrix(); glow && glow.resize(w, h); }
   addEventListener('resize', resize);
+  // on a phone the lab is played sideways. Where the browser will not turn the screen for us (an iPhone, the browser
+  // inside Instagram) and the phone is upright, the whole view is drawn turned a quarter, and touches are turned with it
+  const coarse = matchMedia('(pointer: coarse)');
+  let turned = false, locked = false;
+  function layout() {
+    turned = running && coarse.matches && innerHeight > innerWidth;
+    root.classList.toggle('touch', coarse.matches);
+    root.classList.toggle('turned', turned);
+    root.style.setProperty('--walk-w', innerHeight + 'px'); root.style.setProperty('--walk-h', innerWidth + 'px');
+    resize();
+  }
+  addEventListener('resize', () => { if (running) layout(); });
+  const touchAt = (e) => (turned ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY });
+  const leftSide = (e) => e.pointerType === 'touch' && touchAt(e).x < root.clientWidth * 0.4;
+  async function sideways() {
+    if (!coarse.matches) return;
+    try {
+      if (!document.fullscreenElement) { await document.documentElement.requestFullscreen(); locked = true; }
+      await screen.orientation.lock('landscape');
+    } catch (err) {   // not allowed here: give back full screen, and layout() turns the view instead
+      if (locked && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      locked = false;
+    }
+    if (running) layout();
+  }
+  function upright() {
+    try { screen.orientation.unlock(); } catch (err) { /* was never locked */ }
+    if (locked && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    locked = false;
+  }
   const chamberOpen = () => !!document.querySelector('#chamber:not(.hidden)');
   addEventListener('keydown', (e) => {
     if (!running || chamberOpen()) return;
@@ -779,7 +809,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   // weightless, holding the mouse button flies you where you look. It must not need the pointer lock (some browsers
   // refuse it): without it, holding still starts you off and dragging then steers, while a plain drag only looks
   let held = null;
-  canvas.addEventListener('pointerdown', (e) => { if (e.button === 0 && !(e.pointerType === 'touch' && e.clientX < innerWidth * 0.4)) held = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, fly: false }; });
+  canvas.addEventListener('pointerdown', (e) => { if (e.button === 0 && !leftSide(e)) held = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, fly: false }; });
   addEventListener('pointermove', (e) => { if (held && !held.fly && e.pointerId === held.id && Math.hypot(e.clientX - held.x, e.clientY - held.y) > 10) held.moved = true; });
   for (const type of ['pointerup', 'pointercancel']) addEventListener(type, (e) => { if (held && e.pointerId === held.id) held = null; });
   addEventListener('blur', () => { held = null; for (const k in keys) keys[k] = false; });
@@ -788,7 +818,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   function tapScene(e) {   // a tap or click on the machine itself opens the room where you see it close up
     if (!running || onMoon || photo.state.on || chamberOpen() || warp >= 0 || consoleOpen || talking || !machine || jail >= 0 || alarm >= 0) return;
     if (document.pointerLockElement === canvas) at.set(0, 0);
-    else { const r = canvas.getBoundingClientRect(); at.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); }
+    else { const p = touchAt(e); at.set((p.x / root.clientWidth) * 2 - 1, -(p.y / root.clientHeight) * 2 + 1); }
     aim.setFromCamera(at, camera);
     const hit = aim.intersectObject(machine, true)[0];
     if (!hit || hit.distance > 20 + (third ? camD : 0)) return;
@@ -805,12 +835,14 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   document.addEventListener('mousemove', (e) => { if (!running || document.pointerLockElement !== canvas) return; me.yaw -= e.movementX * 0.0022; me.pitch = Math.max(-1.3, Math.min(1.3, me.pitch - e.movementY * 0.0022)); });
   canvas.addEventListener('pointerdown', (e) => {
     canvas.setPointerCapture(e.pointerId);
-    if (e.pointerType === 'touch' && e.clientX < innerWidth * 0.4) { stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; stickEl.classList.remove('hidden'); stickEl.style.left = e.clientX - 45 + 'px'; stickEl.style.top = e.clientY - 45 + 'px'; stickEl.firstElementChild && (stickEl.firstElementChild.style.transform = ''); }
-    else look = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    const p = touchAt(e);
+    if (leftSide(e)) { stick = { id: e.pointerId, x: p.x, y: p.y, dx: 0, dy: 0 }; stickEl.classList.remove('hidden'); stickEl.style.left = p.x - 45 + 'px'; stickEl.style.top = p.y - 45 + 'px'; stickEl.firstElementChild && (stickEl.firstElementChild.style.transform = ''); }
+    else look = { id: e.pointerId, x: p.x, y: p.y };
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (stick && e.pointerId === stick.id) { stick.dx = Math.max(-1, Math.min(1, (e.clientX - stick.x) / 45)); stick.dy = Math.max(-1, Math.min(1, (e.clientY - stick.y) / 45)); }
-    else if (look && e.pointerId === look.id && document.pointerLockElement !== canvas) { me.yaw -= (e.clientX - look.x) * 0.005; me.pitch = Math.max(-1.3, Math.min(1.3, me.pitch - (e.clientY - look.y) * 0.005)); look.x = e.clientX; look.y = e.clientY; }
+    const p = touchAt(e);
+    if (stick && e.pointerId === stick.id) { stick.dx = Math.max(-1, Math.min(1, (p.x - stick.x) / 45)); stick.dy = Math.max(-1, Math.min(1, (p.y - stick.y) / 45)); }
+    else if (look && e.pointerId === look.id && document.pointerLockElement !== canvas) { me.yaw -= (p.x - look.x) * 0.005; me.pitch = Math.max(-1.3, Math.min(1.3, me.pitch - (p.y - look.y) * 0.005)); look.x = p.x; look.y = p.y; }
   });
   const up = (e) => { if (stick && e.pointerId === stick.id) { stick = null; stickEl.classList.add('hidden'); } if (look && e.pointerId === look.id) look = null; };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
@@ -1135,11 +1167,12 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     range?.reset(); trigger = button = pulled = atRange = false; kick = 0; carrying = false; alarm = jail = -1; wake = 0; camD = 3.2; player && player.reset(Math.PI); closeLook(); Object.assign(itemAt, ITEM_HOME); warn(''); cellEl.classList.add('hidden'); flashEl.style.background = '';
     resize(); if (!warmed) { warmed = true; setTimeout(() => { if (running && !journey.state.active) journey.warm(renderer, camera, player?.group, !!glow); }, 6000); }
     running = true; last = performance.now(); requestAnimationFrame(frame);
+    layout(); sideways();
     // arriving: the machine drops you on the road in front of the lab, in a fading flash of light
     flashEl.style.transition = 'none'; flashEl.style.opacity = '1'; void flashEl.offsetWidth; flashEl.style.transition = 'opacity 1.6s ease'; flashEl.style.opacity = '0';
-    say('You have landed at the secret lab. Walk forward (W) to the door.');
+    say(coarse.matches ? 'You have landed at the secret lab. Drag on the left to walk, on the right to look.' : 'You have landed at the secret lab. Walk forward (W) to the door.');
   }
-  function close() { photo.close(); photo.hidePrint(); running = false; trigger = button = jumpBtn = false; closeConsole(); closeTalk(); warp = -1; warpAct = null; flashEl.style.opacity = '0'; powered = false; pw = 0; if (camera) { camera.fov = 72; camera.updateProjectionMatrix(); } root.classList.add('hidden'); if (document.exitPointerLock) document.exitPointerLock(); for (const k in keys) keys[k] = false; stick = look = null; }
+  function close() { photo.close(); photo.hidePrint(); running = false; trigger = button = jumpBtn = false; closeConsole(); closeTalk(); warp = -1; warpAct = null; flashEl.style.opacity = '0'; powered = false; pw = 0; if (camera) { camera.fov = 72; camera.updateProjectionMatrix(); } root.classList.add('hidden'); upright(); if (document.exitPointerLock) document.exitPointerLock(); for (const k in keys) keys[k] = false; stick = look = null; }
   document.addEventListener('timemachine:jump', () => { if (running) close(); });
   return { open, close, isOpen: () => running, me, journey: () => journey, range: () => range, moon: () => (onMoon ? moon : null), landing: () => (onMoon && landing ? landing.state : null), camera: () => camera, player: () => player, state: () => ({ talking, hand: !!handover?.active, carrying, alarm, jail, wake, accessKey, third, camD, gear: gear ? [...gear.have] : [], raised, don: don ? don.t : null, stow: stow ? stow.t : null, sounds: { ...sfx.played }, muted: sfx.muted }) };   // me, state: for tests
 }

@@ -452,3 +452,19 @@ body.helming .topbar, body.helming .bottom, body.helming #panel, body.helming #h
   .helm-btns { gap: 6px; padding: 0 8px; }
   .helm-btns button { min-width: 0; flex: 1; padding: 10px 4px; }
 }
+
+/* the lab on a phone: sideways, with the small buttons in one row along the top and the thumbs' corners kept free */
+.walk.turned { inset: auto; left: 100%; top: 0; width: var(--walk-w); height: var(--walk-h); transform-origin: 0 0; transform: rotate(90deg); }
+.walk.touch .walk-hint { display: none; }
+.walk.touch .walk-exit { padding: 8px 12px; font-size: 12px; }
+.walk.touch .walk-tools { left: calc(max(14px, env(safe-area-inset-left)) + 98px); right: auto; top: max(12px, env(safe-area-inset-top)); flex-direction: row; flex-wrap: wrap; gap: 6px; max-width: calc(100% - 270px); }
+.walk.touch .walk-tools button { padding: 9px 10px; font-size: 11px; white-space: nowrap; }
+.walk.touch .walk-fire { right: 26px; bottom: 64px; width: 84px; height: 84px; }
+.walk.touch .walk-console { width: min(380px, calc(100% - 28px)); max-height: calc(100% - 70px); box-sizing: border-box; }
+.walk.touch .walk-console.walk-look { top: 58px; width: min(270px, calc(100% - 28px)); max-height: calc(100% - 70px); z-index: 3; }
+.walk.touch .walk-use { bottom: 54px; max-width: calc(100% - 260px); white-space: normal; }
+.walk.touch .walk-place { bottom: 12px; font-size: 12px; white-space: nowrap; }
+.walk.touch .walk-score:not(.up) { bottom: 104px; max-width: calc(100% - 260px); }
+.walk.touch .walk-score.up { left: 50%; transform: translateX(-50%); max-width: calc(100% - 260px); top: 58px; }
+.walk.touch .walk-alert { top: 58px; }
+.walk.touch .wp-bar { bottom: 14px; }
