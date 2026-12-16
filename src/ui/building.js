@@ -29,7 +29,7 @@ const EYE = 1.7;
 export function createBuilding(M) {   // M: the time machine's own controls (jump, home, yearText, yearNow, parseYear, jumps, openRoom)
   const root = document.createElement('div');
   root.className = 'walk hidden';
-  root.innerHTML = '<canvas></canvas><div class="walk-top"><div class="walk-hint">Click to look around · W A S D walk · Shift run · E use · C camera</div><button class="walk-exit" type="button">✕ Leave</button></div><div class="walk-place"></div><button class="walk-use hidden" type="button"></button><div class="walk-cross hidden"></div><div class="walk-score hidden"></div><button class="walk-fire hidden" type="button">FIRE</button><button class="walk-fire walk-jump hidden" type="button">JUMP</button><div class="walk-console hidden"></div><div class="walk-flash"></div><div class="walk-stick hidden"><i></i><small>RUN</small></div><div class="walk-load hidden"><div class="wl-orb"></div><b>Landing at the secret lab…</b><div class="wl-bar"><i></i></div><span>0%</span><button type="button">✕ Leave</button></div>';
+  root.innerHTML = '<canvas></canvas><div class="walk-top"><div class="walk-hint">Click to look around · W A S D walk · Shift run · E use · C camera</div><button class="walk-exit" type="button">✕ Leave</button></div><div class="walk-place"></div><button class="walk-use hidden" type="button"></button><div class="walk-cross hidden"></div><div class="walk-score hidden"></div><button class="walk-fire hidden" type="button">FIRE</button><button class="walk-fire walk-jump hidden" type="button">JUMP</button><div class="walk-console hidden"></div><div class="walk-flash"></div><div class="walk-stick hidden"><i></i><small>RUN</small></div><div class="walk-fly"><button type="button" data-fly="Space" aria-label="Fly up">▲</button><button type="button" data-fly="KeyQ" aria-label="Fly down">▼</button></div><div class="walk-load hidden"><div class="wl-orb"></div><b>Landing at the secret lab…</b><div class="wl-bar"><i></i></div><span>0%</span><button type="button">✕ Leave</button></div>';
   document.body.appendChild(root);
   const canvas = root.querySelector('canvas'), placeEl = root.querySelector('.walk-place'), useBtn = root.querySelector('.walk-use'), stickEl = root.querySelector('.walk-stick'), consoleEl = root.querySelector('.walk-console'), flashEl = root.querySelector('.walk-flash');
 
@@ -98,7 +98,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const nearMoonGate = () => !onMoon && jail < 0 && me.x < HOME_GATE.x && Math.hypot(me.x - HOME_GATE.x, me.z - HOME_GATE.z) < 2.4;
   const onTouch = matchMedia('(pointer: coarse)');
   // what is written for a keyboard, said for thumbs
-  const thumbs = (t) => (!t || !onTouch.matches ? t : t.replace(/hold the mouse button or W to fly/gi, 'drag on the left to fly').replace(/ · Space up · Q down/g, '').replace(/, Space or the mouse button/g, '').replace(/Space or /g, '').replace(/ R reloads\./, '').replace(/Press E to/g, 'Tap the button to').replace(/,? or press E,?/g, '').replace(/ \((E|W)\)/g, ''));
+  const thumbs = (t) => (!t || !onTouch.matches ? t : t.replace(/hold the mouse button or W to fly/gi, 'drag on the left to fly').replace(/ · Space up · Q down/g, ' · ▲ ▼ for up and down').replace(/, Space or the mouse button/g, '').replace(/Space or /g, '').replace(/ R reloads\./, '').replace(/Press E to/g, 'Tap the button to').replace(/,? or press E,?/g, '').replace(/ \((E|W)\)/g, ''));
   function setPrompt(prompt) {
     if (prompt === useText) return; useText = prompt;
     const text = document.createElement('span'), cap = document.createElement('kbd');
@@ -1006,7 +1006,9 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
     if (chamberOpen()) return;          // the time machine room is open on top: wait
     if (loadEl.classList.contains('hidden')) auto.tick();
-    coach.tick(loadEl.classList.contains('hidden') && !talking && !consoleOpen && !photo.state.on, !useBtn.classList.contains('hidden'));
+    const trip = !!journey?.state.active, floating = trip && (journey.state.phase === 'aboard' || journey.state.phase === 'walk'), riding = (trip && !floating) || !!(onMoon && landing?.state.active);
+    root.classList.toggle('floating', floating); root.classList.toggle('riding', riding);
+    coach.tick(!floating && !riding && loadEl.classList.contains('hidden') && !talking && !consoleOpen && !photo.state.on, !useBtn.classList.contains('hidden'));
     clock += dt;
     let fx = 0, fz = 0;
     if (keys.KeyW || keys.ArrowUp) fz -= 1; if (keys.KeyS || keys.ArrowDown) fz += 1; if (keys.KeyA) fx -= 1; if (keys.KeyD) fx += 1;
@@ -1203,6 +1205,10 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     }, 150);
   }
   loadEl.querySelector('button').onclick = () => close();
+  for (const b of root.querySelectorAll('[data-fly]')) {   // weightless on a phone: up and down, where a keyboard has Space and Q
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[b.dataset.fly] = true; try { b.setPointerCapture(e.pointerId); } catch (err) { /* fine */ } });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(type, () => { keys[b.dataset.fly] = false; });
+  }
   function open() {
     if (opening) return;
     root.classList.remove('hidden'); restStick();
