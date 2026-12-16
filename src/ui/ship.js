@@ -674,7 +674,7 @@ export function createShip(env, at, ground, face) {
   const c = Math.cos(face), s = Math.sin(face);
   const local = (x, z) => [(x - at.x) * c - (z - at.z) * s, (x - at.x) * s + (z - at.z) * c];
   const world = (lx, lz) => ({ x: at.x + lx * c + lz * s, z: at.z - lx * s + lz * c });
-  const onRamp = (lx, lz) => Math.abs(lx) < 1.15 && lz > FRONT && lz < END;
+  const onRamp = (lx, lz) => Math.abs(lx) < 1.3 && lz > FRONT && lz < END;   // as wide as the door is, stripes and all
   const rampY = (lz) => ground + DECK * Math.max(0, Math.min(1, (END - lz) / (END - HINGE)));
   const inRoom = (lx, lz) => Math.abs(lx) < WIDE && lz > BACK && lz <= FRONT;
   const hull = (lx, lz) => (Math.abs(lx) < 4.75 && lz > -5.5 && lz < 4.5) || (lz >= 4.5 && lz < 5.9 && Math.abs(lx) > 1.3 && Math.abs(lx) < 3.6);
@@ -698,6 +698,7 @@ export function createShip(env, at, ground, face) {
     blocks(x, z, yy) {
       const [lx, lz] = local(x, z);
       if (onRamp(lx, lz)) return rampY(lz) - yy > 0.35;
+      if (Math.abs(lx) < 1.55 && lz > FRONT && lz < END && rampY(lz) - yy > 0.35) return true;   // beside it, a shoulder's width off, or you stand half inside it
       if (snout(lx, lz) || gear(lx, lz)) return true;
       if (!hull(lx, lz)) return false;
       return aboard(yy) ? !inRoom(lx, lz) || things(lx, lz) : true;

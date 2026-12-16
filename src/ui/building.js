@@ -299,13 +299,16 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     photoView(dt, moon.scene, you.y, moon.free); drawMoon(dt); photo.take(canvas);
   }
   // ----- a wormhole draws in whoever comes near: it drags you, your clothes stream toward it, and walking in takes you
-  let suck = null, suck0 = 0, pullK = 0, gust = 0, warned = false, lensed = false;
+  let suck = null, suck0 = 0, pullK = 0, gust = 0, warned = false, lensed = false, beside = 0, armed = false;
   const baseFov = () => (root.clientWidth / root.clientHeight < 0.8 ? 84 : 72), mouth = new THREE.Vector3(), aimAt = new THREE.Vector3(), lookM = new THREE.Matrix4(), turnTo = new THREE.Quaternion();
   const PULL = 4.2, tow = new THREE.Vector3();
   // g: where the gate is; across: the way its faces look ('x' or 'z'); act: where it takes you; open: may you go now
   function drawn(dt, gate, g, across, free, act, open) {
     const along = across === 'x' ? g.x - me.x : g.z - me.z, side = across === 'x' ? me.z - g.z : me.x - g.x, d = Math.hypot(along, side);
-    const want = suck ? 1 : open && along > 0 && Math.abs(side) < Math.abs(along) * 1.3 + 1 ? Math.max(0, Math.min(1, (1 - d / 4.5) * 1.6)) : 0;
+    const NEAR = 2.5, close = open && armed && d < NEAR;   // standing anywhere next to it is enough
+    if (d > NEAR + 0.6) armed = true;   // but not the moment you step out of one: walk clear of it first
+    const want = suck ? 1 : open && ((along > 0 && Math.abs(side) < Math.abs(along) * 1.3 + 1) || close) ? Math.max(0, Math.min(1, (1 - d / 4.5) * 1.6)) : 0;
+    beside = close && !suck && warp < 0 ? beside + dt : 0;
     pullK += (want - pullK) * Math.min(1, dt * 2.6); if (pullK < 0.01 && !want) pullK = 0;
     if (gate) { gate.pull = pullK; gate.gulp = suck ? Math.min(1, 0.35 + suck.t / 0.9) : 0; }
     mouth.set(g.x, 1.75, g.z);
@@ -322,7 +325,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       me.yaw += Math.atan2(Math.sin(turn - me.yaw), Math.cos(turn - me.yaw)) * Math.min(1, dt * 5);
       if (k >= 1 && !suck.gone) { suck.gone = true; if (warp < 0) startWarp(act); }
     } else if (open && d < PULL && pullK > 0.05 && warp < 0) {
-      if (inside) suck = { t: 0, from: { x: me.x, z: me.z }, face: Math.atan2(g.x - me.x, g.z - me.z), gate: { x: g.x, z: g.z }, across, gone: false, lead: Math.min(3, (suck0 * 0.9) / Math.max(0.3, d)) };
+      if (inside || beside > 0.9) suck = { t: 0, from: { x: me.x, z: me.z }, face: Math.atan2(g.x - me.x, g.z - me.z), gate: { x: g.x, z: g.z }, across, gone: false, lead: Math.min(3, (suck0 * 0.9) / Math.max(0.3, d)) };
       else {   // dragged: first into line with the mouth, then in
         const hard = 1 - d / PULL, step = (suck0 = (0.55 + 2.8 * hard * hard) * Math.min(1, pullK * 3)) * dt, to = tow.clone().set(g.x - me.x, 0, g.z - me.z);
         if (across === 'x') to.z *= 1.8; else to.x *= 1.8;
@@ -378,7 +381,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     camera.rotation.z = (0.035 * Math.sin(clock * 5.3) + 0.012 * Math.sin(clock * 9.1)) * k;
     camera.position.x += 0.028 * Math.sin(clock * 11.3) * k; camera.position.y += (0.03 * Math.sin(clock * 13.7) + 0.012 * Math.sin(clock * 8.2)) * k; camera.position.z += 0.022 * Math.sin(clock * 9.9 + 1) * k;
   }
-  function settle() { suck = null; pullK = 0; tow.set(0, 0, 0); for (const gt of [homeGate, moon?.gate]) if (gt) gt.pull = gt.gulp = 0; if (lensed && camera) { lensed = false; camera.fov = baseFov(); camera.updateProjectionMatrix(); } if (player) { player.wind(tow, 0); player.group.scale.setScalar(1); player.group.rotation.x = player.group.rotation.z = 0; } gear?.wind(1, 0, 0); }
+  function settle() { suck = null; pullK = 0; beside = 0; armed = false; tow.set(0, 0, 0); for (const gt of [homeGate, moon?.gate]) if (gt) gt.pull = gt.gulp = 0; if (lensed && camera) { lensed = false; camera.fov = baseFov(); camera.updateProjectionMatrix(); } if (player) { player.wind(tow, 0); player.group.scale.setScalar(1); player.group.rotation.x = player.group.rotation.z = 0; } gear?.wind(1, 0, 0); }
   function shoot(dt) {
     kick *= Math.exp(-dt * 16);
     const kind = gear?.gun(), held = !photo.state.on && (trigger || button || !!keys.Space);

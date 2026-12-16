@@ -6,12 +6,12 @@ import { loadModel } from '../world/glb.js';
 
 const site = 'https://sketchfab.com/3d-models/';
 export const CHARACTERS = [
-  { id: 'sophia', name: 'Sophia', bind: true, by: 'Renderpeople', link: site + 'dc448c3be0e74f96a55fb475a13433cf' },
-  { id: 'business', name: 'Business man', by: 'manoeldarochadeoliveira', link: site + 'b6f6740f883b4749abac47af0045a9dd' },
-  { id: 'cool-girl', name: 'Cool girl', bind: true, flat: true, by: 'Rotmill', link: site + '779942ef230c4c05ae7e658a2937c11d' },
+  { id: 'sophia', name: 'Sophia', bind: true, fingers: true, by: 'Renderpeople', link: site + 'dc448c3be0e74f96a55fb475a13433cf' },
+  { id: 'business', name: 'Business man', fingers: true, flat: true, by: 'manoeldarochadeoliveira', link: site + 'b6f6740f883b4749abac47af0045a9dd' },
+  { id: 'cool-girl', name: 'Cool girl', bind: true, flat: true, fingers: true, by: 'Rotmill', link: site + '779942ef230c4c05ae7e658a2937c11d' },
   { id: 'traveler', name: 'Traveler', size: 0.8, spread: 0.55, by: 'maxpanysh', link: site + 'f86f5f2a779d496c95c9aca8ba13246f' },
   { id: 'soldier', name: 'Blue soldier', by: 'fabip', link: site + 'ff6076ce837740f9af7a8bcf3f329e40' },
-  { id: 'astronaut', name: 'Astronaut', by: 'Muko_Art', link: site + 'c8daa753952e454eb3c6195446751e88' },
+  { id: 'astronaut', name: 'Astronaut', fingers: true, by: 'Muko_Art', link: site + 'c8daa753952e454eb3c6195446751e88' },
 ];
 
 // which bone does the job of which joint, by the names each model uses (three.js drops dots and colons from them)
@@ -33,7 +33,7 @@ const HEAD_HEIGHT = 1.5;   // how high a head bone sits above the floor, to matc
 function find(root, part) {
   const want = part.toLowerCase(); let hit = null;
   root.traverse((o) => {
-    if (hit || !o.name) return;
+    if (hit || !o.name || /(^|_)ik_/i.test(o.name)) return;   // helper bones have nearly the same names
     const n = o.name.toLowerCase().replace(/ /g, '_'), i = n.indexOf(want);
     if (i >= 0 && (i === 0 || /[:_]|mixamorig|idling_/.test(n.slice(0, i).slice(-9))) && /^\d*$/.test(n.slice(i + want.length))) hit = o;
   });
@@ -81,7 +81,7 @@ export function loadCharacter(def, group, joints, done, failed) {
         if (!worn) { o.visible = false; return; }   // some files carry an extra copy of the character, standing frozen beside it
         o.frustumCulled = false;
         const name = o.material.name || 'body';
-        if (def.flat) { o.material.normalMap = null; o.material.aoMap = null; }   // hers shade the cuffs black
+        if (def.flat) { o.material.normalMap = null; o.material.aoMap = null; }   // these files' shading layers turn cuffs black or hands white
         if (!parts.has(name)) parts.set(name, tintable(o.material));
         o.material = parts.get(name).material;
       });
@@ -132,11 +132,51 @@ export function loadCharacter(def, group, joints, done, failed) {
         want.setFromUnitVectors(dir, to.normalize()).multiply(facing(bone));
         bone.quaternion.copy(facing(bone.parent, above).invert().multiply(want));
       };
+      // fingers as they hang when you are not using them: side by side, curled a little toward the leg
+      function relax(hand, x) {
+        const digit = /index|middle|ring|pinky/i, roots = [], thumbs = [];
+        hand.traverse((o) => {
+          if (o === hand || /metacarpal/i.test(o.name)) return;
+          const top = o.parent === hand || /metacarpal/i.test(o.parent.name);
+          if (top && digit.test(o.name)) roots.push(o); else if (top && /thumb/i.test(o.name)) thumbs.push(o);
+        });
+        if (!roots.length) return;
+        holder.updateMatrixWorld(true);
+        const along = (b) => at(b.children[0]).sub(at(b)).normalize();
+        const mean = roots.reduce((v, b) => v.add(along(b)), new THREE.Vector3()).normalize();
+        const palm = new THREE.Vector3(-x, 0, 0), R = new THREE.Quaternion();
+        const spin = (b, q) => {
+          want.copy(q).multiply(facing(b));
+          b.quaternion.copy(facing(b.parent, above).invert().multiply(want));
+          holder.updateMatrixWorld(true);
+        };
+        const chain = (b, bends) => {
+          for (const a of bends) {
+            if (!b || !b.children.length) return;
+            const d = along(b), axis = d.clone().cross(palm);
+            if (axis.lengthSq() > 1e-6) spin(b, R.setFromAxisAngle(axis.normalize(), a));
+            b = b.children[0];
+          }
+        };
+        for (const b of roots) {
+          if (!b.children.length) continue;
+          const d = along(b);
+          spin(b, new THREE.Quaternion().slerp(R.setFromUnitVectors(d, mean), 0.8));
+          chain(b, [0.22, 0.38, 0.28]);
+        }
+        for (const b of thumbs) {
+          if (!b.children.length) continue;
+          spin(b, new THREE.Quaternion().slerp(R.setFromUnitVectors(along(b), mean), 0.35));
+          chain(b, [0.05, 0.18, 0.15]);
+        }
+      }
       for (const [s, x] of [['L', 1], ['R', -1]]) {
         const b = bones[s];
         aim(b.arm, b.fore, new THREE.Vector3((def.spread || 0.14) * x, -1, 0)); aim(b.fore, b.hand, new THREE.Vector3((def.spread || 0.1) * x, -1, 0.06));
         aim(b.hip, b.knee, new THREE.Vector3(0.015 * x, -1, 0)); aim(b.knee, b.foot, new THREE.Vector3(0, -1, -0.02));
       }
+      holder.updateMatrixWorld(true);
+      if (def.fingers) for (const [s, x] of [['L', 1], ['R', -1]]) relax(bones[s].hand, x);
       holder.updateMatrixWorld(true);
       const links = [[spine, 'Spine'], [head, 'HeadPivot'],
         [bones.L.arm, 'ShoulderL'], [bones.L.fore, 'ElbowL'], [bones.R.arm, 'ShoulderR'], [bones.R.fore, 'ElbowR'],
