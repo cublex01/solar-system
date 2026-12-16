@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { loadModel, loads } from '../world/glb.js';
 import { createAutoQuality } from './autoquality.js';
 import { createCoach, buzz } from './coach.js';
+import { createMissions } from './missions.js';
 import { createLab } from './lab.js';
 import { createLightPanel } from './lightpanel.js';
 import { createHallTech } from './halltech.js';
@@ -472,6 +473,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   };
   soundBtn.addEventListener('click', () => { sfx.setMuted(!sfx.muted); soundLabel(); sfx.play('beep'); soundBtn.blur(); });
   soundLabel();
+  const missions = createMissions(root, tools, (kind) => { sfx.play('granted'); buzz(kind === 'all' ? [40, 60, 40, 60, 160] : [25, 50, 40]); });
   const lookEl = document.createElement('div'); lookEl.className = 'walk-console walk-look hidden'; root.appendChild(lookEl);
   const hex = (n) => '#' + n.toString(16).padStart(6, '0');
   function drawLook() {
@@ -481,6 +483,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const closeLook = () => lookEl.classList.add('hidden');
   tools.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !player || 'sound' in b.dataset || 'raise' in b.dataset) return; b.blur();
+    if ('missions' in b.dataset) return closeLook();
     if ('view' in b.dataset) third = !third;
     else if ('camera' in b.dataset) { if (photo.state.on) photo.close(); else if (canPhoto()) { closeLook(); photo.open(); } }
     else if (lookEl.classList.contains('hidden')) { if (document.exitPointerLock) document.exitPointerLock(); third = true; drawLook(); lookEl.classList.remove('hidden'); } else closeLook();
@@ -1004,6 +1007,10 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (!running) return;
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
+    missions.tick({
+      key: !!accessKey, machine: consoleOpen || chamberOpen(), moon: !!(onMoon && landing && !landing.state.active),
+      rocks: onMoon && moon ? moon.found() : 0, jobs: journey?.state.active && journey.state.phase === 'walk' ? journey.spacewalk.jobs.filter((j) => j.fixed).length : 0,
+    });
     if (chamberOpen()) return;          // the time machine room is open on top: wait
     if (loadEl.classList.contains('hidden')) auto.tick();
     const trip = !!journey?.state.active, floating = trip && (journey.state.phase === 'aboard' || journey.state.phase === 'walk'), riding = (trip && !floating) || !!(onMoon && landing?.state.active);
