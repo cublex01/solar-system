@@ -4,13 +4,24 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { loadModel } from '../world/glb.js';
 import { createBackpack, BAGS, BAG_STYLES } from './backpack.js';
-import { CHARACTERS, loadCharacter } from './characters.js';
+import { CHARACTERS, MOON_SUITS, loadCharacter } from './characters.js';
 
 export const SKINS = [0xf1c7a5, 0xd8a178, 0xb27a52, 0x8d5a3b, 0x6b4128, 0x472a1a];
 export const JACKETS = [0x252a33, 0x1f3a5f, 0x5c1f26, 0x2f4a33, 0xb5651d, 0xd9d9d4];
 export const HEADS = ['bald', 'hair', 'cap'];
 export { BAGS, BAG_STYLES };
 const KEY = 'lab-look';
+// what each character wears on the Moon. cloth, shell and two accent colours; bulk is how thick it is, smooth takes the
+// padding rolls out of it, pack is what is on the back, and the rest are extras
+const CLASSIC = { cloth: 0xe9ebee, shell: 0xeef0f3, a: 0xe8802a, b: 0x2a6fd0, glove: 0xc9ced6, boot: 0x848b94, bulk: 1, pack: 'tanks' };
+const SUITS = {
+  sophia: { cloth: 0xf1d9df, shell: 0xfbf3f5, a: 0xd9a441, b: 0xd1477f, glove: 0xd1477f, boot: 0xb8627f, bulk: 0.94, smooth: true, pack: 'slim' },
+  business: { cloth: 0x24344f, shell: 0x2e4266, a: 0xd4a73c, b: 0xd4a73c, glove: 0x1a2435, boot: 0x151d2b, bulk: 0.97, smooth: true, pack: 'case', stripe: true },
+  'cool-girl': { cloth: 0xb9a77c, shell: 0x6f7650, a: 0xc0392b, b: 0x3f4a2c, glove: 0x4b4e35, boot: 0x3c3f2b, bulk: 0.98, pack: 'slim', antenna: true },
+  caine: { cloth: 0x26272b, shell: 0x3a3a3e, a: 0xb8864b, b: 0x8a6238, glove: 0x171719, boot: 0x141416, bulk: 1.04, pack: 'tanks', plates: true },
+  soldier: { cloth: 0x2d5f9e, shell: 0x6fb2f2, a: 0x1c2735, b: 0x9fd4ff, glove: 0x1c2735, boot: 0x1c2735, bulk: 1.06, smooth: true, pack: 'case', plates: true, antenna: true },
+  detective: { cloth: 0x14171d, shell: 0xe8edf0, a: 0x2fe6e6, b: 0x2fe6e6, glove: 0x0d0f13, boot: 0xd9dee2, bulk: 0.93, smooth: true, pack: 'slim', glow: true },
+};
 
 export function createPlayer() {
   const group = new THREE.Group(); group.rotation.order = 'YXZ';
@@ -21,7 +32,7 @@ export function createPlayer() {
   const joints = {}, mats = {}, ownMeshes = [], bodies = {}, asked = {};
   let body = null, headOn = true, changed = () => {};
   function fetchBody(id) {   // a character is only downloaded once somebody picks it
-    const def = CHARACTERS.find((c) => c.id === id);
+    const def = CHARACTERS.find((c) => c.id === id) || MOON_SUITS.find((c) => c.id === id);
     if (!def || asked[id] || !ready) return;
     asked[id] = 'loading';
     loadCharacter(def, group, joints, (b) => { bodies[id] = b; asked[id] = 'ready'; b.show(false); paint(); changed(); },
@@ -46,7 +57,8 @@ export function createPlayer() {
       ShoulderL: [-0.85, 0.16], ShoulderR: [-0.85, -0.16], ElbowL: [-0.55, 0], ElbowR: [-0.55, 0],
     }), lift: () => -0.6 },
   };
-  let outfit = null, capped = false, suited = false, suit = null, ready = false, phase = 0, amp = 0, heading = null, carry = 0;
+  const suits = {};
+  let outfit = null, capped = false, suited = false, ready = false, phase = 0, amp = 0, heading = null, carry = 0;
   const fill = new THREE.PointLight(0xdfeaff, 2.2, 4.5, 1.6); fill.position.set(0.5, 2.1, 1.1); group.add(fill);   // so you can be seen out in the night
 
   const hands = [], glove = new THREE.MeshStandardMaterial({ color: 0x2b2e25, roughness: 0.8, metalness: 0.1 });
@@ -65,15 +77,27 @@ export function createPlayer() {
     if (!ready) return;
     if (look.char && !asked[look.char]) fetchBody(look.char);
     body = bodies[look.char] || null;
-    body?.suit(suited);   // on the Moon they keep their own body, with a helmet and air pack
-    if (suit) for (const g of suit) g.visible = suited && !body;
+    const space = suited && body && MOON_SUITS.find((s) => s.for === look.char);
+    if (space) {   // their own space suit, once it has arrived; until then the one made here
+      if (!asked[space.id]) fetchBody(space.id);
+      body = bodies[space.id] || body;
+    }
+    body?.suit(suited);   // on the Moon they wear the same pressure suit as you, with their own face in the helmet
+    const dressed = !!body?.dressed;
+    const wearing = suited && (!body || dressed) ? (dressed && SUITS[body.id] ? body.id : 'classic') : null, style = SUITS[wearing] || CLASSIC;
+    if (wearing) suits[wearing] ||= makeSuit(style);
+    for (const id in suits) for (const g of suits[id]) g.visible = id === wearing;
+    suitGlove.color.setHex(style.glove);
     for (const id in bodies) bodies[id].show(bodies[id] === body);
     if (body) { body.style((look.styles || {})[look.char] || {}); body.head(headOn); }
-    for (const m of ownMeshes) m.visible = !body;
+    for (const m of ownMeshes) {
+      let onHead = false; for (let p = m.parent; p && !onHead; p = p.parent) onHead = p === joints.HeadPivot;
+      m.visible = !body || (dressed && !onHead && (m.material.name !== 'Skin' || hands.some(([h]) => h === m)));   // not your neck under their face
+    }
     tailor(suited ? 1 : CUT[outfit] ?? 1);
     for (const [mesh, skin] of hands) mesh.material = suited ? suitGlove : outfit === 'uniform' ? glove : skin;   // the uniform and the space suit come with gloves
     if (mats.Skin) mats.Skin.color.setHex(SKINS[look.skin] ?? SKINS[3]);
-    const wear = suited ? { Jacket: 0xe8ebee, Tee: 0xd3d8de, Jeans: 0xdfe3e8, Shoe: 0x848b94 } : { uniform: { Jacket: 0x555a47, Tee: 0x4a4f3c, Jeans: 0x4c513f, Shoe: 0x2e2a22 }, coat: { Jacket: 0xeef2f4 } }[outfit] || {};
+    const wear = suited ? { Jacket: style.cloth, Tee: style.cloth, Jeans: style.cloth, Shoe: style.boot } : { uniform: { Jacket: 0x555a47, Tee: 0x4a4f3c, Jeans: 0x4c513f, Shoe: 0x2e2a22 }, coat: { Jacket: 0xeef2f4 } }[outfit] || {};
     for (const [name, plain] of [['Jacket', JACKETS[look.jacket] ?? JACKETS[0]], ['Tee', 0xe8e6e0], ['Jeans', 0x2f4a6e], ['Shoe', 0xe9e9e6]]) mats[name]?.color.setHex(wear[name] ?? plain);
     if (joints.Hair) joints.Hair.visible = !body && !capped && look.head === 'hair';   // a helmet covers it
     if (joints.Cap) joints.Cap.visible = !body && !capped && !suited && look.head === 'cap';
@@ -82,19 +106,21 @@ export function createPlayer() {
   }
   const suitGlove = new THREE.MeshStandardMaterial({ color: 0xc9ced6, roughness: 0.7 });
   // the space suit: a puffy pressure suit over your clothes, ribbed at the joints, with helmet, pack and boots
-  function makeSuit() {
+  function makeSuit(st) {
     const std = (color, roughness = 0.55, metalness = 0.15, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o });
     const weave = document.createElement('canvas'); weave.width = weave.height = 256;
     const g2 = weave.getContext('2d'); g2.fillStyle = '#808080'; g2.fillRect(0, 0, 256, 256);
     for (let n = 0; n < 90; n++) { const x = Math.random() * 256, y = Math.random() * 256; g2.strokeStyle = n % 2 ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.35)'; g2.lineWidth = 2 + Math.random() * 5; g2.beginPath(); g2.moveTo(x, y); g2.quadraticCurveTo(x + 20, y + 14, x + 44 + Math.random() * 30, y + (Math.random() - 0.5) * 22); g2.stroke(); }
     const creases = new THREE.CanvasTexture(weave); creases.wrapS = creases.wrapT = THREE.RepeatWrapping; creases.repeat.set(2, 1);
-    const white = std(0xe9ebee, 0.78, 0.02, { bumpMap: creases, bumpScale: 0.8 }), shell = std(0xeef0f3, 0.35, 0.2), grey = std(0x9aa3ad, 0.28, 0.95), dark = std(0x3a3f47, 0.6, 0.4);
-    const orange = std(0xe8802a, 0.6), blue = std(0x2a6fd0, 0.45, 0.4), glass = std(0xcfeaff, 0.02, 1, { transparent: true, opacity: 0.16, depthWrite: false, envMapIntensity: 6 });
+    const white = std(st.cloth, st.smooth ? 0.55 : 0.78, st.smooth ? 0.12 : 0.02, { bumpMap: creases, bumpScale: st.smooth ? 0.3 : 0.8 }), shell = std(st.shell, 0.35, 0.2), grey = std(0x9aa3ad, 0.28, 0.95), dark = std(0x3a3f47, 0.6, 0.4);
+    const lit = (c) => (st.glow ? { emissive: c, emissiveIntensity: 1.4 } : {});
+    const orange = std(st.a, 0.6, 0.15, lit(st.a)), blue = std(st.b, 0.45, 0.4, lit(st.b)), glass = std(0xcfeaff, 0.02, 1, { transparent: true, opacity: 0.16, depthWrite: false, envMapIntensity: 6 });
     const parts = [], part = (joint) => { const g = new THREE.Group(); joints[joint]?.add(g); parts.push(g); return g; };
     const add = (g, geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
     // a soft tube turned from [radius, height] pairs, smoothed, and a bit flatter front to back if asked
     const soft = (g, profile, mat, flat = 1, x = 0, z = 0) => {
-      const up = profile[0][1] < profile[profile.length - 1][1] ? profile : [...profile].reverse();   // bottom to top, or it comes out inside out
+      let up = profile[0][1] < profile[profile.length - 1][1] ? profile : [...profile].reverse();   // bottom to top, or it comes out inside out
+      if (st.smooth) for (let pass = 0; pass < 2; pass++) up = up.map(([r, y], i) => (i === 0 || i === up.length - 1 || r < 0.01 || up[i - 1][0] < 0.01 || up[i + 1][0] < 0.01 ? [r, y] : [(up[i - 1][0] + 2 * r + up[i + 1][0]) / 4, y]));
       const pts = new THREE.SplineCurve(up.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(profile.length * 6);
       const m = add(g, new THREE.LatheGeometry(pts, 40), mat, x, 0, z); m.scale.z = flat; return m;
     };
@@ -109,9 +135,22 @@ export function createPlayer() {
     ring(head, 0.15, 0.032, grey, -0.012); ring(head, 0.158, 0.009, blue, 0.012);
     for (const s of [-1, 1]) add(head, new THREE.CylinderGeometry(0.052, 0.058, 0.05, 24), shell, s * 0.212, 0.13, -0.02).rotation.z = Math.PI / 2;
     // the life-support pack, chest controls and hoses
-    add(spine, new RoundedBoxGeometry(0.38, 0.52, 0.2, 4, 0.045), shell, 0, 0.23, -0.262);
-    add(spine, new RoundedBoxGeometry(0.3, 0.1, 0.15, 3, 0.03), grey, 0, 0.53, -0.25);
-    for (const s of [-1, 1]) add(spine, new THREE.CylinderGeometry(0.045, 0.045, 0.36, 24), grey, s * 0.1, 0.2, -0.375);
+    if (st.pack === 'slim') {
+      add(spine, new RoundedBoxGeometry(0.28, 0.42, 0.12, 4, 0.05), shell, 0, 0.24, -0.225);
+      add(spine, new RoundedBoxGeometry(0.045, 0.32, 0.03, 2, 0.012), blue, 0, 0.24, -0.292);
+    } else if (st.pack === 'case') {
+      add(spine, new RoundedBoxGeometry(0.34, 0.46, 0.17, 3, 0.02), shell, 0, 0.23, -0.247);
+      for (const y of [0.1, 0.36]) add(spine, new THREE.BoxGeometry(0.35, 0.028, 0.18), orange, 0, y, -0.247);
+    } else {
+      add(spine, new RoundedBoxGeometry(0.38, 0.52, 0.2, 4, 0.045), shell, 0, 0.23, -0.262);
+      add(spine, new RoundedBoxGeometry(0.3, 0.1, 0.15, 3, 0.03), grey, 0, 0.53, -0.25);
+      for (const s of [-1, 1]) add(spine, new THREE.CylinderGeometry(0.045, 0.045, 0.36, 24), grey, s * 0.1, 0.2, -0.375);
+    }
+    if (st.antenna) {
+      add(spine, new THREE.CylinderGeometry(0.006, 0.009, 0.42, 10), grey, 0.13, 0.64, -0.26);
+      add(spine, new THREE.SphereGeometry(0.022, 16, 12), orange, 0.13, 0.86, -0.26);
+    }
+    if (st.stripe) add(spine, new RoundedBoxGeometry(0.035, 0.34, 0.02, 2, 0.008), orange, 0, 0.3, 0.183).rotation.x = 0.06;
     add(spine, new RoundedBoxGeometry(0.19, 0.13, 0.07, 3, 0.015), grey, 0, 0.25, 0.185);
     for (const [x, mat] of [[-0.05, orange], [0, blue], [0.05, dark]]) add(spine, new THREE.CylinderGeometry(0.016, 0.016, 0.02, 20), mat, x, 0.262, 0.226).rotation.x = Math.PI / 2;
     for (const s of [-1, 1]) {
@@ -122,6 +161,8 @@ export function createPlayer() {
       const upper = part('Shoulder' + S);
       const a = soft(upper, [[0.001, 0.075], [0.066, 0.055], [0.09, -0.01], [0.072, -0.07], [0.083, -0.13], [0.07, -0.2], [0.078, -0.25], [0.062, -0.295]], white, 1, s * 0.022); a.rotation.z = s * 0.11;
       add(upper, new RoundedBoxGeometry(0.02, 0.06, 0.08, 2, 0.008), blue, s * 0.108, -0.06, 0);   // the shoulder patch
+      if (st.plates) add(upper, new THREE.SphereGeometry(0.108, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), shell, s * 0.03, 0.005, 0).rotation.z = -s * 0.45;
+      if (st.glow) add(upper, new THREE.BoxGeometry(0.012, 0.22, 0.02), orange, s * 0.098, -0.15, 0);
       const fore = part('Elbow' + S);
       soft(fore, [[0.064, 0.02], [0.077, -0.04], [0.064, -0.09], [0.074, -0.15], [0.06, -0.21], [0.05, -0.245]], white, 1, s * 0.008);
       ring(fore, 0.052, 0.017, grey, -0.25, 1, s * 0.013);
@@ -130,13 +171,15 @@ export function createPlayer() {
       soft(thigh, [[0.001, 0.07], [0.09, 0.045], [0.116, -0.05], [0.096, -0.13], [0.106, -0.22], [0.088, -0.3], [0.098, -0.37], [0.081, -0.45]], white);
       const shin = part('Knee' + S);
       soft(shin, [[0.08, 0.03], [0.096, -0.045], [0.077, -0.11], [0.09, -0.2], [0.076, -0.28], [0.082, -0.315]], white);
+      if (st.plates) add(shin, new RoundedBoxGeometry(0.13, 0.15, 0.06, 3, 0.025), shell, 0, -0.01, 0.092);
+      if (st.glow) add(shin, new THREE.BoxGeometry(0.012, 0.22, 0.02), orange, s * 0.089, -0.18, 0);
       ring(shin, 0.082, 0.017, grey, -0.32); ring(shin, 0.099, 0.008, orange, -0.04);
       soft(shin, [[0.078, -0.325], [0.094, -0.37], [0.09, -0.43]], shell);
       add(shin, new RoundedBoxGeometry(0.175, 0.095, 0.31, 4, 0.04), shell, 0, -0.447, 0.045);
       add(shin, new RoundedBoxGeometry(0.185, 0.032, 0.32, 2, 0.012), dark, 0, -0.493, 0.045);
     }
     // the pressure suit is far bulkier than anything else you wear
-    for (const g of parts) { const at = g.parent; if (at !== joints.HeadPivot) g.scale.set(at === joints.Spine ? 1.09 : 1.16, 1, at === joints.Spine ? 1.09 : 1.14); }
+    for (const g of parts) { const at = g.parent; if (at !== joints.HeadPivot) g.scale.set((at === joints.Spine ? 1.09 : 1.16) * st.bulk, 1, (at === joints.Spine ? 1.09 : 1.14) * st.bulk); }
     return parts;
   }
   loadModel('models/player.glb', (gltf) => {
@@ -309,7 +352,7 @@ export function createPlayer() {
     outfit(name) { if (outfit !== name) { outfit = name; paint(); } },
     helmet(on) { if (capped !== on) { capped = on; paint(); } },
     // the space suit, for the Moon: put it on or take it off
-    spacesuit(on) { if (!ready || suited === on) return; suited = on; suit ||= makeSuit(); for (const g of suit) g.visible = on; paint(); },
+    spacesuit(on) { if (!ready || suited === on) return; suited = on; paint(); },
     // hanging in the air on a jump: knees drawn up a little and arms out. Call after update()
     float(k) {
       const bend = (name, x, z = 0) => { const j = joints[name]; if (j) { j.rotation.x += x * k; j.rotation.z += z * k; } };

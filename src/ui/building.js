@@ -11,7 +11,7 @@ import { createResume } from './resume.js';
 import { createRace } from './race.js';
 import { createChase } from './chase.js';
 import { count } from './stats.js';
-import { CHARACTERS } from './characters.js';
+import { CHARACTERS, MOON_SUITS } from './characters.js';
 import { createStudio } from './studio.js';
 import { ICON } from './icons.js';
 import { createLab } from './lab.js';
@@ -650,7 +650,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const custom = own ? '' : st === 'failed' ? '<p>This character could not be loaded. Check your internet and pick it again.</p>' : st !== 'ready' ? '<p>Getting this character…</p>'
       : slide('Height', 'size', 0.8, 1.2, mine.size || 1) + parts.map((n, i) => `${parts.length > 1 ? `<p>${esc(n.replace(/[_\d]+/g, ' ').trim() || `Part ${i + 1}`)}</p>` : ''}${slide('Colour', 'hue', 0, 1, mine.parts?.[n]?.hue || 0, n)}${slide('Brightness', 'light', 0.4, 1.8, mine.parts?.[n]?.light || 1, n)}`).join('') + '<div class="wc-go"><button data-plain>Back to how it came</button></div>';
     const who = `<p>Character</p><div class="wc-go wl-who"><button class="${own ? 'on' : ''}" data-char="">Original</button>${CHARACTERS.map((c) => `<button class="${l.char === c.id ? 'on' : ''}" data-char="${c.id}">${c.name}</button>`).join('')}</div>`;
-    const credit = `<p class="walk-credit">Characters from Sketchfab: ${CHARACTERS.map((c) => `<a href="${c.link}" target="_blank" rel="noopener">${c.name}</a> by ${c.by}`).join(', ')}. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, resized and re-animated for this app.</p>`;
+    const credit = `<p class="walk-credit">Characters from Sketchfab: ${[...CHARACTERS, ...MOON_SUITS].map((c) => `<a href="${c.link}" target="_blank" rel="noopener">${c.name}</a> by ${c.by}`).join(', ')}. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, resized and re-animated for this app.</p>`;
     lookEl.innerHTML = `<div class="wc-head"><b>${picking ? 'Choose your character' : 'My look'}</b><button data-x aria-label="Close">×</button></div>${picking ? '<button class="wl-play" data-play>Play</button>' : ''}${who}${custom}${!own ? credit : `<p>Skin</p><div class="wc-go">${dots('skin', SKINS)}</div><p>Head</p><div class="wc-go">${HEADS.map((h) => `<button class="${l.head === h ? 'on' : ''}" data-head="${h}">${{ bald: 'Bald', hair: 'Short hair', cap: 'Cap' }[h]}</button>`).join('')}</div><p>Bag</p><div class="wc-go">${BAG_STYLES.map((n, i) => `<button class="${l.bag >= 0 && l.bagStyle === i ? 'on' : ''}" data-style="${i}">${n}</button>`).join('')}<button class="${l.bag < 0 ? 'on' : ''}" data-bag="-1">None</button></div><p>Bag colour</p><div class="wc-go">${dots('bag', BAGS)}</div><p>Jacket</p><div class="wc-go">${dots('jacket', JACKETS)}</div><p class="walk-credit">Models: <a href="https://sketchfab.com/3d-models/8cab1cbeb82c4396a154f9fc8771417b" target="_blank" rel="noopener">Low-Poly M4a1</a> and <a href="https://sketchfab.com/3d-models/117f542d21954ae0a59afaedadcff338" target="_blank" rel="noopener">Low-Poly M1911</a> by TastyTony, <a href="https://sketchfab.com/3d-models/007f62827476419aa9ff3fc680e63bf9" target="_blank" rel="noopener">Olive Tactical Backpack</a> by dr3wgazmik. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, resized for this app.</p>${credit}`}`;
   }
   // emotes: a small menu, on the Emote button or B

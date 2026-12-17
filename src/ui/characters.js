@@ -8,14 +8,25 @@ import { createCloth } from './cloak.js';
 const site = 'https://sketchfab.com/3d-models/';
 export const CHARACTERS = [
   { id: 'sophia', name: 'Sophia', flap: 0.3, hangs: [{ top: 1.2, bottom: 0.88, much: 0.75 }, { hair: true, back: -0.05, top: 1.58, bottom: 1.2, much: 0.8 }], helmet: 0.205, trim: 0xe0609a, bind: true, fingers: true, by: 'Renderpeople', link: site + 'dc448c3be0e74f96a55fb475a13433cf' },
-  { id: 'business', name: 'Business man', flap: 0.55, hangs: [{ top: 1.1, bottom: 0.78, much: 0.8 }], helmet: 0.2, trim: 0x8fa0b8, fingers: true, flat: true, by: 'manoeldarochadeoliveira', link: site + 'b6f6740f883b4749abac47af0045a9dd' },
-  { id: 'cool-girl', name: 'Cool girl', flap: 0.3, skirt: { top: 1.02, bottom: 0.42 }, hangs: [{ top: 1.02, bottom: 0.48, much: 1.25 }, { hair: true, back: -0.06, top: 1.6, bottom: 0.98, much: 1.1 }], helmet: 0.215, trim: 0xc9a86a, bind: true, flat: true, fingers: true, by: 'Rotmill', link: site + '779942ef230c4c05ae7e658a2937c11d' },
+  { id: 'business', name: 'Business man', skull: 0.1, flap: 0.55, hangs: [{ top: 1.1, bottom: 0.78, much: 0.8 }], helmet: 0.2, trim: 0x8fa0b8, fingers: true, flat: true, by: 'manoeldarochadeoliveira', link: site + 'b6f6740f883b4749abac47af0045a9dd' },
+  { id: 'cool-girl', name: 'Cool girl', skull: 0.085, flap: 0.3, skirt: { top: 1.02, bottom: 0.42 }, hangs: [{ top: 1.02, bottom: 0.48, much: 1.25 }, { hair: true, back: -0.06, top: 1.6, bottom: 0.98, much: 1.1 }], helmet: 0.215, trim: 0xc9a86a, bind: true, flat: true, fingers: true, by: 'Rotmill', link: site + '779942ef230c4c05ae7e658a2937c11d' },
   { id: 'caine', name: 'Caine', flap: 0.5, helmet: 0.225, trim: 0xb89468, one: true, cloak: 'xmaterial_17524c844247a0c', by: 'FoFLaFe', link: site + '7b20bbdf9d19412583e888062715edfa' },
   { id: 'soldier', name: 'Blue soldier', flap: 0, helmet: 0.215, trim: 0x4aa8ff, by: 'fabip', link: site + 'ff6076ce837740f9af7a8bcf3f329e40' },
-  { id: 'astronaut', name: 'Astronaut', flap: 0.1, trim: 0x2a4fd0, fingers: true, by: 'Muko_Art', link: site + 'c8daa753952e454eb3c6195446751e88' },
-  { id: 'detective', name: 'Cyber detective', flap: 0.45, hangs: [{ top: 0.98, bottom: 0.34, much: 1.3 }], helmet: 0.225, trim: 0x3fd8e0, by: 'NiloJoe', link: site + '14b7052dad544a529b6a0f6487558fd8' },
-  { id: 'nasa', name: 'NASA astronaut', flap: 0.06, pelvis: 'Center_', pack: false, fingers: true, trim: 0xd03a2a, by: 'LasquetiSpice', link: site + '8fe5c8d3365e4d87bb7bc253d53a64e1' },
-  { id: 'explorer', name: 'Space explorer', flap: 0.1, pack: false, wear: [['Helmet', 'head_']], fingers: true, trim: 0xe07a20, by: 'tnnv', link: site + 'da7b5c14bc634f8283e2d21343afa7cc' },
+  { id: 'astronaut', name: 'Astronaut', flap: 0.1, trim: 0x2a4fd0, ownSuit: true, fingers: true, by: 'Muko_Art', link: site + 'c8daa753952e454eb3c6195446751e88' },
+  { id: 'detective', name: 'Cyber detective', skull: 0.085, flap: 0.45, hangs: [{ top: 0.98, bottom: 0.34, much: 1.3 }], helmet: 0.225, trim: 0x3fd8e0, by: 'NiloJoe', link: site + '14b7052dad544a529b6a0f6487558fd8' },
+  { id: 'nasa', name: 'NASA astronaut', flap: 0.06, pelvis: 'Center_', ownSuit: true, pack: false, fingers: true, trim: 0xd03a2a, by: 'LasquetiSpice', link: site + '8fe5c8d3365e4d87bb7bc253d53a64e1' },
+  { id: 'explorer', name: 'Space explorer', flap: 0.1, ownSuit: true, pack: false, wear: [['Helmet', 'head_']], fingers: true, trim: 0xe07a20, by: 'tnnv', link: site + 'da7b5c14bc634f8283e2d21343afa7cc' },
+];
+
+// the space suit each of them changes into on the Moon: models of their own, downloaded the first time they are needed
+const suit = (who, name, by, uid, more = {}) => ({ id: `suit-${who}`, for: who, name, by, link: site + uid, flap: 0, ownSuit: true, pack: false, fingers: true, ...more });
+export const MOON_SUITS = [
+  suit('sophia', 'Dark Astronaut', 'Charles Cloutier', '1b2d325edc814d068e920add2ecc8a32'),
+  suit('business', 'astronaut', 'Antropik', '482bf87662fd4b378bcb3a2931d59ca3', { pelvis: '_rootJoint', fingers: false }),
+  suit('cool-girl', 'To the Stars', 'dark_igorek', '9c55bc97e009454cb768e3c9c84dbac4', { glass: ['sg_glass_ball_mat', 'sg_reflect_mat'] }),
+  suit('caine', 'Rust Space Suit', 'Homeless_Models', 'c9b05b4878d64c68945ba8858c523a68', { fingers: false }),
+  suit('soldier', 'SCI-FI Super-Soldier 02', 'SihaGames', 'c3cd080ad182475bac1d2c5e12bed07b'),
+  suit('detective', 'Free Mixamo retextured Model', 'JonnyMANSON', '62990b050faf48dd8590d5d15872857c'),
 ];
 
 // which bone does the job of which joint, by the names each model uses (three.js drops dots and colons from them)
@@ -31,7 +42,12 @@ const BONES = {
 BONES.detective = BONES.soldier;
 BONES.explorer = BONES['cool-girl'];
 BONES.nasa = (s) => ({ hip: `${s}_Thigh_`, knee: `${s}_Knee_`, foot: `${s}_Ankle_`, arm: `${s}_Arm_`, fore: `${s}_Elbow_`, hand: `${s}_Wrist_` });
+for (const id of ['suit-sophia', 'suit-caine', 'suit-soldier', 'suit-detective']) BONES[id] = BONES.soldier;
+BONES['suit-business'] = (s) => ({ hip: `thigh${s}_`, knee: `shin${s}_`, foot: `foot${s}_`, arm: `upper_arm${s}_`, fore: `forearm${s}_`, hand: `hand${s}_` });
+BONES['suit-cool-girl'] = (s) => { const k = s.toLowerCase(); return { hip: `thigh_stretch${k}_`, knee: `leg_stretch${k}_`, foot: `foot${k}_`, arm: `arm_stretch${k}_`, fore: `forearm_stretch${k}_`, hand: `hand${k}_` }; };
 const MIDDLE = {
+  'suit-sophia': ['Spine1_', 'Head_'], 'suit-caine': ['Spine1_', 'Head_'], 'suit-soldier': ['Spine1_', 'Head_'], 'suit-detective': ['Spine1_', 'Head_'],
+  'suit-business': ['spine003_', 'spine006_'], 'suit-cool-girl': ['spine_02x_', 'headx_'],
   detective: ['Spine1_', 'Head_'], nasa: ['Spine_2_', 'head_'], explorer: ['spine_02_', 'head_'],
   astronaut: ['Spine1_', 'Head_'], soldier: ['Spine01_', 'Head_'], business: ['Spine_1_', 'Head_'], caine: ['Spine01_', 'Head_'],
   'cool-girl': ['spine_02_', 'head_'], sophia: ['spine_02_', 'head_'],
@@ -62,12 +78,16 @@ function asModelled(model) {
   });
 }
 
-function tintable(material) {
+// inside a space suit only what is in the helmet shows: the face and hair, cut off at the glass and the neck ring
+function tintable(material, inside) {
   const m = material.clone(), u = { uHue: { value: 0 }, uLight: { value: 1 } };
   if (m.transparent) { m.transparent = false; m.depthWrite = true; m.alphaTest = 0.12; }   // skin and hair marked see-through draw in the wrong order
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
-    sh.fragmentShader = 'uniform float uHue, uLight;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    Object.assign(sh.uniforms, u, inside);
+    sh.vertexShader = 'varying vec3 vSuitAt;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      vSuitAt = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+    sh.fragmentShader = 'uniform float uHue, uLight, uSuit, uBallR;\nuniform vec3 uBall, uBallUp;\nvarying vec3 vSuitAt;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      if (uSuit > 0.5) { vec3 d = vSuitAt - uBall; if (length(d) > uBallR || dot(d, uBallUp) < -uBallR * 0.64) discard; }
       { float a = uHue * 6.2831853; vec3 k = vec3(0.57735);
         vec3 c = diffuseColor.rgb, turned = c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - cos(a));
         diffuseColor.rgb = max(turned, 0.0) * uLight; }`);
@@ -87,6 +107,7 @@ export function loadCharacter(def, group, joints, done, failed) {
         for (const [what, on] of def.wear) { const o = model.getObjectByName(what), b = find(model, on); if (o && b) b.attach(o); }
       }
       const parts = new Map(), made = new Map(), followers = [];
+      const inside = { uSuit: { value: 0 }, uBall: { value: new THREE.Vector3() }, uBallUp: { value: new THREE.Vector3(0, 1, 0) }, uBallR: { value: 0.205 } };
       let cape = null;
       model.traverse((o) => {
         if (!o.isMesh) return;
@@ -97,8 +118,9 @@ export function loadCharacter(def, group, joints, done, failed) {
         const name = def.one ? 'body' : o.material.name || 'body';   // one: dozens of materials, coloured together
         const skin = def.one ? o.material.uuid : name;
         if (def.flat) { o.material.normalMap = null; o.material.aoMap = null; }   // these files' shading layers turn cuffs black or hands white
-        if (!made.has(skin)) { const p = tintable(o.material); made.set(skin, p); if (!parts.has(name)) parts.set(name, p); else followers.push([name, p]); }
+        if (!made.has(skin)) { const p = tintable(o.material, inside); made.set(skin, p); if (!parts.has(name)) parts.set(name, p); else followers.push([name, p]); }
         o.material = made.get(skin).material;
+        if (def.glass?.includes(name)) Object.assign(o.material, { transparent: true, opacity: 0.16, depthWrite: false, alphaTest: 0 });
       });
       holder.updateMatrixWorld(true);
       const get = (part) => { const b = find(model, part); if (!b) throw new Error(`${def.id}: no bone called ${part}`); return b; };
@@ -258,15 +280,38 @@ export function loadCharacter(def, group, joints, done, failed) {
         (bone) => { for (let p = bone; p; p = p.parent) { if (p === head) return 'head'; if (p === bones.L.arm || p === bones.R.arm) return 'arm'; } return 'body'; }, cape, def.flap, def.hangs);
       const turn = new THREE.Quaternion();
       const headSize = head.scale.clone();
+      // where the middle of their head is, to set it in the middle of the suit's helmet
+      holder.updateMatrixWorld(true);
+      const skull = at(head); skull.y += def.skull ?? 0.12; skull.z += 0.025;
+      head.worldToLocal(holder.localToWorld(skull));
+      const helmetAt = new THREE.Vector3(), headAt = new THREE.Vector3();
+      let dressed = false, size = 1;
+      function intoSuit() {
+        const h = joints.HeadPivot; if (!h) return;
+        h.updateWorldMatrix(true, false);
+        h.localToWorld(inside.uBall.value.set(0, 0.14, 0.012));
+        inside.uBallUp.value.setFromMatrixColumn(h.matrixWorld, 1).normalize();
+        head.updateWorldMatrix(true, false);
+        group.worldToLocal(helmetAt.copy(inside.uBall.value));
+        group.worldToLocal(head.localToWorld(headAt.copy(skull)));
+        holder.position.add(helmetAt.sub(headAt));
+      }
       group.add(holder);
       done({
         id: def.id, holder, parts,
         show(on) { holder.visible = on; },
-        suit(on) { for (const g of kit) g.visible = on; cloth.airless(on); },
+        get dressed() { return dressed; },
+        suit(on) {
+          dressed = on && !def.ownSuit; inside.uSuit.value = dressed ? 1 : 0;
+          for (const g of kit) g.visible = on && !dressed;
+          if (!dressed) holder.position.set(0, 0, 0);
+          holder.scale.setScalar(dressed ? def.fit || 1 : size);
+          cloth.airless(on);
+        },
         blow(pull) { cloth.blow(pull); },
         head(on) { head.scale.copy(headSize).multiplyScalar(on ? 1 : 0.001); },
         style(look) {
-          holder.scale.setScalar(look.size || 1);
+          size = look.size || 1; holder.scale.setScalar(dressed ? def.fit || 1 : size);
           for (const [name, p] of [...parts, ...followers]) { const c = (look.parts || {})[name] || {}; p.u.uHue.value = c.hue || 0; p.u.uLight.value = c.light || 1; }
         },
         sync() {
@@ -277,6 +322,7 @@ export function loadCharacter(def, group, joints, done, failed) {
             want.copy(turn).multiply(l.rest);
             l.bone.quaternion.copy(facing(l.bone.parent, above).invert().multiply(want));
           }
+          if (dressed) intoSuit();
           cloth.update();
         },
       });
