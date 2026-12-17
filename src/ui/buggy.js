@@ -151,7 +151,7 @@ export function createBuggy({ moon, player, sfx, say }) {
   for (const lx of [-0.5, 0, 0.5]) EDGE.push([lx, 1.55], [lx, -1.6]);
   function clear(x, z) {
     if (Math.hypot(x, z) > moon.edge) return false;
-    if (Math.hypot(x - moon.gateAt.x, z - moon.gateAt.z) < 3.6) return false;   // not into the wormhole
+    if (Math.abs(x - moon.gateAt.x) < 1.93 && Math.abs(z - moon.gateAt.z) < 0.6) return false;   // the wormhole, as big as it is and no bigger
     if (moon.ship.blocks(x, z, moon.ground(x, z))) return false;
     for (const [bx, bz, r, top] of moon.boulders) if (r > 0.55 && top - st.y > 0.4 && Math.hypot(x - bx, z - bz) < r) return false;
     for (const o of moon.solids) if (!own.includes(o) && (o[3] ?? 99) - st.y > 0.4 && Math.hypot(x - o[0], z - o[1]) < o[2]) return false;
