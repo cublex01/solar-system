@@ -34,6 +34,7 @@ import { DECK } from './ship.js';
 import { createGear } from './gear.js';
 import { createCar } from './car.js';
 import { createBuggy } from './buggy.js';
+import { createMoonRace } from './moonrace.js';
 import { createPlayer, SKINS, JACKETS, HEADS, BAGS, BAG_STYLES } from './player.js';
 import { createCheckpoint, createPrison, createZap, crackle, siren, SCAN_Z, ITEM_HOME, BIN, CELL } from './security.js';
 
@@ -104,7 +105,12 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) fireBtn.addEventListener(type, () => { button = false; });
   addEventListener('pointerup', () => { trigger = false; });
   // ----- the Moon: a gate in the desert takes you there and back
-  let breathT = 2, buggy = null, buggyH, turboBtn = false;
+  let breathT = 2, buggy = null, buggyH, turboBtn = false, moonRace = null;
+  function lookAround() {   // Tranquility Base tells you about itself as you come up to each thing
+    const got = moon.apollo.visit(me.x, me.z);
+    if (!got) return;
+    say(got.done ? `${got.text} That’s everything at Tranquility Base.` : got.text); hintT = 11; sfx.play(got.done ? 'granted' : 'radio');
+  }
   const buggyEl = document.createElement('div'); buggyEl.className = 'walk-car hidden';
   buggyEl.innerHTML = '<button type="button" data-turbo>Turbo<small>Shift</small></button><button type="button" data-jets>Jets<small>X</small></button><button type="button" data-lights>Lights<small>L</small></button>';
   root.appendChild(buggyEl);
@@ -147,9 +153,10 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     hop.y = hop.v = 0; photo.close(); settle(); journey?.hide(); deck = 0;
     if (!moon) { moon = createMoon(scene.environment); moon.scene.environment = scene.environment; moon.scene.environmentIntensity = 0.3; }
     buggy = buggy || createBuggy({ moon, player: () => player, sfx, say: (t) => { say(t); hintT = 4; } });
+    moonRace = moonRace || createMoonRace({ moon, root, sfx, buzz, canvas: moon.canvas, say: (t) => { say(t); hintT = 6; } });
     const took = gear.surrender(player); drawRaise(); closeLook();
     leftAt = { x: HOME_GATE.x - 4.6, z: HOME_GATE.z, yaw: Math.PI / 2, pitch: -0.05 };
-    onMoon = true; moon.reset(); buggy.reset(); moon.ship.stopRunning(); Object.assign(me, moon.doorstep);
+    onMoon = true; moon.reset(); buggy.reset(); moonRace.cancel(); moon.ship.stopRunning(); Object.assign(me, moon.doorstep);
     landing = landing || createLanding(moon); landing.start(); puff = 0; player.reset(landing.heading); player.spacesuit(true); gear.hide(true);
     for (const el of [fireBtn, crossEl, scoreEl]) el.classList.add('hidden'); atRange = false; useText = ''; scoreEl.classList.add('up');
     sfx.play('radio'); jumpEl.textContent = 'THRUST'; jumpEl.classList.add('thrust'); useBtn.classList.add('hidden');
@@ -174,6 +181,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (!onMoon) return;
     photo.close();
     landing?.stop(); jumpEl.textContent = 'JUMP'; jumpEl.classList.remove('thrust'); scoreEl.classList.remove('up'); moon.ship.stopRunning();
+    moonRace?.cancel();
     if (buggy) { if (buggy.busy) { buggy.reset(); buggy.unpose(); root.classList.remove('in-car'); } buggyBar(false); buggy.silence(); }
     onMoon = false; jumpBtn = false; settle(); player.spacesuit(false); gear.hide(false); Object.assign(me, leftAt); player.reset(-Math.PI / 2); stepOut();
     jumpEl.classList.add('hidden'); scoreEl.classList.add('hidden'); useText = ''; placeName = ''; camD = 3.2; sfx.play('radio'); say('Back at the lab.');
@@ -300,8 +308,11 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     drawMoon(dt);
   }
   function buggyFrame(dt, fx, fz) {
-    if (suck || photo.state.on) fx = fz = 0;
-    const st = buggy.state, got = buggy.update(dt, clock, me, { fx, fz, brake: !!keys.Space || jumpBtn, boost: fast() || turboBtn }), driving = st.mode === 'driving';
+    const held = moonRace.counting;
+    if (suck || photo.state.on || held) fx = fz = 0;
+    const st = buggy.state, got = buggy.update(dt, clock, me, { fx, fz, brake: !!keys.Space || jumpBtn || held, boost: !held && (fast() || turboBtn) }), driving = st.mode === 'driving';
+    if (moonRace.update(dt, clock, driving ? buggy : null)) { me.x = st.x; me.z = st.z; me.yaw = st.h + Math.PI; me.pitch = -0.16; buggyH = st.h; }
+    if (driving && !moonRace.active) lookAround();
     buggyBar(driving);
     hop.ask = false; root.classList.toggle('in-car', buggy.busy);
     if (got.rider) {
@@ -350,6 +361,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (landing?.state.active) return landFrame(dt);
     if (buggy?.busy) return buggyFrame(dt, fx, fz);
     if (root.classList.contains('in-car')) root.classList.remove('in-car');
+    moonRace?.update(dt, clock, null); lookAround();
     if (suck) fx = fz = 0;
     if (moon.ship.running && (fx || fz)) moon.ship.stopRunning();
     const run = fast(), did = moon.step(dt, me, { fx, fz, run, jump: warp < 0 && !suck && !photo.state.on && !moon.ship.running && (!!keys.Space || jumpBtn) }), you = moon.you;
@@ -631,6 +643,9 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   // the way to the next mission: where to head from wherever you are standing
   const arrow = createArrow(root, missions);
   function heading() {
+    if (onMoon && moon && buggy?.state.mode === 'driving' && !landing?.state.active && !race.active && !photo.state.on && warp < 0 && (moonRace.active || !missions.todo('rocks'))) {
+      const to = moonRace.target(); return { x: to.x, z: to.z, y: moon.ground(to.x, to.z) + 3, label: to.label, from: me };
+    }
     let id = race.active ? (onMoon ? 'rocks' : 'moon') : missions.next();
     // something that can be done right where you are comes before the order of the list
     if (id && onMoon && missions.todo('rocks')) id = 'rocks';
@@ -652,7 +667,9 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
       if (id === 'rocks' || id === 'moon') {
         let best = null, d = Infinity;
         for (const n of moon.samples) { const k = n.taken ? Infinity : Math.hypot(n.x - me.x, n.z - me.z); if (k < d) { d = k; best = n; } }
-        return best ? up(best.x, best.z, 'Moon rock') : null;
+        if (best) return up(best.x, best.z, 'Moon rock');
+        const site = moon.apollo.next(me.x, me.z);
+        return site ? up(site.x, site.z, 'Apollo 11') : null;
       }
       return up(moon.gateAt.x, moon.gateAt.z, 'Way home');
     }
