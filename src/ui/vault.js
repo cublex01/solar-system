@@ -104,7 +104,7 @@ export function createVault({ sfx }) {
     door: [X0 - 1.6, DZ],
     within: (x, z) => x > X0 && x < X1 && z > Z0 && z < Z1,
     // for the camera: the doorway counts as wall too, unless you are standing in it, or the lintel fills the screen
-    wall: (x, z, p) => walls.some((b) => inside(x, z, b)) || (inside(x, z, [X0, X0 + T, DZ - HALF, DZ + HALF]) && (open < 0.8 || !inside(p.x, p.z, [X0, X0 + T, DZ - HALF, DZ + HALF], 1.3))),
+    wall: (x, z, p) => walls.some((b) => inside(x, z, b)) || (inside(x, z, [X0, X0 + T, DZ - HALF, DZ + HALF]) && (open < 0.8 || !inside(p.x, p.z, [X0, X0 + T, DZ - HALF, DZ + HALF], 0.35))),
     blocks(x, z) { return walls.some((b) => inside(x, z, b, 0.28)) || (open < 0.8 && inside(x, z, [X0, X0 + T, DZ - HALF, DZ + HALF], 0.28)); },
     get open() { return open; },
     update(dt, t, me, { walking, carrying }) {

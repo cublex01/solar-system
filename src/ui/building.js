@@ -1058,7 +1058,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     car = createCar({ scene, get player() { return player; }, clear: carClear, walkable: ok, sfx, say: (t) => { say(t); hintT = 4; } });
     chase = createChase(root, { scene, get car() { return car; }, clear: (x, z) => carClear(x, z, true), sfx, say: (t) => { say(t); hintT = 4; }, buzz });
     range = createRange(); scene.add(range.group);
-    homeGate = createGate('MOON GATE', env); homeGate.group.position.set(HOME_GATE.x, 0, HOME_GATE.z); homeGate.group.rotation.y = -Math.PI / 2; scene.add(homeGate.group); tick.push((t) => homeGate.update(t));
+    homeGate = createGate('MOON GATE', env, 'electric'); homeGate.group.position.set(HOME_GATE.x, 0, HOME_GATE.z); homeGate.group.rotation.y = -Math.PI / 2; scene.add(homeGate.group); tick.push((t) => homeGate.update(t));
     prison = createPrison(sign); prison.scene.environment = env; prison.scene.environmentIntensity = 0.1;
     const sg2 = sign('LAB HALL  ▸', 'starships · portals · the time machine', 4.6, 0.9); sg2.position.set(0, 4.9, -7.32); sg2.rotation.y = 0; scene.add(sg2);
     // floor arrows leading the way

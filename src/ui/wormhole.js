@@ -2,6 +2,7 @@
 // pixel from where you stand, so it has real depth and shifts as you walk past, from either side.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { createWormholePower } from './wormholepower.js';
 
 const R = 1.36, MID = 1.75;   // the mouth's radius and the height of its middle
 
@@ -56,7 +57,7 @@ const fragment = `
   }`;
 
 // env: the reflections that make the metal shine
-// soil: the colour of the ground it stands on
+// soil: the colour of the ground it stands on, or 'electric' for one standing on a powered floor
 export function createWormholeGate(env, soil = 0x8d765a) {
   const group = new THREE.Group(), rough = brushed();
   const metal = (color, r, o = {}) => new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness: r, envMap: env, envMapIntensity: 0.9, ...o });
@@ -117,8 +118,10 @@ export function createWormholeGate(env, soil = 0x8d765a) {
   // rings of light thrown off while it swallows something big
   const waves = [0, 1, 2].map(() => add(new THREE.RingGeometry(R, R + 0.11, 96), new THREE.MeshBasicMaterial({ color: 0x9fe6ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), 0, 0, 0, ring));
   // the ground round it is always broken and trembling: slabs round the mouth heave and tip toward it, and loose stones jump
-  const slabMat = new THREE.MeshStandardMaterial({ color: soil, roughness: 1, flatShading: true }), slabs = [];
-  const heave = new THREE.Group(); group.add(heave);
+  const power2 = soil === 'electric' ? createWormholePower() : null;
+  if (power2) group.add(power2.group);
+  const slabMat = new THREE.MeshStandardMaterial({ color: power2 ? 0 : soil, roughness: 1, flatShading: true }), slabs = [];
+  const heave = new THREE.Group(); group.add(heave); heave.visible = !power2;
   for (let i = 0; i < 26; i++) {
     const x = (Math.random() - 0.5) * 6, z = 0.45 + Math.random() * 3.8, r = 0.22 + Math.random() * 0.34;
     const m = add(new THREE.CylinderGeometry(r, r * 0.8, 0.14, 5 + (i % 3)), slabMat, x, -0.08, z, heave);
@@ -156,6 +159,7 @@ export function createWormholeGate(env, soil = 0x8d765a) {
       const hard = 0.3 + 0.7 * drawing + 0.6 * surge;
       flow += dt * (1 + 1.2 * drawing + 2.6 * surge);   // everything in it runs on this clock, so it all speeds up together
       time.value = flow; power.value = surge + drawing * 0.15;
+      power2?.update(flow, drawing, surge);
       rushMat.opacity = Math.min(1, 0.25 + 0.55 * drawing + 0.4 * surge);
       splitMat.opacity = Math.min(1, 0.15 + hard) * (0.85 + 0.15 * Math.sin(flow * 13));
       for (const s of slabs) {
