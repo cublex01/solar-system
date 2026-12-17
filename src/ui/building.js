@@ -772,7 +772,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (Math.abs(x) < 2.35 && z > -24.5 && z <= -7.9) return true;        // the corridor
     const d = Math.hypot(...rel(x, z));
     if (d < 13.8) return true;                                            // the hall
-    return d > 14.6 && (z > 10.9 || Math.abs(x) > 12.8 || z < -23.4);     // outdoors
+    return d > 14.6 && (z > 10.9 || Math.abs(x) > 12.8 || z < -23.4 || (z < -8.6 && Math.abs(x) > 3.6));     // outdoors
   }
   function placeCamera(dt) {
     const jailed = jail >= 0, aiming = atRange && raised, far = jailed ? 1.7 : stow || don ? 2.3 : aiming ? 1.9 : 3.2, narrow = camera.aspect < 0.8;
@@ -833,6 +833,15 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     return false;
   }
   const lumps = [];   // the desert's rocks and dunes, as [x, z, half width, half depth]
+  // solid things, measured off what is drawn. Boxes: [x from, x to, z from, z to]; posts: [x, z, radius]
+  const BOXES = [
+    [14.9, 16.9, -2.9, -1.9], [15.4, 17.4, 3.6, 4.6], [14.4, 15.9, 9.9, 10.9], [-15.4, -14.4, 9.1, 12.4],   // the units beside the lab
+    [-9.4, -6.4, 1.05, 1.95], [6.6, 8.1, 5.2, 6.8],                                                           // the benches in the lobby
+  ];
+  const POSTS = [[-3, 14.35, 0.5], [3, 14.35, 0.5], [9, -6, 0.88], [-9, 6, 0.88], [9, 6, 0.88]];              // the canopy's pillars, the lobby's
+  const ENGINES = [[20.5, 24.6, 48.6, 51.4], [20.5, 24.6, 52.6, 55.4]];                                       // the back of the parked ship
+  const CAR_ONLY = [[-17.4, -14.4, 58.9, 61.1]], CAR_SHIP = [[8, 20.6, 46.6, 57.4], [20, 24.7, 48.4, 55.6]];  // the lift's foot; the ship, ramp and all
+  const inBox = (x, z, list) => list.some(([a, b, c, d]) => x > a && x < b && z > c && z < d);
   function ok(x, z) {
     if (jail >= 0) return prison.ok(x, z);
     if (journey?.walk.blocks(x, z, deck)) return false;
@@ -840,6 +849,8 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (gear && gear.solid(x, z)) return false;
     if (car && car.blocks(x, z)) return false;
     if (range && range.solid(x, z)) return false;
+    if (inBox(x, z, BOXES) || POSTS.some(([px, pz, r]) => Math.hypot(x - px, z - pz) < r)) return false;
+    if (journey?.state.parked && deck < 0.5 && inBox(x, z, ENGINES)) return false;
     if (x > HOME_GATE.x - 0.02 && x < HOME_GATE.x + 0.5 && Math.abs(z - HOME_GATE.z) < 1.3) return false;   // and its sealed back
     if (Math.abs(x - HOME_GATE.x) < 0.6 && Math.abs(z - HOME_GATE.z) > 0.4 && Math.abs(z - HOME_GATE.z) < 2.0) return false;   // the gate's frame
     if (check && check.solids.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r)) return false;
@@ -849,17 +860,18 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (R(x, z, -1.8, 1.8, 9, 11.6, 0.4)) return true;                                  // the doorway
     if (R(x, z, -2.6, 2.6, -25, -6, 0.4)) return true;                                // the corridor
     const [a, b] = rel(x, z); if (Math.hypot(a, b) < 13.1) return !blocked(x, z);       // the lab hall
-    if (R(x, z, -12.6, 12.6, -23, 10.6, -0.4) || Math.hypot(a, b) < 14.5) return false;   // the building from the outside
-    if (R(x, z, -4.5, 4.5, 11, 15, -0.2)) return !(Math.abs(x) > 2.4 && Math.abs(x) < 3.6 && z > 13);   // under the canopy
+    if (R(x, z, -12.6, 12.6, -8.2, 10.6, -0.4) || R(x, z, -2.9, 2.9, -25, -8, -0.4) || Math.hypot(a, b) < 14.5) return false;   // the building from the outside: lobby, corridor, hall
+    if (R(x, z, -4.5, 4.5, 11, 15, -0.2)) return true;   // under the canopy (its pillars are among the posts)
     if (outside && (outside.onPad(x, z) || outside.solids.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r))) return false;
     if (lumps.some(([lx, lz, rx, rz]) => ((x - lx) / rx) ** 2 + ((z - lz) / rz) ** 2 < 1)) return false;   // rocks and dunes
     return Math.abs(x) < 170 && z < 170 && z > -170;
   }
-  // where the car may roll: anywhere you could walk, but not into the lab, under its canopy or into the wormhole
+  // where the car may roll: anywhere you could walk, but not into the lab, the wormhole or the ship
   function carClear(x, z, theirs = false) {
     if (theirs && Math.hypot(x - car.state.x, z - car.state.z) < 2.4) return false;
     const [a, b] = rel(x, z);
-    if (Math.hypot(a, b) < 14.6 || R(x, z, -12.8, 12.8, -23.4, 10.9, 0) || R(x, z, -4.6, 4.6, 10, 15.2, 0)) return false;   // the lab and its canopy
+    if (Math.hypot(a, b) < 14.6 || R(x, z, -12.9, 12.9, -8.6, 10.9, 0) || R(x, z, -3.5, 3.5, -25, -8, 0)) return false;   // the lab: lobby, corridor, hall
+    if (inBox(x, z, CAR_ONLY) || (journey?.state.parked && inBox(x, z, CAR_SHIP))) return false;
     if (Math.abs(x - HOME_GATE.x) < 0.7 && Math.abs(z - HOME_GATE.z) < 2.0) return false;                                  // the gate itself
     if (!theirs && chase?.blocks(x, z)) return false;
     if (car.blocks(x, z)) return true;

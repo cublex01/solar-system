@@ -136,7 +136,11 @@ export function createRocketSite(env, at) {
       for (const part of [core, upper, mast, ...boosters]) { part.position.set(0, 0, 0); part.rotation.set(0, 0, 0); part.visible = true; }
       site.lift(0.2); site.swing(0); site.fire(false); site.clouds(0, 0);
     },
-    blocks(x, z) { const dx = x - at.x, dz = z - at.z; return Math.hypot(dx, dz) < 4.2 || (Math.abs(dx - TX) < 1.1 && Math.abs(dz) < 1.3) || Math.hypot(dx + 6, Math.abs(dz) - 9.5) < 2 || (Math.abs(dx + 7.6) < 0.4 && Math.abs(Math.abs(dz) - 5) < 0.4); },
+    blocks(x, z) {
+      const dx = x - at.x, dz = z - at.z, ax = -5.5, az = -8.8, bx = -2, bz = -2.4;   // and the two arms out to the tanks
+      const s = Math.max(0, Math.min(1, ((dx - ax) * (bx - ax) + (-Math.abs(dz) - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+      if (Math.hypot(dx - ax - s * (bx - ax), -Math.abs(dz) - az - s * (bz - az)) < 0.45) return true;
+      return Math.hypot(dx, dz) < 4.2 || (Math.abs(dx - TX) < 1.1 && Math.abs(dz) < 1.3) || Math.hypot(dx + 6, Math.abs(dz) - 9.5) < 2 || (Math.abs(dx + 7.6) < 0.4 && Math.abs(Math.abs(dz) - 5) < 0.4); },
     atLift(me) { return Math.hypot(me.x - (at.x + CX), me.z - at.z) < 2.2; },
   };
   site.reset();
