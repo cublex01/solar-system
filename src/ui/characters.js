@@ -22,7 +22,7 @@ export const CHARACTERS = [
 const suit = (who, name, by, uid, more = {}) => ({ id: `suit-${who}`, for: who, name, by, link: site + uid, flap: 0, ownSuit: true, pack: false, fingers: true, ...more });
 export const MOON_SUITS = [
   suit('sophia', 'Dark Astronaut', 'Charles Cloutier', '1b2d325edc814d068e920add2ecc8a32'),
-  suit('business', 'astronaut', 'Antropik', '482bf87662fd4b378bcb3a2931d59ca3', { pelvis: '_rootJoint', fingers: false }),
+  suit('business', 'astronaut', 'Antropik', '482bf87662fd4b378bcb3a2931d59ca3', { pelvis: '_rootJoint', fingers: false, toes: { L: 'toeL_', R: 'toeR_' } }),
   suit('cool-girl', 'To the Stars', 'dark_igorek', '9c55bc97e009454cb768e3c9c84dbac4', { glass: ['sg_glass_ball_mat', 'sg_reflect_mat'] }),
   suit('caine', 'Rust Space Suit', 'Homeless_Models', 'c9b05b4878d64c68945ba8858c523a68', { fingers: false }),
   suit('soldier', 'SCI-FI Super-Soldier 02', 'SihaGames', 'c3cd080ad182475bac1d2c5e12bed07b'),
@@ -134,6 +134,7 @@ export function loadCharacter(def, group, joints, done, failed) {
           if (!p) bones[s][on].attach(bones[s][end]);
         }
       }
+      if (def.toes) for (const s of ['L', 'R']) bones[s].foot.attach(get(def.toes[s]));   // toes left on a control bone stay behind when the leg moves
       // a file can hold a second copy of the character on bones of its own: only keep what hangs on the bones we move
       const pelvis = def.pelvis ? get(def.pelvis) : bones.L.hip.parent;
       model.traverse((o) => {

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createShip, DECK } from './ship.js';
 import { createWormholeGate } from './wormhole.js';
 
-const G = 1.62, JUMP = 2.6, WALK = 2.3, RUN = 3.8, EDGE = 55;   // metres and seconds, as on the Moon
+const G = 1.62, JUMP = 3, WALK = 2.3, RUN = 4.2, LOPE = { time: 1.05, high: 0.34 }, EDGE = 55;   // metres and seconds, as on the Moon
 export const HOME_GATE = { x: 12.5, z: 27 };                    // where the gate stands outside the lab
 const GATE = { x: 0, z: 12.5 }, LANDER = { x: -8, z: -13 };
 const std = (color, roughness = 0.8, metalness = 0.1, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o });
@@ -97,7 +97,8 @@ export function createMoon(env) {
   // the big ship, its door toward the gate
   const shipFace = Math.atan2(GATE.x - LANDER.x, GATE.z - LANDER.z);
   const ship = createShip(env, LANDER, ground(LANDER.x, LANDER.z), shipFace); scene.add(ship.group); ship.door(1);
-  const back = createGate('BACK TO THE LAB', env, 0x7c7c80); add(back.group, GATE.x, 0, GATE.z); back.group.rotation.y = Math.PI;   // its mouth faces the landing ground for (const s of [-1.55, -1.1, 1.1, 1.55]) solids.push([GATE.x + s, GATE.z, 0.42]);
+  const back = createGate('BACK TO THE LAB', env, 0x7c7c80); add(back.group, GATE.x, 0, GATE.z); back.group.rotation.y = Math.PI;   // its mouth faces the landing ground
+  for (const s of [-1.55, -1.1, 1.1, 1.55]) solids.push([GATE.x + s, GATE.z, 0.42]);
   // the lab's own flag, held out on a rod since there is no wind to fly it
   const pole = std(0xcfd4da, 0.3, 0.9);
   add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 10), pole), 4.5, 1.2, -8); solids.push([4.5, -8, 0.3, 2.4]);
@@ -131,16 +132,43 @@ export function createMoon(env) {
     prints.setMatrixAt(printN % 240, mx); printN++; prints.count = Math.min(240, printN); prints.instanceMatrix.needsUpdate = true;
   }
 
-  const you = { y: 0, vy: 0, vx: 0, vz: 0, air: false, held: false, walked: 0, side: 1, high: 0, best: 0 };
+  // dust kicked up by boots and wheels. With no air to hold it, every grain flies a clean arc and drops straight back down, slowly
+  const GRAINS = 500, grainAt = new Float32Array(GRAINS * 3).fill(-999), grainV = new Float32Array(GRAINS * 3), grainOn = new Uint8Array(GRAINS);
+  const grainGeo = new THREE.BufferGeometry(); grainGeo.setAttribute('position', new THREE.BufferAttribute(grainAt, 3));
+  const grains = new THREE.Points(grainGeo, new THREE.PointsMaterial({ color: 0xb9b9bc, size: 0.075, transparent: true, opacity: 0.85, depthWrite: false, map: canvas(64, 64, (g) => {
+    const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(0.55, 'rgba(255,255,255,0.7)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  }) }));
+  grains.frustumCulled = false; scene.add(grains);
+  let grainN = 0, flying = 0;
+  function kick(x, z, y, n, power, vx = 0, vz = 0) {
+    for (let j = 0; j < n; j++) {
+      const i = grainN++ % GRAINS, a = Math.random() * 6.283, out = (0.25 + Math.random() * 0.75) * power;
+      grainAt.set([x + Math.cos(a) * 0.12, y + 0.03, z + Math.sin(a) * 0.12], i * 3);
+      grainV.set([Math.cos(a) * out + vx, (0.35 + Math.random() * 0.9) * power, Math.sin(a) * out + vz], i * 3);
+      if (!grainOn[i]) flying++; grainOn[i] = 1;
+    }
+  }
+  function settleDust(dt) {
+    if (!flying) return;
+    for (let i = 0; i < GRAINS; i++) {
+      if (!grainOn[i]) continue;
+      const o = i * 3; grainV[o + 1] -= G * dt;
+      for (let k = 0; k < 3; k++) grainAt[o + k] += grainV[o + k] * dt;
+      if (grainV[o + 1] < 0 && grainAt[o + 1] < ground(grainAt[o], grainAt[o + 2])) { grainOn[i] = 0; flying--; grainAt[o + 1] = -999; }
+    }
+    grainGeo.attributes.position.needsUpdate = true;
+  }
+
+  const you = { y: 0, vy: 0, vx: 0, vz: 0, air: false, held: false, walked: 0, side: 1, high: 0, best: 0, lope: 0, lopeU: -1, lopeSide: 1 };
   const free = (x, z) => Math.hypot(x, z) < EDGE && !ship.blocks(x, z, you.y) && !(z > GATE.z - 0.02 && z < GATE.z + 0.5 && Math.abs(x - GATE.x) < 1.3) && !solids.some(([sx, sz, r, top = Infinity]) => top - you.y > 0.35 && Math.hypot(x - sx, z - sz) < r)
     && !boulders.some(([bx, bz, r, top]) => top - you.y > 0.35 && Math.hypot(x - bx, z - bz) < r + 0.22);
   // what is under your feet: the ground, or the top of a rock you have stepped or jumped onto
   const floorAt = (x, z) => ship.floor(x, z, you.y) ?? [...boulders, ...solids.filter((o) => o[3])].reduce((y, [bx, bz, r, top]) => (top > y && top - you.y <= 0.35 && Math.hypot(x - bx, z - bz) < r + 0.12 ? top : y), ground(x, z));
   return {
-    scene, ground, floorAt, you, samples, ship, shipFace, landerAt: LANDER,
+    scene, ground, floorAt, you, samples, ship, shipFace, landerAt: LANDER, kick, footprint, craters, boulders, solids,
     // where he stands when the door has come down: just inside it, looking out
     doorstep: { ...ship.world(0, 3.4), yaw: shipFace + Math.PI, pitch: -0.12 },
-    reset() { Object.assign(you, { y: 0, vy: 0, vx: 0, vz: 0, air: false, held: true, walked: 0, high: 0 }); printN = 0; prints.count = 0; for (const s of samples) { s.taken = false; s.g.visible = true; } },
+    reset() { Object.assign(you, { y: 0, vy: 0, vx: 0, vz: 0, air: false, held: true, walked: 0, high: 0, lope: 0, lopeU: -1 }); printN = 0; prints.count = 0; for (const s of samples) { s.taken = false; s.g.visible = true; } },
     // input: fx, fz (-1 to 1, along the view), run, jump. Moves me and returns what happened this frame
     step(dt, me, { fx, fz, run, jump }) {
       const c = Math.cos(me.yaw), s = Math.sin(me.yaw), speed = run ? RUN : WALK, out = {};
@@ -152,14 +180,26 @@ export function createMoon(env) {
       out.dx = me.x - wasX; out.dz = me.z - wasZ;
       const floor = floorAt(me.x, me.z);
       if (!you.air && you.y - floor > 0.25) { you.air = true; you.vy = 0; you.from = you.y; you.high = 0; }   // walked off a rock
-      if (jump && !you.held && !you.air) { you.air = true; you.vy = JUMP; you.from = you.y; you.high = 0; out.jumped = true; }
+      if (jump && !you.held && !you.air) { you.air = true; you.y += you.lope; you.vy = JUMP; you.from = floor; you.high = 0; out.jumped = true; kick(me.x, me.z, floor, 26, 0.9); }
       you.held = jump;
       if (you.air) {
         you.y += you.vy * dt - 0.5 * G * dt * dt; you.vy -= G * dt; you.high = Math.max(you.high, you.y - you.from);
-        if (you.y <= floor && you.vy < 0) { you.air = false; you.y = floor; you.vy = 0; you.best = Math.max(you.best, you.high); out.landed = true; }
+        if (you.y <= floor && you.vy < 0) { you.air = false; you.y = floor; you.vy = 0; you.best = Math.max(you.best, you.high); out.landed = true; if (floor - ground(me.x, me.z) < 0.05) kick(me.x, me.z, floor, 60, 1.25); }
+        you.lope = 0; you.lopeU = -1;
       } else {
         you.y = floor; you.walked += Math.hypot(out.dx, out.dz);
-        if (you.walked > 0.55 && floor - ground(me.x, me.z) < 0.05) { you.walked = 0; you.side = -you.side; footprint(me.x, me.z, Math.atan2(out.dx, out.dz), you.side); out.step = true; }
+        const soil = floor - ground(me.x, me.z) < 0.05, moving = Math.hypot(out.dx, out.dz) > dt * 2.6, bounding = run && moving && !ship.inside(me.x, me.z, you.y);
+        // running here is a string of long, slow bounds: each push-off carries you for a second
+        if (you.lopeU < 0 && bounding) { you.lopeU = 0; you.lopeSide = -you.lopeSide; if (soil) kick(me.x, me.z, floor, 12, 0.7); }
+        if (you.lopeU >= 0) {
+          you.lopeU += dt / LOPE.time;
+          if (you.lopeU >= 1) {
+            out.step = true; you.walked = 0;
+            if (soil) { footprint(me.x, me.z, me.yaw + Math.PI, you.lopeSide); kick(me.x, me.z, floor, 30, 0.95); }
+            if (bounding) { you.lopeU -= 1; you.lopeSide = -you.lopeSide; } else you.lopeU = -1;
+          }
+          you.lope = you.lopeU < 0 ? 0 : LOPE.high * 4 * you.lopeU * (1 - you.lopeU);
+        } else if (you.walked > 0.55 && soil) { you.walked = 0; you.side = -you.side; footprint(me.x, me.z, Math.atan2(out.dx, out.dz), you.side); kick(me.x, me.z, floor, 7, 0.45); out.step = true; }
       }
       if (you.air && you.vy > 0 && ship.inside(me.x, me.z, you.y) && you.y > ground(LANDER.x, LANDER.z) + DECK + 1.1) you.vy = 0;   // the cabin roof
       if (out.landed) for (const n of [-1, 1]) footprint(me.x, me.z, me.yaw + Math.PI, n);
@@ -170,7 +210,7 @@ export function createMoon(env) {
     gate: back, gateAt: GATE, free,
     nearGate: (me) => me.z < GATE.z && Math.hypot(me.x - GATE.x, me.z - GATE.z) < 2.6,
     update(t, dt, boost) {
-      const reply = ship.update(t, dt, boost); back.update(t); earth.rotation.y += dt * 0.02; clouds.rotation.y += dt * 0.006;
+      const reply = ship.update(t, dt, boost); back.update(t); settleDust(Math.min(dt, 0.05)); earth.rotation.y += dt * 0.02; clouds.rotation.y += dt * 0.006;
       for (const n of samples) { n.rock.rotation.y = t * 1.2; n.rock.position.y = 0.32 + 0.06 * Math.sin(t * 2 + n.x); }
       return reply;
     },

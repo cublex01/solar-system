@@ -33,6 +33,7 @@ import { createPhoto } from './photo.js';
 import { DECK } from './ship.js';
 import { createGear } from './gear.js';
 import { createCar } from './car.js';
+import { createBuggy } from './buggy.js';
 import { createPlayer, SKINS, JACKETS, HEADS, BAGS, BAG_STYLES } from './player.js';
 import { createCheckpoint, createPrison, createZap, crackle, siren, SCAN_Z, ITEM_HOME, BIN, CELL } from './security.js';
 
@@ -88,7 +89,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const photo = createPhoto(root, sfx);
   const hop = { y: 0, v: 0, ask: false };   // jumping, back on Earth (on the Moon the Moon works it out)
   let photoWas = false;
-  const canPhoto = () => running && !!player && warp < 0 && !suck && alarm < 0 && wake <= 0 && !stow && !don && !handover?.active && !consoleOpen && !talking && !landing?.state.active;
+  const canPhoto = () => running && !!player && !buggy?.busy && warp < 0 && !suck && alarm < 0 && wake <= 0 && !stow && !don && !handover?.active && !consoleOpen && !talking && !landing?.state.active;
   let stepAt = 0, doorOpen = false, gateOpen = false, shownT = 0;
   addEventListener('pointerdown', () => { if (running) sfx.unlock(); }); addEventListener('keydown', () => { if (running) sfx.unlock(); });
   // ----- field gear: the table outside. Take something with E, put it back with E at the same place
@@ -103,6 +104,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) fireBtn.addEventListener(type, () => { button = false; });
   addEventListener('pointerup', () => { trigger = false; });
   // ----- the Moon: a gate in the desert takes you there and back
+  let breathT = 2, buggy = null, buggyH;
   let moon = null, onMoon = false, homeGate = null, leftAt = null, jumpBtn = false, landing = null, puff = 0;
   const pilot = new THREE.Vector3();
   // ----- flights between the lab, the space station and the Moon (journey.js), and what you can walk on back on Earth
@@ -126,9 +128,10 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (onMoon || !player) return;
     hop.y = hop.v = 0; photo.close(); settle(); journey?.hide(); deck = 0;
     if (!moon) { moon = createMoon(scene.environment); moon.scene.environment = scene.environment; moon.scene.environmentIntensity = 0.3; }
+    buggy = buggy || createBuggy({ moon, player: () => player, sfx, say: (t) => { say(t); hintT = 4; } });
     const took = gear.surrender(player); drawRaise(); closeLook();
     leftAt = { x: HOME_GATE.x - 4.6, z: HOME_GATE.z, yaw: Math.PI / 2, pitch: -0.05 };
-    onMoon = true; moon.reset(); moon.ship.stopRunning(); Object.assign(me, moon.doorstep);
+    onMoon = true; moon.reset(); buggy.reset(); moon.ship.stopRunning(); Object.assign(me, moon.doorstep);
     landing = landing || createLanding(moon); landing.start(); puff = 0; player.reset(landing.heading); player.spacesuit(true); gear.hide(true);
     for (const el of [fireBtn, crossEl, scoreEl]) el.classList.add('hidden'); atRange = false; useText = ''; scoreEl.classList.add('up');
     sfx.play('radio'); jumpEl.textContent = 'THRUST'; jumpEl.classList.add('thrust'); useBtn.classList.add('hidden');
@@ -146,13 +149,14 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     Object.assign(me, { x: moon.gateAt.x, z: moon.gateAt.z - 4.6, yaw: 0, pitch: -0.08 }); moon.you.y = moon.floorAt(me.x, me.z);
     stepOut(); moon.you.y = moon.floorAt(me.x, me.z);
     player.reset(Math.PI); if (shade) shade.visible = true;
-    say('You are on the Moon. The wormhole behind you takes you back to the lab.');
+    say('You are on the Moon. The buggy ahead of you is yours to drive; the wormhole behind you takes you back to the lab.');
   }
   function fromMoon() {
     if (onMoon && running) buzz([40, 60, 60, 60, 120]);
     if (!onMoon) return;
     photo.close();
     landing?.stop(); jumpEl.textContent = 'JUMP'; jumpEl.classList.remove('thrust'); scoreEl.classList.remove('up'); moon.ship.stopRunning();
+    if (buggy) { if (buggy.busy) { buggy.reset(); buggy.unpose(); root.classList.remove('in-car'); } buggy.silence(); }
     onMoon = false; jumpBtn = false; settle(); player.spacesuit(false); gear.hide(false); Object.assign(me, leftAt); player.reset(-Math.PI / 2); stepOut();
     jumpEl.classList.add('hidden'); scoreEl.classList.add('hidden'); useText = ''; placeName = ''; camD = 3.2; sfx.play('radio'); say('Back at the lab.');
   }
@@ -277,8 +281,56 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     warping(dt);
     drawMoon(dt);
   }
+  function buggyFrame(dt, fx, fz) {
+    if (suck || photo.state.on) fx = fz = 0;
+    const st = buggy.state, got = buggy.update(dt, clock, me, { fx, fz, brake: !!keys.Space || jumpBtn }), driving = st.mode === 'driving';
+    hop.ask = false; root.classList.toggle('in-car', buggy.busy);
+    if (got.rider) {
+      const r = got.rider;
+      player.update(dt, clock, r.x, r.z, r.walking ? r.x - me.x : 0, r.walking ? r.z - me.z : 0, got.face, false);
+      if (!driving) { me.x = r.x; me.z = r.z; }
+      buggy.pose(got);
+    }
+    moon.you.y = driving ? st.y : moon.floorAt(me.x, me.z);
+    if (got.crash) buzz(60); if (got.landed) buzz(35);
+    if (got.done === 'in') { me.yaw = st.h + Math.PI; me.pitch = -0.2; say(onTouch.matches ? 'Drive with the stick. BRAKE stops you. Tap Get off to leave.' : 'W drive · S brake and reverse · A D steer · Space brake · F get off'); hintT = 8; }
+    if (got.done === 'out') {
+      buggy.unpose(); me.x = got.spot.x; me.z = got.spot.z; moon.you.y = moon.floorAt(me.x, me.z); Object.assign(moon.you, { vx: 0, vz: 0, vy: 0, air: false, lope: 0, lopeU: -1 });
+      me.yaw = st.h + Math.PI; me.pitch = -0.1; player.reset(st.h); camD = 3.2; say('Parked. Walk up to it and press F to drive again.'); hintT = 4;
+    }
+    if (driving) for (const n of moon.samples) if (!n.taken && Math.hypot(me.x - n.x, me.z - n.z) < 2) { n.taken = true; n.g.visible = false; sfx.play('pick'); say(moon.found() === 5 ? 'All five samples found. Well done, moonwalker!' : `Rock sample ${moon.found()} of 5.`); hintT = 4; }
+    if (player.group.parent !== moon.scene) moon.scene.add(player.group);
+    player.group.visible = third || !driving;
+    if (shade) shade.visible = false;
+    // the view stays where you turn it, and comes round with the buggy through a corner
+    if (driving && buggyH !== undefined) me.yaw += Math.atan2(Math.sin(st.h - buggyH), Math.cos(st.h - buggyH));
+    buggyH = driving ? st.h : undefined;
+    if (driving && !third) {
+      const eye = buggy.world(0.36, -0.05); camera.position.set(eye.x, st.y + 1.5, eye.z); camera.rotation.set(me.pitch, me.yaw, 0);
+    } else {
+      let yaw = me.yaw, pitch = me.pitch, far = 6.6 + Math.hypot(st.vx, st.vz) * 0.08;
+      if (!driving) { yaw = st.h + st.side * 1.25; pitch = -0.2; far = 5; }
+      const x = st.x + Math.sin(yaw) * Math.cos(pitch) * far, z = st.z + Math.cos(yaw) * Math.cos(pitch) * far;
+      camera.position.set(x, Math.max(moon.ground(x, z) + 0.4, st.y + 1.5 - Math.sin(pitch) * far), z);
+      camera.lookAt(st.x, st.y + 1.1, st.z);
+    }
+    breathT -= dt;
+    if (breathT <= 0) { sfx.play('breath', false); breathT = 4.4; }
+    moon.update(clock, dt, false);
+    warping(dt);
+    if (!onMoon) return;
+    useBtn.classList.toggle('hidden', !driving); if (driving) setPrompt('Get off (F)');
+    jumpEl.classList.toggle('hidden', !driving); if (jumpEl.textContent !== 'BRAKE') jumpEl.textContent = 'BRAKE';
+    scoreEl.classList.remove('hidden');
+    const line = `Rock samples ${moon.found()} / 5 · ${Math.round(Math.hypot(st.vx, st.vz) * 3.6)} km/h${st.air ? ` · flying ${st.flew.toFixed(1)} s` : st.best ? ` · longest flight ${st.best.toFixed(1)} s` : ''}`;
+    if (scoreEl.textContent !== thumbs(line)) scoreEl.textContent = thumbs(line);
+    if (hintT > 0) { hintT -= dt; placeEl.textContent = hint; } else placeEl.textContent = 'On the Moon · imaginary visit';
+    lens(); quake(); drawMoon(dt);
+  }
   function moonFrame(dt, fx, fz, m) {
     if (landing?.state.active) return landFrame(dt);
+    if (buggy?.busy) return buggyFrame(dt, fx, fz);
+    if (root.classList.contains('in-car')) root.classList.remove('in-car');
     if (suck) fx = fz = 0;
     if (moon.ship.running && (fx || fz)) moon.ship.stopRunning();
     const run = fast(), did = moon.step(dt, me, { fx, fz, run, jump: warp < 0 && !suck && !photo.state.on && !moon.ship.running && (!!keys.Space || jumpBtn) }), you = moon.you;
@@ -293,15 +345,18 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     } else player.update(dt, clock, me.x, me.z, you.air ? 0 : did.dx, you.air ? 0 : did.dz, me.yaw + Math.PI, false);
     if (you.air) player.float(Math.min(1, (you.y - moon.floorAt(me.x, me.z)) * 2));
     // a loping walk: each step carries you up a little
-    player.group.position.y += you.y + (you.air ? 0 : Math.abs(Math.sin(player.gait)) * 0.07 * Math.min(1, m));
+    if (!you.air && !moon.ship.running) player.bound(you.lopeU, you.lopeSide);
+    player.group.position.y += you.y + (you.air ? 0 : you.lopeU >= 0 ? you.lope : Math.abs(Math.sin(player.gait)) * 0.07 * Math.min(1, m));
+    breathT -= dt;
+    if (breathT <= 0 && !photo.state.on && warp < 0) { const hard = you.air || you.lopeU >= 0; sfx.play('breath', hard); breathT = hard ? 2.5 : 4.4; }
     if (player.group.parent !== moon.scene) moon.scene.add(player.group);
     blown();
     const sy = Math.sin(me.yaw), cy = Math.cos(me.yaw), cp = Math.cos(me.pitch), sp = Math.sin(me.pitch);
     camera.rotation.set(me.pitch, me.yaw, 0);
     if (third || suck) {
       const side = camera.aspect < 0.8 ? 0.2 : 0.55, far = 3.8, x = me.x + cy * side + sy * cp * far, z = me.z - sy * side + cy * cp * far;
-      camera.position.set(x, Math.max(moon.ground(x, z) + 0.35, you.y + 1.75 - sp * far), z);
-    } else camera.position.set(me.x, you.y + EYE, me.z);
+      camera.position.set(x, Math.max(moon.ground(x, z) + 0.35, you.y + you.lope * 0.6 + 1.75 - sp * far), z);
+    } else camera.position.set(me.x, you.y + you.lope + EYE, me.z);
     if (third && !suck) moon.ship.camera(camera, me, you.y);
     player.group.visible = (third || !!suck) && !(suck && suck.gone);
     if (shade) { if (shade.parent !== moon.scene) moon.scene.add(shade); const floor = moon.floorAt(me.x, me.z); shade.position.set(me.x, floor + 0.04, me.z); shade.scale.setScalar(1 / (1 + 0.35 * (you.y - floor))); }
@@ -311,7 +366,8 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     warping(dt);
     if (!onMoon) return;          // just stepped back through
     const atGate = moon.nearGate(me) && warp < 0 && !suck;
-    useBtn.classList.toggle('hidden', !atGate && !thing); setPrompt(thing ? `${thing.id === 'run' && moon.ship.running ? 'Stop running' : thing.prompt} (E)` : 'Walk in, or press E, to go home (E)');
+    const ride = !thing && !atGate && !you.air && warp < 0 && !suck && !!buggy?.near(me.x, me.z, you.y);
+    useBtn.classList.toggle('hidden', !atGate && !thing && !ride); setPrompt(ride ? 'Drive the Moon buggy (F)' : thing ? `${thing.id === 'run' && moon.ship.running ? 'Stop running' : thing.prompt} (E)` : 'Walk in, or press E, to go home (E)');
     jumpEl.classList.remove('hidden'); scoreEl.classList.remove('hidden');
     const line = `Rock samples ${moon.found()} / 5${you.air ? ` · up ${Math.max(0, you.high).toFixed(1)} m` : you.best ? ` · best jump ${you.best.toFixed(1)} m` : ''}`;
     if (scoreEl.textContent !== thumbs(line)) scoreEl.textContent = thumbs(line);
@@ -659,7 +715,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   emoteEl.innerHTML = EMOTE_LIST.map(([id, name], i) => `<button type="button" data-do="${id}">${name} <small>${i + 1}</small></button>`).join('');
   root.appendChild(emoteEl);
   const closeEmotes = () => emoteEl.classList.add('hidden');
-  const canEmote = () => running && !!player && !car?.busy && jail < 0 && alarm < 0 && warp < 0 && wake <= 0 && !suck && !stow && !don && !carrying && !talking && !consoleOpen && !inStudio && !photo.state.on && !handover?.active && !journey?.state.active && !landing?.state.active && loadEl.classList.contains('hidden');
+  const canEmote = () => running && !!player && !car?.busy && !buggy?.busy && jail < 0 && alarm < 0 && warp < 0 && wake <= 0 && !suck && !stow && !don && !carrying && !talking && !consoleOpen && !inStudio && !photo.state.on && !handover?.active && !journey?.state.active && !landing?.state.active && loadEl.classList.contains('hidden');
   function toggleEmotes() {
     if (!emoteEl.classList.contains('hidden')) return closeEmotes();
     if (!canEmote()) return;
@@ -1194,7 +1250,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     keys[e.code] = true;
     if (e.code === 'Space' && !e.repeat) hop.ask = true;   // a quick tap must not be missed between two frames
     if (e.code === 'Escape' && (photo.hidePrint() || photo.close())) return;
-    if (e.code === 'KeyC' && !e.repeat && !car?.busy) { if (photo.state.on) { photo.close(); if (document.exitPointerLock) document.exitPointerLock(); } else if (canPhoto()) { closeLook(); photo.open(); } }
+    if (e.code === 'KeyC' && !e.repeat && !car?.busy && !buggy?.busy) { if (photo.state.on) { photo.close(); if (document.exitPointerLock) document.exitPointerLock(); } else if (canPhoto()) { closeLook(); photo.open(); } }
     if (photo.state.on && !e.repeat && e.code === 'KeyX') photo.flip();
     if (photo.state.on && !e.repeat && (e.code === 'Space' || e.code === 'Enter')) { photo.snap(); e.preventDefault(); }
     if (e.code === 'KeyE') interact();
@@ -1257,7 +1313,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const up = (e) => { if (stick && e.pointerId === stick.id) { stick = null; restStick(); } if (look && e.pointerId === look.id) look = null; };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   root.querySelector('.walk-exit').onclick = () => close();
-  useBtn.onclick = () => { coach.did('use'); buzz(12); if ((car?.busy || /\(F\)/.test(useText)) && carKey()) return; useMachine(); };
+  useBtn.onclick = () => { coach.did('use'); buzz(12); if ((car?.busy || buggy?.busy || /\(F\)/.test(useText)) && carKey()) return; useMachine(); };
 
   function nearMachine() { const [a, b] = rel(me.x, me.z); return machine && Math.hypot(a, b) < 10.5; }
   function nearSwitch() { return Math.hypot(me.x - SW.x, me.z - SW.z) < 3.4; }
@@ -1328,7 +1384,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   function interact() {
     if (!running || chamberOpen() || warp >= 0 || alarm >= 0 || handover?.active || stow || don) return;
     if (jail >= 0) return askGuard();
-    if (car?.busy) return;
+    if (car?.busy || buggy?.busy) return;
     if (journey?.state.active) { const did = journey.press(me); if (did === 'skip') sfx.play('tap'); else if (did) sfx.play('door', false); return; }
     if (!onMoon && jail < 0 && journey?.walk.atDeck(me, deck)) return liftOff();
     if (!onMoon && jail < 0 && journey?.walk.atLift(me)) return boardRocket();
@@ -1360,6 +1416,8 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const useMachine = interact;
   function carKey() {   // F: in and out of the car
     if (car?.busy) { car.leave(me); return true; }
+    if (buggy?.busy) { buggy.leave(); return true; }
+    if (onMoon && buggy && !landing?.state.active && warp < 0 && !suck && !photo.state.on && !moon.ship.running && !moon.you.air && buggy.near(me.x, me.z, moon.you.y)) { closeLook(); player.emoting && player.emote(player.emoting); return buggy.enter(me); }
     if (onMoon || journey?.state.active || warp >= 0 || alarm >= 0 || wake > 0 || stow || don || handover?.active || talking || consoleOpen || (atRange && raised) || !carRight()) return false;
     closeLook(); raised = false; hop.y = hop.v = 0; easeFrom(); car.enter(me); return true;
   }

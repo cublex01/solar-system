@@ -215,9 +215,13 @@ export function createPlayer() {
       // the pose, built in layers: walking or standing, then the shock over it, then going limp over that.
       // A negative turn about x swings a limb forward; knees only bend back, elbows only forward.
       const elbow = -0.14 - (run ? 1.1 : 0.22) * amp;
+      // the knees: a soft give as each foot takes the weight, and a deep bend as the leg lifts and swings through, straight again by the heel strike
+      const load = (run ? 0.55 : 0.32) * amp, bend = (run ? 1.9 : 1.2) * amp, lift = (v) => Math.max(0, v) ** 1.3;
+      const loadL = s > 0 && c < 0 ? -2 * s * c * load : 0, loadR = s < 0 && c > 0 ? -2 * s * c * load : 0;   // (s*c has the same sign for both feet, half a stride apart)
+      const bendL = lift(Math.cos(phase + 0.35)) * bend, bendR = lift(-Math.cos(phase + 0.35)) * bend;
       const pose = {
-        HipL: [-s * leg, 0], HipR: [s * leg, 0],
-        KneeL: [Math.max(0, c) * leg * (run ? 2.0 : 1.5) + 0.04, 0], KneeR: [Math.max(0, -c) * leg * (run ? 2.0 : 1.5) + 0.04, 0],
+        HipL: [-s * leg - loadL * 0.5, 0], HipR: [s * leg - loadR * 0.5, 0],
+        KneeL: [0.06 + loadL + bendL, 0], KneeR: [0.06 + loadR + bendR, 0],
         ShoulderL: [s * leg * 0.75 + breathe, 0.06], ShoulderR: [(-s * leg * 0.75 + breathe) * (1 - carry) - 0.35 * carry, -0.06],
         ElbowL: [elbow, 0], ElbowR: [elbow * (1 - carry) - 1.1 * carry, 0],
         Spine: [(run ? 0.2 : 0.05) * amp + breathe * 0.5, 0], HeadPivot: [0, 0],
@@ -302,6 +306,18 @@ export function createPlayer() {
       el.quaternion.slerp(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -bend), w);
     },
     face(h) { heading = h; },
+    // one bound of a low-gravity run, u from 0 (push-off) to 1 (landing), side says which leg is swinging through. Call after update()
+    bound(u, side) {
+      if (u < 0 || act) return;
+      const e = u * u * (3 - 2 * u), air = Math.sin(Math.PI * u), give = 0.5 * (1 - air) ** 3;
+      const [A, B, a, b] = side > 0 ? ['L', 'R', 'L', 'R'] : ['R', 'L', 'R', 'L'];
+      turn('Hip' + A, 0.45 - 1.05 * e - give * 0.5); turn('Hip' + B, -0.6 + 1.05 * e - give * 0.5);
+      turn('Knee' + A, 0.15 + 1.05 * air + give); turn('Knee' + B, 0.15 + 0.55 * air + give);
+      const out = 0.22 + 0.3 * air, z = (s) => (s === 'L' ? out : -out);
+      turn('Shoulder' + a, -0.5 + 0.95 * e, z(a)); turn('Shoulder' + b, 0.45 - 0.95 * e, z(b));
+      turn('Elbow' + a, -0.55); turn('Elbow' + b, -0.55);
+      if (joints.Spine) joints.Spine.rotation.x = 0.16 + 0.1 * give;
+    },
     // folding into a car seat: hips and knees bend and the body drops, k from 0 (standing) to 1 (sat). Call after update()
     seated(k, duck = 0) {
       if (duck > 0) {   // head down and shoulders in, to get under the roof

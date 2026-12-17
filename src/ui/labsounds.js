@@ -101,6 +101,11 @@ export function createSounds(given = null) {
     reload(t) { noise(t, 0.05, 0.14, 'bandpass', 2400, 1800, 2); noise(t + 0.7, 0.07, 0.16, 'bandpass', 1500, 900, 2); noise(t + 1.3, 0.05, 0.18, 'bandpass', 3000, 2600, 3); },
     // on the Moon there is no air: you only hear what comes up through your own suit, and the radio
     thud(t, soft) { tone(t, 0.14, soft ? 0.05 : 0.11, 90, 45, 'sine', 0.004); noise(t, 0.08, soft ? 0.015 : 0.04, 'lowpass', 300, 120); },
+    // your own breathing inside the helmet: air drawn in, a pause, and let out again
+    breath(t, hard) {
+      const k = hard ? 1.5 : 1, inT = hard ? 0.8 : 1.3, outT = hard ? 1 : 1.7;
+      noise(t, inT, 0.028 * k, 'bandpass', 750, 1500, 1.1, inT * 0.55); noise(t + inT + 0.15, outT, 0.022 * k, 'bandpass', 1050, 420, 0.9, outT * 0.3);
+    },
     radio(t) { noise(t, 0.09, 0.04, 'bandpass', 2000, 2000, 1); tone(t + 0.1, 0.12, 0.05, 1250); tone(t + 0.24, 0.14, 0.05, 1660); },
     rumble(t, k) { noise(t, 0.6, 0.06 + 0.2 * k, 'lowpass', 120, 55); tone(t, 0.45, 0.03 + 0.06 * k, 48, 33, 'sine', 0.05); },
     wind(t, k) { noise(t, 0.55, 0.015 + 0.075 * k, 'bandpass', 260 + 500 * k, 420 + 900 * k, 0.9); },
