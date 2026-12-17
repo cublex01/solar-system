@@ -241,7 +241,7 @@ export function createCar({ scene, player, clear, walkable, sfx, say }) {
   const tmp = new THREE.Vector3();
   const handleNow = () => { door.updateWorldMatrix(true, false); return door.localToWorld(tmp.copy(HANDLE).sub(HINGE)); };
   const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-  const GRAB = [1.36, -0.36], BESIDE = [1.95, -0.85], SILL = [1.08, -0.22], EDGE_SEAT = [0.78, -0.2], SEAT = [0.5, -0.2], PUSH = [1.85, -0.55];
+  const GRAB = [1.36, -0.36], BESIDE = [1.95, -0.85], SILL = [1.12, 0.38], EDGE_SEAT = [0.8, 0.27], SEAT = [0.48, 0.02], PUSH = [1.85, -0.55];
   const CAR_SIDE = -Math.PI / 2, OUTWARD = Math.PI / 2, AHEAD = 0;   // which way they face, from the car's own heading
   const turn = (a, b, k) => a + (b - a) * k, bump = (t, a, b) => Math.sin(clamp((t - a) / (b - a)) * Math.PI);
   // where they are (car coordinates), which way they face, and how far into each movement, t seconds in
