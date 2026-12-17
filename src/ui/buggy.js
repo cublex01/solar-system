@@ -3,10 +3,11 @@
 // Its own coordinates: +z is the nose, +x its left (the driver's) side, y 0 the ground under its wheels.
 import * as THREE from 'three';
 
-const G = 1.62, TOP = 10.5, BACK = -3.5, BASE = 2.3, LAUNCH = 2.5;
+const G = 1.62, TOP = 10.5, TURBO = 19, BACK = -3.5, BASE = 2.3, LAUNCH = 2.5, JETS = 3.6;
 const HOME = { x: -4.2, z: 2.2, h: 2.75 };
 const WHEEL = { x: 0.93, z: 1.15, r: 0.4 };
-const SEAT = { x: 0.36, y: 0.2, z: -0.12 }, SIDE = 1.75;
+const SEAT = { x: 0.36, y: 0.33, z: -0.12, top: 0.78 }, SIDE = 1.75;
+const HIP = { up: 0.1, z: -0.2 }, FOOT = { y: 0.56, z: 0.32 }, HANDLE = { y: 1.03, z: 0.1 };   // where a sitting driver's hips, ankles and hand go
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const ease = (t, a, b) => { const q = clamp((t - a) / (b - a)); return q * q * (3 - 2 * q); };
 const std = (color, roughness, metalness, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o });
@@ -26,19 +27,22 @@ function build() {
   // two seats: tube frames with webbing
   for (const s of [-1, 1]) {
     const x = s * SEAT.x;
-    add(box(0.5, 0.035, 0.46), web, x, 0.64, -0.12);
-    add(box(0.5, 0.52, 0.035), web, x, 0.93, -0.4, -0.16);
+    add(box(0.5, 0.04, 0.46), web, x, SEAT.top - 0.02, -0.12);
+    add(box(0.5, 0.3, 0.035), web, x, 0.95, -0.385, -0.16);   // a low back, so an air pack clears it
     for (const e of [-1, 1]) {
-      add(rod(0.016, 0.2), alu, x + e * 0.25, 0.54, 0.08); add(rod(0.016, 0.2), alu, x + e * 0.25, 0.54, -0.32);
-      add(rod(0.016, 0.58), alu, x + e * 0.25, 0.92, -0.41, -0.16);
+      add(rod(0.016, 0.31), alu, x + e * 0.25, 0.615, 0.08); add(rod(0.016, 0.31), alu, x + e * 0.25, 0.615, -0.32);
+      add(rod(0.016, 0.36), alu, x + e * 0.25, 0.94, -0.385, -0.16);
     }
-    add(box(0.34, 0.03, 0.16), dark, x, 0.53, 0.68, -0.45);   // footrest
+    add(box(0.34, 0.03, 0.26), dark, x, 0.49, 0.4, -0.2);   // footrest
   }
   // the console and its T handle, between the seats
-  add(box(0.16, 0.42, 0.14), alu, 0, 0.67, 0.42);
-  add(box(0.3, 0.26, 0.08), dark, 0, 0.99, 0.48, -0.5);
-  add(box(0.26, 0.2, 0.01), new THREE.MeshBasicMaterial({ color: 0x14333a }), 0, 1.0, 0.437, -0.5);
-  add(rod(0.015, 0.16), dark, 0, 0.82, 0.12); add(rod(0.017, 0.15), dark, 0, 0.9, 0.12, 0, 0, Math.PI / 2);
+  add(box(0.16, 0.54, 0.14), alu, 0, 0.73, 0.5);
+  add(box(0.3, 0.26, 0.08), dark, 0, 1.1, 0.56, -0.5);
+  const screen = document.createElement('canvas'); screen.width = 256; screen.height = 196;
+  const dash = new THREE.CanvasTexture(screen); dash.colorSpace = THREE.SRGBColorSpace;
+  add(new THREE.PlaneGeometry(0.27, 0.21), new THREE.MeshBasicMaterial({ map: dash, toneMapped: false }), 0, 1.1, 0.513, 0.5, Math.PI, 0).rotation.order = 'YXZ';
+  add(box(0.12, 0.43, 0.16), alu, 0, 0.68, HANDLE.z);
+  add(rod(0.015, 0.14), dark, 0, HANDLE.y - 0.07, HANDLE.z); add(rod(0.017, 0.15), dark, 0, HANDLE.y, HANDLE.z, 0, 0, Math.PI / 2);
   // batteries in gold foil up front, the dish on its mast, a whip aerial and the TV camera
   add(box(0.9, 0.3, 0.55), gold, 0, 0.62, 1.18);
   add(box(0.94, 0.02, 0.59), white, 0, 0.78, 1.18);
@@ -75,13 +79,56 @@ function build() {
     add(rod(0.025, 0.34), dark, -sx * 0.2, 0.02, 0, 0, 0, Math.PI / 2, steer);
     wheels.push({ steer, spin, front: sz > 0, x: sx * WHEEL.x, z: sz * WHEEL.z });
   }
-  return { group, body, wheels, dish };
+  // what the newer one has that Apollo's did not: a solar roof for the batteries, headlights, light strips and jets
+  const cells = document.createElement('canvas'); cells.width = 256; cells.height = 128;
+  const cg = cells.getContext('2d'); cg.fillStyle = '#c9ced4'; cg.fillRect(0, 0, 256, 128);
+  for (let x = 0; x < 8; x++) for (let y = 0; y < 4; y++) { const s = cg.createLinearGradient(x * 32, y * 32, x * 32 + 32, y * 32 + 32); s.addColorStop(0, '#1d3f8f'); s.addColorStop(1, '#0a1740'); cg.fillStyle = s; cg.fillRect(x * 32 + 2, y * 32 + 2, 28, 28); }
+  const pv = new THREE.CanvasTexture(cells); pv.colorSpace = THREE.SRGBColorSpace;
+  add(box(1.5, 0.035, 0.75), [alu, alu, std(0xffffff, 0.25, 0.6, { map: pv }), alu, alu, alu], 0, 1.33, -1.42, 0.3);
+  const strip = new THREE.MeshBasicMaterial({ color: 0x6ff2ff, toneMapped: false });
+  for (const s of [-1, 1]) add(box(0.015, 0.025, 2.0), strip, s * 0.663, 0.43, -0.05);
+  const lens = new THREE.MeshBasicMaterial({ color: 0x5b6470, toneMapped: false });
+  for (const s of [-1, 1]) { add(new THREE.CylinderGeometry(0.075, 0.09, 0.11, 20), dark, s * 0.33, 0.65, 1.5, Math.PI / 2); add(new THREE.CircleGeometry(0.066, 24), lens, s * 0.33, 0.65, 1.557); }
+  const beam = new THREE.SpotLight(0xdff3ff, 0, 38, 0.55, 0.6, 1.1);
+  beam.position.set(0, 0.7, 1.6); beam.target.position.set(0, 0, 10); body.add(beam, beam.target);
+  const fire = (color) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const jets = { rear: new THREE.Group(), down: new THREE.Group() };
+  const flame = (to, x, y, z, rx, long) => {
+    const f = new THREE.Group(); f.position.set(x, y, z); f.rotation.x = rx;
+    for (const [r, l, c] of [[0.1, long, 0x3f8cff], [0.055, long * 0.65, 0xbfe9ff]]) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, l, 16, 1, true), fire(c)); m.position.y = l / 2; f.add(m); }
+    to.add(f);
+  };
+  for (const s of [-1, 1]) {
+    add(new THREE.CylinderGeometry(0.075, 0.11, 0.2, 18, 1, true), std(0x4a4f57, 0.4, 0.9, { side: THREE.DoubleSide }), s * 0.45, 0.42, -1.66, Math.PI / 2);
+    flame(jets.rear, s * 0.45, 0.42, -1.72, -Math.PI / 2, 1.15);
+    for (const z of [-0.75, 0.75]) { add(new THREE.CylinderGeometry(0.06, 0.09, 0.14, 16, 1, true), std(0x4a4f57, 0.4, 0.9, { side: THREE.DoubleSide }), s * 0.5, 0.33, z); flame(jets.down, s * 0.5, 0.27, z, Math.PI, 0.75); }
+  }
+  jets.rear.visible = jets.down.visible = false; body.add(jets.rear, jets.down);
+  return { group, body, wheels, dish, screen, dash, lens, beam, jets };
 }
 
 export function createBuggy({ moon, player, sfx, say }) {
-  const { group, body, wheels, dish } = build();
+  const { group, body, wheels, dish, screen, dash, lens, beam, jets } = build();
+  let jetT = 0, dashT = 0;
+  function lights(on) { st.lights = on; lens.color.set(on ? 0xf2fbff : 0x5b6470); beam.intensity = on ? 130 : 0; }
+  function hop() {
+    if (st.mode !== 'driving' || st.air) return;
+    if (st.batt < 0.3) { say('The jets need more charge. Give the solar roof a moment.'); return; }
+    st.batt -= 0.3; st.air = true; st.flew = 0; st.vy = JETS; st.y += 0.05; jetT = 0.7;
+    moon.kick(st.x, st.z, moon.ground(st.x, st.z), 110, 1.7); sfx.play('rumble', 0.7);
+  }
+  function dashboard(dt) {
+    if ((dashT -= dt) > 0) return; dashT = 0.12;
+    const g = screen.getContext('2d'), kmh = Math.round(Math.hypot(st.vx, st.vz) * 3.6);
+    g.fillStyle = '#04121c'; g.fillRect(0, 0, 256, 196); g.strokeStyle = '#6ff2ff'; g.lineWidth = 4; g.strokeRect(2, 2, 252, 192);
+    g.textAlign = 'center'; g.fillStyle = '#e9fbff'; g.font = '600 108px system-ui, sans-serif'; g.fillText(String(kmh), 128, 112);
+    g.font = '500 25px system-ui, sans-serif'; g.fillStyle = jetT > 0 || st.boost ? '#ffb347' : '#7fb9c9'; g.fillText(jetT > 0 ? 'JETS' : st.boost ? 'TURBO' : 'km/h', 128, 144);
+    g.fillStyle = 'rgba(111,242,255,0.18)'; g.fillRect(24, 160, 208, 18);
+    g.fillStyle = st.batt < 0.3 ? '#ff5a66' : '#6ff2ff'; g.fillRect(24, 160, 208 * st.batt, 18);
+    dash.needsUpdate = true;
+  }
   group.rotation.order = 'YXZ'; moon.scene.add(group);
-  const st = { mode: 'parked', t: 0, last: 0, x: HOME.x, z: HOME.z, h: HOME.h, y: 0, vy: 0, vx: 0, vz: 0, v: 0, air: false, steer: 0, pitch: 0, roll: 0, spin: 0, sag: 0, sagV: 0, from: null, side: 1, flew: 0, best: 0 };
+  const st = { batt: 1, boost: false, lights: false, mode: 'parked', t: 0, last: 0, x: HOME.x, z: HOME.z, h: HOME.h, y: 0, vy: 0, vx: 0, vz: 0, v: 0, air: false, steer: 0, pitch: 0, roll: 0, spin: 0, sag: 0, sagV: 0, from: null, side: 1, flew: 0, best: 0 };
   const world = (lx, lz) => ({ x: st.x + lx * Math.cos(st.h) + lz * Math.sin(st.h), z: st.z - lx * Math.sin(st.h) + lz * Math.cos(st.h) });
   const local = (x, z) => [(x - st.x) * Math.cos(st.h) - (z - st.z) * Math.sin(st.h), (x - st.x) * Math.sin(st.h) + (z - st.z) * Math.cos(st.h)];
   const corner = (lx, lz) => { const p = world(lx, lz); return moon.ground(p.x, p.z); };
@@ -103,7 +150,7 @@ export function createBuggy({ moon, player, sfx, say }) {
   for (let lz = -1.5; lz <= 1.55; lz += 0.5) EDGE.push([1.05, lz], [-1.05, lz]);
   for (const lx of [-0.5, 0, 0.5]) EDGE.push([lx, 1.55], [lx, -1.6]);
   function clear(x, z) {
-    if (Math.hypot(x, z) > 55) return false;
+    if (Math.hypot(x, z) > moon.edge) return false;
     if (Math.hypot(x - moon.gateAt.x, z - moon.gateAt.z) < 3.6) return false;   // not into the wormhole
     if (moon.ship.blocks(x, z, moon.ground(x, z))) return false;
     for (const [bx, bz, r, top] of moon.boulders) if (r > 0.55 && top - st.y > 0.4 && Math.hypot(x - bx, z - bz) < r) return false;
@@ -111,6 +158,15 @@ export function createBuggy({ moon, player, sfx, say }) {
     return true;
   }
   const fits = () => EDGE.every(([lx, lz]) => { const p = world(lx, lz); return clear(p.x, p.z); });
+  // the rock or post it is sitting on top of, if it came down on one
+  function sittingOn() {
+    for (const [lx, lz] of EDGE) {
+      const p = world(lx, lz);
+      for (const o of moon.boulders) if (o[2] > 0.55 && o[3] - st.y > 0.4 && Math.hypot(p.x - o[0], p.z - o[1]) < o[2]) return o;
+      for (const o of moon.solids) if (!own.includes(o) && (o[3] ?? 99) - st.y > 0.4 && Math.hypot(p.x - o[0], p.z - o[1]) < o[2]) return o;
+    }
+    return null;
+  }
 
   // wheel tracks, which like the footprints stay where they are
   const TRACKS = 900, tracks = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.2, 0.42).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x17171a, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), TRACKS);
@@ -147,7 +203,8 @@ export function createBuggy({ moon, player, sfx, say }) {
   function silence() { if (au) { au.out.gain.value = 0; au.ctx.suspend(); } }
 
   function reset() {
-    Object.assign(st, { mode: 'parked', t: 0, last: 0, ...HOME, vy: 0, vx: 0, vz: 0, v: 0, air: false, steer: 0, spin: 0, sag: 0, sagV: 0, flew: 0, best: 0 });
+    lights(false); jetT = 0;
+    Object.assign(st, { batt: 1, boost: false, mode: 'parked', t: 0, last: 0, ...HOME, vy: 0, vx: 0, vz: 0, v: 0, air: false, steer: 0, spin: 0, sag: 0, sagV: 0, flew: 0, best: 0 });
     const u = under(); Object.assign(st, { y: u.y, pitch: u.pitch, roll: u.roll });
     trackN = 0; tracks.count = 0; solidify(true); place();
   }
@@ -195,7 +252,7 @@ export function createBuggy({ moon, player, sfx, say }) {
     const s = world(st.side * SIDE, SEAT.z), ground = moon.ground(s.x, s.z);
     seatAt.set(SEAT.x, SEAT.y + st.sag, SEAT.z); group.localToWorld(seatAt);
     const e = k * k * (3 - 2 * k), high = st.side > 0 ? 0.3 : 0.75;   // from the passenger's side it takes a bigger hop
-    return { x: s.x + (seatAt.x - s.x) * e, z: s.z + (seatAt.z - s.z) * e, y: ground + (seatAt.y - ground) * e + high * Math.sin(Math.PI * e) - 0.17 * crouch * (1 - e),
+    return { k: e, x: s.x + (seatAt.x - s.x) * e, z: s.z + (seatAt.z - s.z) * e, y: ground + (seatAt.y - ground) * e + high * Math.sin(Math.PI * e) - 0.17 * crouch * (1 - e),
       sit: Math.max(0.36 * crouch, ease(k, 0.05, 0.85)), face, walking: false, hand: 0 };
   }
   function mounting() {
@@ -207,7 +264,7 @@ export function createBuggy({ moon, player, sfx, say }) {
         let i = 1; while (i < p.upto.length - 1 && p.upto[i] < d) i++;
         const a = p.at[i - 1], b = p.at[i], f = clamp((d - p.upto[i - 1]) / Math.max(1e-4, p.upto[i] - p.upto[i - 1]));
         const x = a.x + (b.x - a.x) * f, z = a.z + (b.z - a.z) * f;
-        return { x, z, y: moon.ground(x, z), sit: 0, face: p.long > 0.15 ? Math.atan2(b.x - a.x, b.z - a.z) : out, walking: true, hand: 0 };
+        return { k: 0, x, z, y: moon.ground(x, z), sit: 0, face: p.long > 0.15 ? Math.atan2(b.x - a.x, b.z - a.z) : out, walking: true, hand: 0 };
       }
       const u = t - W, p = st.path, n = p.at.length - 1, came = p.long > 0.15 ? Math.atan2(p.at[n].x - p.at[n - 1].x, p.at[n].z - p.at[n - 1].z) : out;
       if (u < TURN) return rider(0, 0, came + Math.atan2(Math.sin(out - came), Math.cos(out - came)) * ease(u, 0, TURN));
@@ -222,11 +279,12 @@ export function createBuggy({ moon, player, sfx, say }) {
 
   function drive(dt, input, out) {
     let throttle = 0;
+    st.boost = !!input.boost && !st.air && -input.fz > 0.2 && st.batt > (st.boost ? 0.01 : 0.12);
     const want = -input.fz, fx = Math.sin(st.h), fz = Math.cos(st.h);
     if (!st.air) {
       let v = st.vx * fx + st.vz * fz, lat = st.vx * fz - st.vz * fx;
       if (input.brake || (want < 0 && v > 0.4) || (want > 0 && v < -0.4)) { const cut = 5.5 * dt; v = Math.abs(v) <= cut ? 0 : v - Math.sign(v) * cut; }
-      else if (want > 0) { throttle = want; v += want * 4.6 * (1 - (Math.max(0, v) / TOP) ** 2) * dt; }
+      else if (want > 0) { throttle = want; v += want * (st.boost ? 9.5 : 4.6) * Math.max(st.boost ? 0 : -0.6, 1 - (Math.max(0, v) / (st.boost ? TURBO : TOP)) ** 2) * dt; }
       else if (want < 0) { throttle = want; v += want * 3 * (1 - (Math.min(0, v) / BACK) ** 2) * dt; }
       v -= v * (Math.abs(want) < 0.05 ? 0.45 : 0.04) * dt;
       v += G * Math.sin(st.pitch) * 0.7 * dt * (Math.abs(want) < 0.05 && Math.abs(v) < 0.3 ? 0 : 1);   // hills, but it holds still when you let go
@@ -239,9 +297,12 @@ export function createBuggy({ moon, player, sfx, say }) {
       st.vx = wx + (nx * v - wx) * grip; st.vz = wz + (nz * v - wz) * grip;
       st.v = v;
     } else st.steer += (-input.fx * 0.4 - st.steer) * Math.min(1, dt * 5);
-    const was = { x: st.x, z: st.z, h: st.h };
+    const was = { x: st.x, z: st.z, h: st.h }, on = st.air ? null : sittingOn();
     st.x += st.vx * dt; st.z += st.vz * dt;
-    if (!fits()) {
+    if (on) {   // it came down on top of a rock: it slides off, and nothing holds it until it has
+      const d = Math.hypot(st.x - on[0], st.z - on[1]) || 1;
+      st.x += (st.x - on[0]) / d * 2.5 * dt; st.z += (st.z - on[1]) / d * 2.5 * dt;
+    } else if (!fits()) {
       const hit = Math.hypot(st.vx, st.vz);
       Object.assign(st, was);
       if (hit > 3) { sfx.play('thud'); out.crash = hit; }
@@ -299,6 +360,12 @@ export function createBuggy({ moon, player, sfx, say }) {
     // the body bounces on its springs, slowly
     st.sagV += (-st.sag * 38 - st.sagV * 4.5) * dt; st.sag = clamp(st.sag + st.sagV * dt, -0.16, 0.12);
     dish.rotation.y = 0.3 + Math.sin(clock * 0.3) * 0.05;
+    if (st.mode !== 'driving') st.boost = false;
+    if (!st.boost) st.batt = Math.min(1, st.batt + dt / 14); else st.batt = Math.max(0, st.batt - dt / 9);
+    jetT = Math.max(0, jetT - dt);
+    jets.rear.visible = st.boost; jets.down.visible = jetT > 0;
+    for (const j of [jets.rear, jets.down]) if (j.visible) for (const f of j.children) f.scale.set(1, 0.8 + Math.random() * 0.4, 1);
+    dashboard(dt);
     place(); sound(throttle);
     return out;
   }
@@ -308,14 +375,29 @@ export function createBuggy({ moon, player, sfx, say }) {
     p.aimBody(out.face); p.seated(r.sit);
     p.group.position.set(r.x, r.y, r.z);
     p.group.rotation.set(st.pitch * r.sit, out.face, st.roll * r.sit);
-    if (r.hand > 0.01) { group.updateMatrixWorld(true); p.reach(stick.set(0, 0.9 + st.sag, 0.12).applyMatrix4(group.matrixWorld), r.hand, 'R'); }   // a hand on the T handle
+    group.updateMatrixWorld(true);
+    const L = r.k > 0.001 && p.legs(legs);
+    if (L) {
+      // bend hip and knee so that, whatever their build, the hips are on the cushion and the feet on the footrest
+      const a = L.thigh, b = L.shin, f = FOOT.z - HIP.z, d = SEAT.top + HIP.up - FOOT.y;
+      const far = clamp(Math.hypot(f, d), Math.abs(a - b) + 0.02, a + b - 0.01), w = ease(r.k, 0.2, 1);
+      const to = { Hip: -(Math.atan2(f, d) + Math.acos(clamp((a * a + far * far - b * b) / (2 * a * far), -1))), Knee: Math.PI - Math.acos(clamp((a * a + b * b - far * far) / (2 * a * b), -1)) };
+      for (const n in to) for (const s of ['L', 'R']) { const j = p.joint(n + s); if (j) j.rotation.x += (to[n] - j.rotation.x) * w; }
+      const back = p.joint('Spine'), head = p.joint('HeadPivot');
+      if (back) back.rotation.x += (0.02 - back.rotation.x) * w;
+      if (head) head.rotation.x += (0.04 - head.rotation.x) * w;
+      p.legs(legs);
+      stick.set(SEAT.x, SEAT.top + HIP.up + st.sag, HIP.z).applyMatrix4(group.matrixWorld);
+      p.group.position.addScaledVector(stick.sub(L.hips), r.k);
+    }
+    if (r.hand > 0.01) p.reach(stick.set(0, HANDLE.y + st.sag, HANDLE.z).applyMatrix4(group.matrixWorld), r.hand, 'R');   // a hand on the T handle
   }
-  const stick = new THREE.Vector3();
+  const stick = new THREE.Vector3(), legs = { hips: new THREE.Vector3(), thigh: 0, shin: 0 };
   function unpose() { const p = player(); if (p) p.group.rotation.set(0, p.group.rotation.y, 0); }
 
   reset();
   return {
-    group, state: st, update, pose, unpose, enter, leave, reset, silence, world,
+    group, state: st, update, pose, unpose, enter, leave, reset, silence, world, hop, lights: () => { lights(!st.lights); sfx.play('click'); },
     get busy() { return st.mode !== 'parked'; },
     near: (x, z, y) => { if (st.mode !== 'parked' || Math.abs(y - st.y) > 1.6) return false; const [lx, lz] = local(x, z); return Math.abs(lx) < 2.7 && Math.abs(lz) < 2.9; },
   };

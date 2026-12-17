@@ -310,6 +310,14 @@ export function loadCharacter(def, group, joints, done, failed) {
           cloth.airless(on);
         },
         blow(pull) { cloth.blow(pull); },
+        // where their hips really are and how long their legs are, for sitting them on things
+        legs(out) {
+          const p = (o, v) => o.getWorldPosition(v), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+          p(bones.L.hip, a); p(bones.L.knee, b); p(bones.L.foot, c);
+          out.thigh = a.distanceTo(b); out.shin = b.distanceTo(c);
+          out.hips.copy(a).add(p(bones.R.hip, b)).multiplyScalar(0.5);
+          return out;
+        },
         head(on) { head.scale.copy(headSize).multiplyScalar(on ? 1 : 0.001); },
         style(look) {
           size = look.size || 1; holder.scale.setScalar(dressed ? def.fit || 1 : size);

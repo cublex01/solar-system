@@ -364,6 +364,15 @@ export function createPlayer() {
       }
     },
     joint: (name) => joints[name],
+    // the hips of whichever body is showing, in the world, and the lengths of its thigh and shin
+    legs(out) {
+      group.updateMatrixWorld(true);
+      if (body) return body.legs(out);
+      const a = joints.HipL, b = joints.KneeL; if (!a || !b) return null;
+      out.thigh = out.shin = b.position.length();
+      out.hips.setFromMatrixPosition(a.matrixWorld).add(new THREE.Vector3().setFromMatrixPosition(joints.HipR.matrixWorld)).multiplyScalar(0.5);
+      return out;
+    },
     attach(name, thing) { joints[name]?.add(thing); },
     outfit(name) { if (outfit !== name) { outfit = name; paint(); } },
     helmet(on) { if (capped !== on) { capped = on; paint(); } },

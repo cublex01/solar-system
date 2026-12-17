@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createShip, DECK } from './ship.js';
 import { createWormholeGate } from './wormhole.js';
 
-const G = 1.62, JUMP = 3, WALK = 2.3, RUN = 4.2, LOPE = { time: 1.05, high: 0.34 }, EDGE = 55;   // metres and seconds, as on the Moon
+const G = 1.62, JUMP = 3, WALK = 2.3, RUN = 4.2, LOPE = { time: 1.05, high: 0.34 }, EDGE = 112;   // metres and seconds, as on the Moon
 export const HOME_GATE = { x: 12.5, z: 27 };                    // where the gate stands outside the lab
 const GATE = { x: 0, z: 12.5 }, LANDER = { x: -8, z: -13 };
 const std = (color, roughness = 0.8, metalness = 0.1, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o });
@@ -70,6 +70,9 @@ export function createMoon(env) {
   }
   land.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3)); land.computeVertexNormals();
   add(new THREE.Mesh(land, std(0xffffff, 1, 0, { map: speckle, bumpMap: speckle, bumpScale: 1.6, vertexColors: true })));
+  // beyond it the plain simply carries on to the horizon, so there is no end of the ground to see from the far edge
+  const far = speckle.clone(); far.repeat.set(332, 332);
+  add(new THREE.Mesh(new THREE.RingGeometry(128, 900, 72, 1).rotateX(-Math.PI / 2), std(0xffffff, 1, 0, { map: far, bumpMap: far, bumpScale: 1.6, color: new THREE.Color(0.63, 0.63, 0.624) })), 0, -0.35, 0);
   const stones = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), std(0x6d6d6f, 1, 0, { flatShading: true }), 420), mx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   const boulders = [];   // [x, z, radius, height of the top]: the ones big enough to stop you
   for (let i = 0; i < 420; i++) {
@@ -165,7 +168,7 @@ export function createMoon(env) {
   // what is under your feet: the ground, or the top of a rock you have stepped or jumped onto
   const floorAt = (x, z) => ship.floor(x, z, you.y) ?? [...boulders, ...solids.filter((o) => o[3])].reduce((y, [bx, bz, r, top]) => (top > y && top - you.y <= 0.35 && Math.hypot(x - bx, z - bz) < r + 0.12 ? top : y), ground(x, z));
   return {
-    scene, ground, floorAt, you, samples, ship, shipFace, landerAt: LANDER, kick, footprint, craters, boulders, solids,
+    scene, ground, floorAt, you, samples, ship, shipFace, landerAt: LANDER, kick, footprint, craters, boulders, solids, edge: EDGE,
     // where he stands when the door has come down: just inside it, looking out
     doorstep: { ...ship.world(0, 3.4), yaw: shipFace + Math.PI, pitch: -0.12 },
     reset() { Object.assign(you, { y: 0, vy: 0, vx: 0, vz: 0, air: false, held: true, walked: 0, high: 0, lope: 0, lopeU: -1 }); printN = 0; prints.count = 0; for (const s of samples) { s.taken = false; s.g.visible = true; } },
