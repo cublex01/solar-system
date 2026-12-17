@@ -684,6 +684,9 @@ body.helming .topbar, body.helming .bottom, body.helming #panel, body.helming #h
 .walk-hint, .walk-place { transition: opacity 0.7s ease, visibility 0.7s; }
 .walk.quiet .walk-hint, .walk.quiet .walk-place.idle, .walk .walk-place:empty { opacity: 0 !important; visibility: hidden; }
 .walk-use, .walk-car { transition: opacity 0.6s ease, visibility 0.6s; }
+.walk-bubble { position: absolute; z-index: 3; transform: translate(-50%, -100%); width: max-content; max-width: min(270px, 70vw); padding: 10px 14px; border-radius: 16px; background: rgba(240, 251, 255, 0.96); color: #0b1824; font: 600 14px/1.35 'Space Grotesk', Arial, sans-serif; text-align: center; pointer-events: none; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
+.walk-bubble::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -8px; border: 8px solid transparent; border-top-color: rgba(240, 251, 255, 0.96); border-bottom: 0; }
+.walk-bubble.hidden { display: none; }
 .walk.no-prompt .walk-use, .walk.no-carbar .walk-car { opacity: 0; visibility: hidden; }
 /* on a computer the prompt is just words over the game; on a phone it stays a button you can see to tap */
 .walk:not(.touch) .walk-use, .walk:not(.touch) .walk-use:hover { background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; animation: none; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 10px rgba(0, 0, 0, 0.6); }

@@ -22,6 +22,8 @@ import { createLobbyTech } from './features.js';
 import { surfaces, reflections, contactShadow, wallShadow, forecourt, makeGlow } from './realism.js';
 import { createHandover } from './handover.js';
 import { createSounds } from './labsounds.js';
+import { createOfficerVoice } from './officervoice.js';
+import { createParking } from './parking.js';
 import { createRange } from './range.js';
 import { createMoon, createGate, HOME_GATE } from './moon.js';
 import { createJourney } from './journey.js';
@@ -842,7 +844,9 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const ENGINES = [[20.5, 24.6, 48.6, 51.4], [20.5, 24.6, 52.6, 55.4]];                                       // the back of the parked ship
   const CAR_ONLY = [[-17.4, -14.4, 58.9, 61.1]], CAR_SHIP = [[8, 20.6, 46.6, 57.4], [20, 24.7, 48.4, 55.6]];  // the lift's foot; the ship, ramp and all
   const inBox = (x, z, list) => list.some(([a, b, c, d]) => x > a && x < b && z > c && z < d);
+  let parking = null;
   function ok(x, z) {
+    if (parking?.blocks(x, z)) return false;
     if (jail >= 0) return prison.ok(x, z);
     if (journey?.walk.blocks(x, z, deck)) return false;
     if (Math.abs(z - SCAN_Z) < 0.45 && Math.abs(x) > 1.85 && Math.abs(x) < 12.6) return false;   // the scanner is the only way in
@@ -987,7 +991,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + Math.random() * 0.3, r = 120 + Math.random() * 90; const d = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8), duneMat); d.scale.set(40 + Math.random() * 40, 7 + Math.random() * 9, 28 + Math.random() * 25); d.position.set(Math.cos(a) * r, -2, Math.sin(a) * r - 20); while (Math.hypot((d.position.x + 5) / d.scale.x, (d.position.z - 80) / d.scale.z) < 1.7) { d.position.x += Math.cos(a) * 10; d.position.z += Math.sin(a) * 10; } scene.add(d);   /* none in front of the launch pad */ lumps.push([d.position.x, d.position.z, d.scale.x * 0.95, d.scale.z * 0.95]); }
     const rockGeo = new THREE.DodecahedronGeometry(1, 0), rocks = new THREE.InstancedMesh(rockGeo, new THREE.MeshStandardMaterial({ color: 0x6a5a48, roughness: 1, flatShading: true }), 90), mx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     for (let i = 0; i < 90; i++) {
-      let x, z; do { x = (Math.random() - 0.5) * 260; z = (Math.random() - 0.5) * 260 - 20; } while (Math.abs(x) < 34 && z > -62 && z < 70);   // keep the building, the hall and the road clear
+      let x, z; do { x = (Math.random() - 0.5) * 260; z = (Math.random() - 0.5) * 260 - 20; } while ((Math.abs(x) < 34 && z > -62 && z < 70) || (x > 0 && x < 56 && z > 60 && z < 98));   // keep the building, the hall and the road clear
       const s = 0.4 + Math.random() * Math.random() * 3.2; e.set(Math.random() * 3, Math.random() * 6, Math.random() * 3); q.setFromEuler(e);
       mx.compose(new THREE.Vector3(x, s * 0.3, z), q, new THREE.Vector3(s * 1.3, s, s * 1.1)); rocks.setMatrixAt(i, mx);
       if (s > 0.5) {   // as wide as this rock really is, the way it happens to be lying
@@ -1001,6 +1005,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     road.material.normalMap = real.asphalt.normalMap; road.material.roughnessMap = real.asphalt.roughnessMap; road.material.roughness = 1;
     scene.add(forecourt(real.paving));
     outside = createOutside(); scene.add(outside.group);
+    parking = createParking({ sfx }); scene.add(parking.group);
     journey = createJourney(env, scene);
 
     // ----- the building
@@ -1271,8 +1276,10 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (document.exitPointerLock) document.exitPointerLock();
     handover.start(visitor, visitorNo, face(), me, () => { talking = 'why'; drawTalk(); talkEl.classList.remove('hidden'); });
   }
+  let officerVoice = null;
+  const officer = () => officerVoice || (officerVoice = createOfficerVoice(root, { sfx, at: DESK }));
   function openTalk() { talking = accessKey ? 'done' : 'hello'; if (document.exitPointerLock) document.exitPointerLock(); drawTalk(); talkEl.classList.remove('hidden'); }
-  function closeTalk() { talking = null; talkEl.classList.add('hidden'); handover?.cancel(); if (officerArm) { officerArm.quaternion.identity(); officerArm.scale.setScalar(1); } if (officerHead) officerHead.rotation.x = 0; }
+  function closeTalk() { officerVoice?.hush(); talking = null; talkEl.classList.add('hidden'); handover?.cancel(); if (officerArm) { officerArm.quaternion.identity(); officerArm.scale.setScalar(1); } if (officerHead) officerHead.rotation.x = 0; }
   function drawTalk() {
     const [q, answers] = CHECKS[checkN];
     const text = {
@@ -1287,6 +1294,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     }[talking];
     const reasons = PURPOSES.map((p, i) => `<button data-why="${i}">${p}</button>`).join('');
     const buttons = talking === 'hello' ? '<button data-start>Get my ID out</button>' : talking === 'id' || talking === 'noname' ? '<button data-show>Hand over ID</button>' : talking === 'why' || talking === 'refused' ? reasons : talking === 'ask' ? answers.map((a, i) => `<button data-a="${i}">${i + 1}. ${a}</button>`).join('') : talking === 'wrong' ? '<button data-go>Try again</button>' : talking === 'done' ? '<button data-x>Thank you</button>' : '';
+    officer().hush(); officer().speak(text);
     talkEl.innerHTML = `<div class="wc-head"><b>Security officer</b><button data-x aria-label="Close">×</button></div><p>${text}</p><div class="wc-go">${buttons}</div>`;
   }
   function answer(i) {
@@ -1541,6 +1549,8 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const dd = Math.hypot(me.x, me.z - 10.3); if ((dd < 6) !== doorOpen) { doorOpen = dd < 6; if (jail < 0 && dd < 14) sfx.play('door', doorOpen); }
     doorK += ((dd < 6 ? 1 : 0) - doorK) * Math.min(1, dt * 5); doorL.position.x = -0.9 - doorK * 1.7; doorR.position.x = 0.9 + doorK * 1.7;
     if (officerHead) { const want = Math.hypot(me.x - DESK.x, me.z - DESK.z) < 9 ? Math.max(-1, Math.min(1, Math.atan2(me.x - DESK.x, me.z - DESK.z + 0.82))) : 0; officerHead.rotation.y += (want - officerHead.rotation.y) * Math.min(1, dt * 4); }
+    parking?.update(dt, me, car);
+    officer().update(dt, me, camera, { free: !onMoon && jail < 0 && alarm < 0 && warp < 0 && wake <= 0 && !suck && !photo.state.on && !car?.busy && loadEl.classList.contains('hidden') && !resume.asking, talking: !!talking, key: !!accessKey, name: visitor, contraband: carrying });
     if (talking && talking !== 'hand' && !nearOfficer()) closeTalk();
     if (gate) {
       const through = !!accessKey && Math.hypot(me.x, me.z + 7.55) < 4.5;

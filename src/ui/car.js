@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { loadModel } from '../world/glb.js';
 
-const HOME = { x: 7.2, z: 43.2, h: Math.PI };
+const HOME = { x: 25.9, z: 88.45, h: -2.856 };   // in a bay of the car park
 const HINGE = new THREE.Vector3(0.933, 0.616, 1.012), HANDLE = new THREE.Vector3(1.0, 0.83, -0.1), OPEN = -1.15;
 const BASE = 3.2, TOP = 36, BACK = -9;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
