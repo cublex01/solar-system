@@ -3,15 +3,16 @@
 // joints are doing, so walking, running, jumping and falling are the same for all of them.
 import * as THREE from 'three';
 import { loadModel } from '../world/glb.js';
+import { createCloth } from './cloak.js';
 
 const site = 'https://sketchfab.com/3d-models/';
 export const CHARACTERS = [
-  { id: 'sophia', name: 'Sophia', helmet: 0.205, trim: 0xe0609a, bind: true, fingers: true, by: 'Renderpeople', link: site + 'dc448c3be0e74f96a55fb475a13433cf' },
-  { id: 'business', name: 'Business man', helmet: 0.2, trim: 0x8fa0b8, fingers: true, flat: true, by: 'manoeldarochadeoliveira', link: site + 'b6f6740f883b4749abac47af0045a9dd' },
-  { id: 'cool-girl', name: 'Cool girl', helmet: 0.215, trim: 0xc9a86a, bind: true, flat: true, fingers: true, by: 'Rotmill', link: site + '779942ef230c4c05ae7e658a2937c11d' },
-  { id: 'caine', name: 'Caine', helmet: 0.225, trim: 0xb89468, one: true, by: 'FoFLaFe', link: site + '7b20bbdf9d19412583e888062715edfa' },
-  { id: 'soldier', name: 'Blue soldier', helmet: 0.215, trim: 0x4aa8ff, by: 'fabip', link: site + 'ff6076ce837740f9af7a8bcf3f329e40' },
-  { id: 'astronaut', name: 'Astronaut', trim: 0x2a4fd0, fingers: true, by: 'Muko_Art', link: site + 'c8daa753952e454eb3c6195446751e88' },
+  { id: 'sophia', name: 'Sophia', flap: 0.3, hangs: [{ top: 1.2, bottom: 0.88, much: 0.75 }, { hair: true, back: -0.05, top: 1.58, bottom: 1.2, much: 0.8 }], helmet: 0.205, trim: 0xe0609a, bind: true, fingers: true, by: 'Renderpeople', link: site + 'dc448c3be0e74f96a55fb475a13433cf' },
+  { id: 'business', name: 'Business man', flap: 0.55, hangs: [{ top: 1.1, bottom: 0.78, much: 0.8 }], helmet: 0.2, trim: 0x8fa0b8, fingers: true, flat: true, by: 'manoeldarochadeoliveira', link: site + 'b6f6740f883b4749abac47af0045a9dd' },
+  { id: 'cool-girl', name: 'Cool girl', flap: 0.3, skirt: { top: 1.02, bottom: 0.42 }, hangs: [{ top: 1.02, bottom: 0.48, much: 1.25 }, { hair: true, back: -0.06, top: 1.6, bottom: 0.98, much: 1.1 }], helmet: 0.215, trim: 0xc9a86a, bind: true, flat: true, fingers: true, by: 'Rotmill', link: site + '779942ef230c4c05ae7e658a2937c11d' },
+  { id: 'caine', name: 'Caine', flap: 0.5, helmet: 0.225, trim: 0xb89468, one: true, cloak: 'xmaterial_17524c844247a0c', by: 'FoFLaFe', link: site + '7b20bbdf9d19412583e888062715edfa' },
+  { id: 'soldier', name: 'Blue soldier', flap: 0, helmet: 0.215, trim: 0x4aa8ff, by: 'fabip', link: site + 'ff6076ce837740f9af7a8bcf3f329e40' },
+  { id: 'astronaut', name: 'Astronaut', flap: 0.1, trim: 0x2a4fd0, fingers: true, by: 'Muko_Art', link: site + 'c8daa753952e454eb3c6195446751e88' },
 ];
 
 // which bone does the job of which joint, by the names each model uses (three.js drops dots and colons from them)
@@ -75,8 +76,10 @@ export function loadCharacter(def, group, joints, done, failed) {
       fit.add(model); holder.add(fit);
       if (def.bind) asModelled(model);
       const parts = new Map(), made = new Map(), followers = [];
+      let cape = null;
       model.traverse((o) => {
         if (!o.isMesh) return;
+        if (def.cloak && o.material.name === def.cloak) cape = o;
         let worn = o.isSkinnedMesh; for (let p = o.parent; p && !worn; p = p.parent) worn = p.isBone;
         if (!worn) { o.visible = false; return; }   // some files carry an extra copy of the character, standing frozen beside it
         o.frustumCulled = false;
@@ -208,13 +211,48 @@ export function loadCharacter(def, group, joints, done, failed) {
         [bones.L.arm, 'ShoulderL'], [bones.L.fore, 'ElbowL'], [bones.R.arm, 'ShoulderR'], [bones.R.fore, 'ElbowR'],
         [bones.L.hip, 'HipL'], [bones.L.knee, 'KneeL'], [bones.R.hip, 'HipR'], [bones.R.knee, 'KneeR'],
       ].map(([bone, joint]) => ({ bone, joint, rest: facing(bone) }));
+      // a skirt skinned to the thighs tears in two when the legs part: hang it from the hips instead, leaving the legs inside it alone
+      if (def.skirt) model.traverse((o) => {
+        if (!o.isSkinnedMesh || !o.visible) return;
+        const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, hipAt = o.skeleton.bones.indexOf(pelvis);
+        if (hipAt < 0) return;
+        const leg = o.skeleton.bones.map((b) => { for (let p = b; p; p = p.parent) if (p === bones.L.hip || p === bones.R.hip) return true; return false; });
+        const axes = ['L', 'R'].map((s) => at(bones[s].knee)), toHolder = holder.matrixWorld.clone().invert().multiply(o.matrixWorld), v = new THREE.Vector3();
+        const ni = new Uint16Array(si.count * 4), nw = new Float32Array(si.count * 4);
+        for (let i = 0; i < si.count; i++) {
+          const ix = [0, 1, 2, 3].map((c) => si.getComponent(i, c)), w = [0, 1, 2, 3].map((c) => sw.getComponent(i, c));
+          o.getVertexPosition(i, v); v.applyMatrix4(toHolder);
+          if (v.y < def.skirt.top && v.y > def.skirt.bottom) {
+            const off = Math.min(...axes.map((a) => Math.hypot(v.x - a.x, v.z - a.z))), k = 0.88 * THREE.MathUtils.smoothstep(off, 0.075, 0.125);
+            let moved = 0;
+            for (let c = 0; c < 4; c++) if (leg[ix[c]]) { moved += w[c] * k; w[c] *= 1 - k; }
+            if (moved > 0) {
+              let slot = ix.indexOf(hipAt);
+              if (slot < 0) {   // make room in the lightest place
+                slot = w.indexOf(Math.min(...w));
+                const spare = w[slot]; w[slot] = 0; w[w.indexOf(Math.max(...w))] += spare; ix[slot] = hipAt;
+              }
+              w[slot] += moved;
+            }
+          }
+          ni.set(ix, i * 4); nw.set(w, i * 4);
+        }
+        g.setAttribute('skinIndex', new THREE.BufferAttribute(ni, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(nw, 4));
+      });
+      // how freely the cloth on each part of the body moves: not at all on the head, hands and feet
+      const worn = [], gives = new Map([[pelvis, 0.6], [spine, 0.7], [head, 0]]);
+      for (const s of ['L', 'R']) { const b = bones[s]; gives.set(b.hip, 0.55).set(b.knee, 0.8).set(b.foot, 0).set(b.arm, 0.75).set(b.fore, 0.6).set(b.hand, 0); }
+      model.traverse((o) => { if (o.isSkinnedMesh && o.visible) worn.push(o); });
+      const cloth = createCloth(worn, holder, (bone) => { for (let p = bone; p; p = p.parent) if (gives.has(p)) return gives.get(p); return 0; },
+        (bone) => { for (let p = bone; p; p = p.parent) { if (p === head) return 'head'; if (p === bones.L.arm || p === bones.R.arm) return 'arm'; } return 'body'; }, cape, def.flap, def.hangs);
       const turn = new THREE.Quaternion();
       const headSize = head.scale.clone();
       group.add(holder);
       done({
         id: def.id, holder, parts,
         show(on) { holder.visible = on; },
-        suit(on) { for (const g of kit) g.visible = on; },
+        suit(on) { for (const g of kit) g.visible = on; cloth.airless(on); },
+        blow(pull) { cloth.blow(pull); },
         head(on) { head.scale.copy(headSize).multiplyScalar(on ? 1 : 0.001); },
         style(look) {
           holder.scale.setScalar(look.size || 1);
@@ -228,6 +266,7 @@ export function loadCharacter(def, group, joints, done, failed) {
             want.copy(turn).multiply(l.rest);
             l.bone.quaternion.copy(facing(l.bone.parent, above).invert().multiply(want));
           }
+          cloth.update();
         },
       });
     } catch (err) { failed(err); }

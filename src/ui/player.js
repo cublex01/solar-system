@@ -273,6 +273,7 @@ export function createPlayer() {
     // caught in a wormhole's pull: the body gives to it and the clothes snap like flags. pull is a world direction
     // toward it, as long as it is strong (0 to 1). Call after update()
     wind(pull, t) {
+      body?.blow(pull);
       const k = Math.min(1, pull.length());
       if (k < 0.02) {
         if (blown) { blown = false; for (const c of cloth) tailor(c.k, true); }
