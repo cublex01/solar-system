@@ -31,6 +31,7 @@ import { createJourney } from './journey.js';
 import { createLanding } from './landing.js';
 import { createPhoto } from './photo.js';
 import { DECK } from './ship.js';
+const UP = new THREE.Vector3(0, 0, 1), turnAbout = new THREE.Quaternion();   // rolling about his own length
 import { createGear } from './gear.js';
 import { createCar } from './car.js';
 import { createBuggy } from './buggy.js';
@@ -132,7 +133,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   let moon = null, onMoon = false, homeGate = null, leftAt = null, jumpBtn = false, landing = null, puff = 0;
   const pilot = new THREE.Vector3();
   // ----- flights between the lab, the space station and the Moon (journey.js), and what you can walk on back on Earth
-  let journey = null, warmed = false, deck = 0, sleepH = 0;   // deck: how high the ramp or cabin floor under your feet is
+  let journey = null, warmed = false, deck = 0;   // deck: how high the ramp or cabin floor under your feet is
   const jumpEl = root.querySelector('.walk-jump');
   jumpEl.addEventListener('pointerdown', (e) => { e.preventDefault(); jumpBtn = true; sfx.unlock(); try { jumpEl.setPointerCapture(e.pointerId); } catch (err) { /* fine */ } });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) jumpEl.addEventListener(type, () => { jumpBtn = false; });
@@ -229,7 +230,9 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   }
   function tripFrame(dt, fx, fz) {
     const got = journey.step(dt, clock, me, { fx, fz, fy: (keys.Space ? 1 : 0) - (keys.KeyQ ? 1 : 0) }, camera, pilot), at = journey.state;
-    if (camera.fov !== baseFov()) { camera.fov = baseFov(); camera.updateProjectionMatrix(); }
+    const lens = baseFov() + (got.fov || 0);
+    if (Math.abs(camera.fov - lens) > 0.05) { camera.fov = lens; camera.updateProjectionMatrix(); }
+    if (got.hit > 0.5) sfx.play('thud');
     if (got.done === 'moon') { player.group.rotation.set(0, 0, 0); player.group.rotation.order = 'XYZ'; flashEl.style.background = ''; flashEl.style.opacity = '0'; scoreEl.classList.add('hidden'); toMoon(); return; }
     if (got.shake && !calm()) { camera.position.x += (Math.random() - 0.5) * got.shake; camera.position.y += (Math.random() - 0.5) * got.shake; }
     const home = got.shown || got.scene === scene ? got.scene : scene;   // never into open space, where he is not seen
@@ -239,19 +242,12 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (got.shown && !got.float) { player.group.position.y = pilot.y; player.group.rotation.set(0, got.heading ?? journey.face, 0); player.head(true); }
     player.group.rotation.order = got.float ? 'YXZ' : 'XYZ';
     if (got.float) {   // tipped over about his middle, so that travelling he goes head first
-      const { lean, heading, go, rest = 0, bagTop = 0.8 } = got.pose || journey.cabin.pose, back = 0.9 * Math.sin(lean);
-      if (rest < 0.3) player.glide(go, clock);
+      const { lean, heading, go, rest = 0, bank = 0, spin = 0, flip = 0, push = 0, kick = 0 } = got.pose || journey.cabin.pose, free = 1 - rest, pitch = lean + flip * free, back = 0.9 * Math.sin(pitch);
+      if (rest < 0.3) player.glide(go, clock, push, kick);
       player.head(true);
-      player.group.position.set(pilot.x - Math.sin(heading) * back, pilot.y + 0.9 - 0.9 * Math.cos(lean), pilot.z - Math.cos(heading) * back);
-      player.group.rotation.set(lean, heading, rest ? 0 : 0.08 * Math.sin(clock * 0.7));
-      if (rest > 0.001) {   // in the sleeping bag, sized to him: shoulders at the opening, head out of the top
-        if (!sleepH) {
-          player.group.rotation.set(0, heading, 0); player.group.updateMatrixWorld(true);
-          const size = new THREE.Box3().setFromObject(player.group); sleepH = Math.min(2.2, Math.max(1.5, size.max.y - size.min.y));
-          player.group.rotation.set(lean, heading, 0);
-        }
-        player.group.position.y += (bagTop + 0.22 - sleepH - player.group.position.y) * rest;
-      } else sleepH = 0;
+      player.group.position.set(pilot.x - Math.sin(heading) * back, pilot.y + 0.9 - 0.9 * Math.cos(pitch), pilot.z - Math.cos(heading) * back);
+      player.group.rotation.set(pitch, heading, rest ? 0 : bank + 0.04 * Math.sin(clock * 0.7));
+      if (spin) player.group.quaternion.multiply(turnAbout.setFromAxisAngle(UP, spin * free));   // end over end, then rolling about his own length
     }
     player.group.visible = true; if (!got.shown) player.group.position.y = -200;
     if (shade) shade.visible = false;

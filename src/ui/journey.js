@@ -12,7 +12,7 @@ import { createCapsule } from './capsule.js';
 import { createRocketSite, CAB } from './rocket.js';
 
 const PARK = { x: 15, z: 52 }, FACE = -Math.PI / 2;   // the ship's pad, its door toward the road
-const PAD = { x: 15, z: 72 };                         // where the capsule comes down
+const PAD = { x: 14, z: 66.5 };                         // where the capsule comes down: open ground between the ship and the car park
 const PADR = { x: -22, z: 60 };                       // the launch pad, across the road
 const LONG = { lift: 7, cross: 4, count: 8, ascent: 10, stage: 8, transfer: 8, dock: 8, depart: 9, undock: 6, burn: 6, entry: 8, drogue: 4, mains: 8 };
 const ease = (v) => { const q = Math.max(0, Math.min(1, v)); return q * q * (3 - 2 * q); };
@@ -288,7 +288,7 @@ export function createJourney(env, earthScene) {
       } else if (p === 'aboard') {
         out.scene = cabin.scene; out.place = 'Aboard the space station · you are weightless';
         const room = cabin.step(dt, t, me, input.fx, input.fz, camera, input.fy); state.choice = room.choice;
-        pilot.copy(cabin.at); out.shown = true; out.float = room.doing !== 'run' && room.doing !== 'sleep';
+        pilot.copy(cabin.at); out.shown = true; out.float = room.doing !== 'run'; out.hit = room.hit; out.shake = room.shake; out.fov = room.fov;
         if (room.doing === 'run') { out.heading = Math.PI; out.walk = [0, -dt * 3]; }
         if (room.doing === 'sleep') out.heading = -Math.PI / 2;
         if (room.doing === 'look') out.shown = false;

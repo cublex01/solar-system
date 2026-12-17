@@ -2,6 +2,7 @@
 // radiators, round modules joined end to end, a docking port at each end. createStation() gives the outside, for the
 // view from space; createCabin() gives the inside, where you float weightless between the two ways home.
 import * as THREE from 'three';
+import { createDetail } from './stationdetail.js';
 
 const std = (color, roughness, metalness, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o });
 const picture = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
@@ -52,6 +53,10 @@ export function createStation() {
 export function createCabin(env) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000); scene.environment = env; scene.environmentIntensity = 0.35;
   const add = adder(scene), R = 3.6, LEN = 28, END = LEN / 2;
+  // the eight walls as his body feels them: which way each faces, and how far the middle of him may go toward it
+  // (floor, lower right, right, upper right, ceiling, upper left, left, lower left; racks and shelves take up room)
+  const NORM = Array.from({ length: 8 }, (_, k) => [Math.sin(k * Math.PI / 4), -Math.cos(k * Math.PI / 4)]);
+  const REACH = [2.5, 2.78, 2.48, 2.78, 2.55, 2.78, 2.4, 2.78], REACH_OBJ = [3.0, 3.25, 2.55, 3.25, 2.95, 3.25, 2.5, 3.25];
   scene.add(new THREE.HemisphereLight(0xf2f6ff, 0x39404e, 1.5));
   for (const z of [-11, -5.5, 0, 5.5, 11]) { const l = new THREE.PointLight(0xfff1dd, 9, 11, 1.5); l.position.set(0, 2.1, z); scene.add(l); }
   const panel = picture(256, 256, (g, W) => {
@@ -104,6 +109,7 @@ export function createCabin(env) {
   }
 
   const live = [];   // things that move by themselves or when used
+  const detail = createDetail({ scene, picture, std, R, END, windows, live });
   // ----- the gym: a running belt with cords to hold you down, and a cycle on the wall
   const belt = picture(64, 128, (g, W, H) => { g.fillStyle = '#1b222d'; g.fillRect(0, 0, W, H); g.fillStyle = '#3a4658'; for (let y = 0; y < H; y += 16) g.fillRect(0, y, W, 6); });
   belt.wrapS = belt.wrapT = THREE.RepeatWrapping;
@@ -244,13 +250,25 @@ export function createCabin(env) {
   const eyes = [-0.06, 0.06].map((x) => add(new THREE.CircleGeometry(0.028, 16), lit(0x6ff2ff), x, 0.03, 0.272, robot));
   add(new THREE.TorusGeometry(0.29, 0.02, 8, 40), blue, 0, 0, 0, robot).rotation.x = Math.PI / 2;
   // ----- little things that drift about, because nothing falls here
+  const mesh = (geo, mat) => new THREE.Mesh(geo, mat);
+  const duck = new THREE.Group();
+  { const yel = std(0xffd23a, 0.5, 0), bill = std(0xff8a2a, 0.5, 0); ball(0.11, yel, 0, 0, 0, duck).scale.set(1, 0.8, 1.25); ball(0.07, yel, 0, 0.1, 0.1, duck); box(0.07, 0.02, 0.05, bill, 0, 0.09, 0.19, duck); ball(0.012, dark, 0.035, 0.12, 0.15, duck); ball(0.012, dark, -0.035, 0.12, 0.15, duck); }
+  const drift = (m, at, r) => { m.position.set(...at); scene.add(m); const k = () => (Math.random() - 0.5); return { m, p: m.position.clone(), v: new THREE.Vector3(k() * 0.3, k() * 0.3, k() * 0.3), w: new THREE.Vector3(k() * 1.4, k() * 1.4, k() * 1.4), r }; };
   const loose = [
-    [new THREE.CylinderGeometry(0.07, 0.07, 0.3, 12), std(0x3fa9ff, 0.2, 0.3), [-1.6, 0.9, 6.2]],
-    [new THREE.BoxGeometry(0.34, 0.24, 0.03), std(0x161b25, 0.3, 0.6, { emissive: 0x1d6a80 }), [1.7, 0.5, -1.4]],
-    [new THREE.SphereGeometry(0.11, 16, 12), orange, [1.4, 1.4, 6.0]],
-    [new THREE.CylinderGeometry(0.02, 0.02, 0.26, 8), std(0xe8e8ee, 0.3, 0.8), [-1.5, -0.6, -2.6]],
-    [new THREE.TorusGeometry(0.1, 0.03, 8, 20), std(0xc9cdd6, 0.3, 0.9), [-1.9, -0.2, -6.3]],
-  ].map(([geo, mat, at]) => ({ m: add(geo, mat, ...at), at }));
+    drift(mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 12), std(0x3fa9ff, 0.2, 0.3)), [-1.6, 0.9, 6.2], 0.16),
+    drift(mesh(new THREE.BoxGeometry(0.34, 0.24, 0.03), std(0x161b25, 0.3, 0.6, { emissive: 0x1d6a80 })), [1.7, 0.5, -1.4], 0.2),
+    drift(mesh(new THREE.SphereGeometry(0.11, 16, 12), orange), [1.4, 1.4, 6.0], 0.11),
+    drift(mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.26, 8), std(0xe8e8ee, 0.3, 0.8)), [-1.5, -0.6, -2.6], 0.13),
+    drift(mesh(new THREE.TorusGeometry(0.1, 0.03, 8, 20), std(0xc9cdd6, 0.3, 0.9)), [-1.9, -0.2, -6.3], 0.13),
+    drift(duck, [0.6, 1.3, -6.8], 0.15),
+    drift(mesh(new THREE.BoxGeometry(0.3, 0.025, 0.22), std(0xf1ede2, 0.8, 0)), [-0.8, -0.4, 7.4], 0.18),
+    drift(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 8), std(0x2a57a8, 0.3, 0.6)), [1.2, -0.5, 1.0], 0.1),
+    drift(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 8), std(0xd9534f, 0.3, 0.6)), [-0.3, 1.5, -9.0], 0.1),
+    drift(mesh(new THREE.SphereGeometry(0.09, 20, 14), skin), [0.3, 0.6, -2.0], 0.09),   // drops of water, each a wobbling ball
+    drift(mesh(new THREE.SphereGeometry(0.06, 20, 14), skin), [-0.9, 1.2, 3.4], 0.06),
+    drift(mesh(new THREE.SphereGeometry(0.12, 20, 14), skin), [1.0, -0.1, 8.0], 0.12),
+    drift(mesh(new THREE.BoxGeometry(0.14, 0.2, 0.05), std(0xe9d8a6, 0.5, 0.2)), [-1.4, 0.4, -11.0], 0.12),   // a food pouch
+  ];
   // the Earth going by outside
   const loader = new THREE.TextureLoader(), map = (f) => { const t = loader.load(f); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const earth = add(new THREE.SphereGeometry(200, 128, 96), new THREE.MeshBasicMaterial({ map: map('textures/earth.jpg'), color: 0xc4d6ff }), 0, -230, 0);
@@ -272,17 +290,37 @@ export function createCabin(env) {
     'It is about as long as a football pitch, and was built piece by piece in orbit.',
     'You are not beyond gravity up here. You and the station are falling round the Earth together.',
   ];
-  let told = 0, watered = 0, grown = 0.75, doing = null, spun = 0, mouth = null, said = '', saidFor = 0, near = null;
+  let kickT = 0, told = 0, watered = 0, grown = 0.75, doing = null, spun = 0, mouth = null, said = '', saidFor = 0, near = null;
   const at = new THREE.Vector3(), vel = new THREE.Vector3(), mid = new THREE.Vector3();
   // lean: how far he has tipped over to travel head first; heading: which way his head leads
-  const pose = { lean: 0.35, heading: 0, go: 0, rest: 0, bagTop: 0.8 }, eye = new THREE.Vector3(), follow = new THREE.Vector3(), look = new THREE.Quaternion(), down = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0, 'YXZ'));
+  const pose = { lean: 0.35, heading: 0, go: 0, rest: 0, bagTop: 0.8, spin: 0, spinV: 0, flip: 0, flipV: 0, bank: 0, push: 0, kick: 0, fov: 0, shake: 0 }, eye = new THREE.Vector3(), follow = new THREE.Vector3(), look = new THREE.Quaternion(), down = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0, 'YXZ'));
   const say = (text, secs = 7) => { said = text; saidFor = secs; };
+  // the loose things: shoved when he flies through them, drifting on, bouncing off the walls
+  function driftThings(dt, t) {
+    mid.set(at.x, at.y + 0.9, at.z);
+    loose.forEach((o, i) => {
+      const dx = o.p.x - mid.x, dy = o.p.y - mid.y, dz = o.p.z - mid.z, d = Math.hypot(dx, dy, dz), touch = o.r + 0.5;
+      if (d < touch && d > 1e-3) {
+        const nx = dx / d, ny = dy / d, nz = dz / d, into = Math.max(0, vel.x * nx + vel.y * ny + vel.z * nz) * 1.15 + (touch - d) * 2.5, calm = Math.min(1, dt * 8);
+        o.v.x += nx * into; o.v.y += ny * into; o.v.z += nz * into;
+        o.w.x += (Math.random() - 0.5) * into * calm * 2; o.w.y += (Math.random() - 0.5) * into * calm * 2; o.w.z += (Math.random() - 0.5) * into * calm * 2;
+      }
+      o.v.clampLength(0, 5); o.v.multiplyScalar(Math.exp(-0.02 * dt)); o.p.addScaledVector(o.v, dt);
+      for (let k = 0; k < 8; k++) {
+        const [nx, ny] = NORM[k], over = o.p.x * nx + o.p.y * ny - (REACH_OBJ[k] - o.r);
+        if (over > 0) { o.p.x -= nx * over; o.p.y -= ny * over; const vn = o.v.x * nx + o.v.y * ny; if (vn > 0) { o.v.x -= 1.6 * vn * nx; o.v.y -= 1.6 * vn * ny; } }
+      }
+      if (Math.abs(o.p.z) > END - 1.2) { o.p.z = Math.sign(o.p.z) * (END - 1.2); o.v.z *= -0.6; }
+      o.m.position.copy(o.p); o.m.rotation.x += o.w.x * dt; o.m.rotation.y += o.w.y * dt; o.m.rotation.z += o.w.z * dt;
+      if (o.m.material === skin) o.m.scale.set(1 + 0.09 * Math.sin(t * 5.1 + i), 1 + 0.09 * Math.sin(t * 6.3 + i * 2), 1 + 0.09 * Math.sin(t * 4.4 + i * 3));
+    });
+  }
   return {
     scene, at, pose, things,
     // in through the hatch you docked at
-    enter(me, by = 'ship') { const end = by === 'capsule' ? 1 : -1; at.set(0, -0.9, (END - 3) * end); vel.set(0, 0, 0); me.yaw = by === 'capsule' ? 0 : Math.PI; me.pitch = -0.08; eye.set(0, 1, (END - 0.6) * end); Object.assign(pose, { lean: 0.35, heading: 0, go: 0, rest: 0 }); doing = near = null; saidFor = 0; },
+    enter(me, by = 'ship') { const end = by === 'capsule' ? 1 : -1; at.set(0, -0.9, (END - 3) * end); vel.set(0, 0, 0); me.yaw = by === 'capsule' ? 0 : Math.PI; me.pitch = -0.08; eye.set(0, 1, (END - 0.6) * end); Object.assign(pose, { lean: 0.35, heading: 0, go: 0, rest: 0, spin: 0, spinV: 0, flip: 0, flipV: 0, bank: 0, push: 0, kick: 0, fov: 0, shake: 0 }); doing = near = null; saidFor = 0; kickT = 0; },
     // back in from a spacewalk, beside the suits
-    back(me) { at.set(-1.2, -0.9, -8.4); vel.set(0, 0, 0); me.yaw = Math.PI / 2; me.pitch = -0.05; eye.set(1.6, 0.8, -8.4); Object.assign(pose, { lean: 0.12, heading: -Math.PI / 2, go: 0, rest: 0 }); doing = near = null; say('Back inside. The airlock is sealed and the suit is hung up again.'); },
+    back(me) { at.set(-1.2, -0.9, -8.4); vel.set(0, 0, 0); me.yaw = Math.PI / 2; me.pitch = -0.05; eye.set(1.6, 0.8, -8.4); Object.assign(pose, { lean: 0.12, heading: -Math.PI / 2, go: 0, rest: 0, spin: 0, spinV: 0, flip: 0, flipV: 0, bank: 0, push: 0, kick: 0, fov: 0, shake: 0 }); doing = near = null; kickT = 0; say('Back inside. The airlock is sealed and the suit is hung up again.'); },
     // the E key beside something
     use() {
       if (doing) { doing = null; say('You push off again.', 2); return true; }
@@ -306,16 +344,29 @@ export function createCabin(env) {
       const c = Math.cos(me.yaw), s = Math.sin(me.yaw), moving = Math.hypot(fx, fz) > 0.3 || !!fy;
       if (doing && moving && doing.t > 0.4) doing = null;
       const up = Math.sin(me.pitch), ahead = Math.cos(me.pitch);
+      let hit = 0, thrust = 0, wall = null;
+      kickT = Math.max(0, kickT - dt);
       if (!doing) {
         const level = Math.max(ahead, 0.75);   // looking right down or up, you still get along
-        vel.x += (fx * c + fz * s * level) * 10 * dt; vel.z += (-fx * s + fz * c * level) * 10 * dt; vel.y += (fy - fz * up) * 10 * dt;
-        vel.multiplyScalar(Math.max(0, 1 - 2.6 * dt));   // he answers quickly, and coasts only a little
+        const ax = fx * c + fz * s * level, az = -fx * s + fz * c * level, ay = fy - fz * up;
+        thrust = Math.min(1.2, Math.hypot(ax, ay, az));
+        vel.x += ax * 5 * dt; vel.y += ay * 5 * dt; vel.z += az * 5 * dt;
+        const top = vel.length(); if (top > 4.6) vel.multiplyScalar(4.6 / top);
         at.addScaledVector(vel, dt);
-        const r = Math.hypot(at.x, at.y + 0.9), max = 2.4;
-        if (r > max) {   // against a wall you slide along it: only the push into it is lost
-          const nx = at.x / r, ny = (at.y + 0.9) / r, into = vel.x * nx + vel.y * ny;
-          at.x = nx * max; at.y = ny * max - 0.9; if (into > 0) { vel.x -= nx * into; vel.y -= ny * into; }
+        // the walls are real: he can reach them, bounce off them (and tumble), and kick off from them
+        for (let k = 0; k < 8; k++) {
+          const [nx, ny] = NORM[k], over = at.x * nx + (at.y + 0.9) * ny - REACH[k];
+          if (over > -0.07) wall = NORM[k];
+          if (over > 0) {
+            at.x -= nx * over; at.y -= ny * over;
+            const vn = vel.x * nx + vel.y * ny;
+            if (vn > 0) { vel.x -= 1.3 * vn * nx; vel.y -= 1.3 * vn * ny; vel.z *= 0.92; hit = Math.max(hit, vn); }
+          }
         }
+        if (wall && kickT <= 0 && thrust > 0.3 && -(ax * wall[0] + ay * wall[1]) > 0.45 * thrust && vel.x * wall[0] + vel.y * wall[1] < 1) {
+          vel.x -= wall[0] * 2.4; vel.y -= wall[1] * 2.4; kickT = 0.45; pose.kick = 1; hit = Math.max(hit, 0.55);   // legs bent, then a shove off the wall
+        }
+        vel.multiplyScalar(Math.exp(-(thrust > 0.15 ? 0.1 : wall ? 1.7 : 0.62) * dt));   // coasting: it takes a while to stop, unless he grabs hold
         if (Math.abs(at.z) > END - 1) { at.z = Math.sign(at.z) * (END - 1); vel.z = 0; }
       } else {
         doing.t += dt; vel.set(0, 0, 0);
@@ -330,14 +381,24 @@ export function createCabin(env) {
       pose.rest += ((doing?.id === 'sleep' ? 1 : 0) - pose.rest) * Math.min(1, dt * 3);   // 1 when he is zipped into the bag
       pose.lean = (0.3 + 1.12 * pose.go - (speed > 0.2 ? Math.atan2(vel.y, flat + 0.001) * 0.7 * pose.go : 0) + Math.sin(t * 0.9) * 0.04) * (1 - pose.rest);
       const want = pose.rest > 0.05 ? -Math.PI / 2 : flat > 0.25 && !back ? Math.atan2(vel.x, vel.z) : me.yaw + Math.PI;   // asleep, he faces out into the room
+      // a knock sets him turning end over end, and he settles again with a little wobble; he banks into turns
+      if (hit > 0.5) { pose.spinV += (Math.random() < 0.5 ? -1 : 1) * Math.min(4.5, hit * 1.7); pose.flipV += (Math.random() - 0.3) * Math.min(3.2, hit * 1.2); }
+      pose.spinV += (-pose.spin * 3 - pose.spinV * 1.3) * dt; pose.spin += pose.spinV * dt;
+      pose.flipV += (-pose.flip * 3.4 - pose.flipV * 1.8) * dt; pose.flip += pose.flipV * dt;
+      const turnBy = Math.atan2(Math.sin(want - pose.heading), Math.cos(want - pose.heading));
+      pose.bank += (Math.max(-0.5, Math.min(0.5, -turnBy * 0.35 * pose.go)) + Math.sin(t * 0.37) * 0.05 * (1 - pose.go) - pose.bank) * Math.min(1, dt * 4);
+      pose.push += ((thrust > 0.15 ? Math.min(1, thrust) : 0) - pose.push) * Math.min(1, dt * 6);
+      pose.kick = Math.max(0, pose.kick - dt * 2.2);
+      pose.fov += (Math.min(13, speed * 2.8) - pose.fov) * Math.min(1, dt * 4);
+      pose.shake = Math.max(hit > 0.5 ? Math.min(0.07, hit * 0.022) : 0, pose.shake - dt * 0.35);
       pose.heading += Math.atan2(Math.sin(want - pose.heading), Math.cos(want - pose.heading)) * Math.min(1, dt * 4);
       // the view: trailing behind him, so it never jerks
-      const far = 2.9, inside = (v, m) => Math.max(-m, Math.min(m, v));
+      const far = 2.9 + Math.min(0.9, speed * 0.2), inside = (v, m) => Math.max(-m, Math.min(m, v));
       follow.set(inside(at.x + s * far * ahead + c * 0.35, 2.7), inside(at.y + 1.9 - up * far, 2.6), inside(at.z + c * far * ahead - s * 0.35, END - 0.3));
       if (doing?.id === 'run') follow.set(2.5, -0.6, RUN.z + 2.2); else if (doing?.id === 'sleep') follow.set(-0.5, 0.1, -8.5); else if (doing?.id === 'look') follow.set(0, -R + 0.3, 0);   // nose to the glass
       const wide2 = Math.hypot(follow.x, follow.y); if (wide2 > 2.9 && doing?.id !== 'look') { follow.x *= 2.9 / wide2; follow.y *= 2.9 / wide2; }   // never out through a wall
-      eye.lerp(follow, 1 - Math.exp(-dt * (doing ? 3 : 9))); camera.position.copy(eye);
-      camera.rotation.set(me.pitch, me.yaw, 0);
+      eye.lerp(follow, 1 - Math.exp(-dt * (doing ? 3 : 7 - Math.min(3, speed * 0.7)))); camera.position.copy(eye);
+      camera.rotation.set(me.pitch, me.yaw, doing ? 0 : pose.bank * 0.4);
       if (doing) {
         look.copy(camera.quaternion);
         if (doing.id === 'look') camera.quaternion.copy(down); else camera.lookAt(mid.set(at.x, at.y + 0.9, at.z));
@@ -348,7 +409,7 @@ export function createCabin(env) {
       for (const thing of things) { const d = thing.at.distanceTo(mid); if (d < best) { best = d; near = thing; } }
       // everything that moves
       for (const f of live) f(t);
-      for (const [i, o] of loose.entries()) { o.m.position.set(o.at[0] + Math.sin(t * 0.23 + i) * 0.25, o.at[1] + Math.sin(t * 0.31 + i * 2) * 0.2, o.at[2] + Math.cos(t * 0.19 + i) * 0.3); o.m.rotation.set(t * 0.3 + i, t * 0.2 + i * 2, 0); }
+      driftThings(dt, t); detail.stir(dt, mid.set(at.x, at.y + 0.9, at.z), vel);
       for (const m of cords) m.visible = doing?.id === 'run';
       if (doing?.id === 'run') belt.offset.y -= dt * 1.6;
       readout.material.color.setHex(doing?.id === 'run' ? 0x5dff9a : 0x1fd6e8);
@@ -367,7 +428,7 @@ export function createCabin(env) {
       earth.scale.setScalar(1 - 0.8 * k); earth.position.y = -230 + 163 * k;
       saidFor = Math.max(0, saidFor - dt);
       const hatch = !doing && at.z > END - 2.1 ? 'earth' : !doing && at.z < -END + 2.1 ? 'moon' : null;
-      return { choice: hatch, doing: doing?.id || null, prompt: doing ? 'Stop' : near?.prompt || '', line: saidFor > 0 ? said : '', dim: doing?.id === 'sleep' ? Math.min(0.55, Math.max(0, doing.t - 1.5) * 0.25) : 0 };
+      return { hit, shake: pose.shake, fov: pose.fov, choice: hatch, doing: doing?.id || null, prompt: doing ? 'Stop' : near?.prompt || '', line: saidFor > 0 ? said : '', dim: doing?.id === 'sleep' ? Math.min(0.55, Math.max(0, doing.t - 1.5) * 0.25) : 0 };
     },
   };
 }
