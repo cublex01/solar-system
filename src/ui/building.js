@@ -24,6 +24,7 @@ import { createHandover } from './handover.js';
 import { createSounds } from './labsounds.js';
 import { createOfficerVoice } from './officervoice.js';
 import { createParking } from './parking.js';
+import { createVault } from './vault.js';
 import { createRange } from './range.js';
 import { createMoon, createGate, HOME_GATE } from './moon.js';
 import { createJourney } from './journey.js';
@@ -591,6 +592,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (corridor) return to(0, -6.5, 'Way out');
     if (lobby) return to(0, 10.8, 'Way out');
     if (id === 'spacewalk') { const f = journey.rocket.foot; return to(f.x, f.z, 'Rocket', 3); }
+    if (vault && !vault.within(me.x, me.z)) return to(vault.door[0], vault.door[1], 'Moon gate', 1.5);
     return to(HOME_GATE.x, HOME_GATE.z, 'Moon gate', 3);
   }
   // where you had got to, kept on this device, so that coming back you can carry on from there
@@ -769,6 +771,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   // where the camera may be: inside the same rooms you can be in, so it never looks through a wall
   function roomFor(x, z) {
     if (jail >= 0) return x > -2.8 && x < 2.8 && z > -1.5 && z < 2.75;
+    if (vault?.wall(x, z, me)) return false;
     if (Math.abs(x) < 12.1 && z > -7.9 && z < 10.05) return true;          // the lobby
     if (Math.abs(x) < 1.6 && z >= 10.05 && z <= 11) return true;          // the doorway
     if (Math.abs(x) < 2.35 && z > -24.5 && z <= -7.9) return true;        // the corridor
@@ -844,9 +847,9 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   const ENGINES = [[20.5, 24.6, 48.6, 51.4], [20.5, 24.6, 52.6, 55.4]];                                       // the back of the parked ship
   const CAR_ONLY = [[-17.4, -14.4, 58.9, 61.1]], CAR_SHIP = [[8, 20.6, 46.6, 57.4], [20, 24.7, 48.4, 55.6]];  // the lift's foot; the ship, ramp and all
   const inBox = (x, z, list) => list.some(([a, b, c, d]) => x > a && x < b && z > c && z < d);
-  let parking = null;
+  let parking = null, vault = null;
   function ok(x, z) {
-    if (parking?.blocks(x, z)) return false;
+    if (parking?.blocks(x, z) || vault?.blocks(x, z)) return false;
     if (jail >= 0) return prison.ok(x, z);
     if (journey?.walk.blocks(x, z, deck)) return false;
     if (Math.abs(z - SCAN_Z) < 0.45 && Math.abs(x) > 1.85 && Math.abs(x) < 12.6) return false;   // the scanner is the only way in
@@ -876,7 +879,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const [a, b] = rel(x, z);
     if (Math.hypot(a, b) < 14.6 || R(x, z, -12.9, 12.9, -8.6, 10.9, 0) || R(x, z, -3.5, 3.5, -25, -8, 0)) return false;   // the lab: lobby, corridor, hall
     if (inBox(x, z, CAR_ONLY) || (journey?.state.parked && inBox(x, z, CAR_SHIP))) return false;
-    if (Math.abs(x - HOME_GATE.x) < 0.7 && Math.abs(z - HOME_GATE.z) < 2.0) return false;                                  // the gate itself
+    if (vault?.within(x, z)) return false;                                                                                 // the wormhole's containment is on foot only
     if (!theirs && chase?.blocks(x, z)) return false;
     if (car.blocks(x, z)) return true;
     return ok(x, z);
@@ -897,7 +900,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (chase?.counting) fx = fz = 0;
     const got = car.update(dt, clock, me, { fx, fz, brake: !!keys.Space || jumpBtn });
     chase?.update(dt);
-    parking?.update(dt, me, car);
+    parking?.update(dt, me, car); vault?.update(dt, clock, me, { walking: false });
     deck = 0; hop.y = hop.v = 0; root.classList.toggle('in-car', car.busy);
     if (driving) { me.x = st.x; me.z = st.z; if (got.crash) { buzz(60); carCam.shake = Math.min(0.5, got.crash * 0.025); } }
     else if (got.pose) {
@@ -1007,6 +1010,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     scene.add(forecourt(real.paving));
     outside = createOutside(); scene.add(outside.group);
     parking = createParking({ sfx }); scene.add(parking.group);
+    vault = createVault({ sfx }); scene.add(vault.group);
     journey = createJourney(env, scene);
 
     // ----- the building
@@ -1550,7 +1554,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     const dd = Math.hypot(me.x, me.z - 10.3); if ((dd < 6) !== doorOpen) { doorOpen = dd < 6; if (jail < 0 && dd < 14) sfx.play('door', doorOpen); }
     doorK += ((dd < 6 ? 1 : 0) - doorK) * Math.min(1, dt * 5); doorL.position.x = -0.9 - doorK * 1.7; doorR.position.x = 0.9 + doorK * 1.7;
     if (officerHead) { const want = Math.hypot(me.x - DESK.x, me.z - DESK.z) < 9 ? Math.max(-1, Math.min(1, Math.atan2(me.x - DESK.x, me.z - DESK.z + 0.82))) : 0; officerHead.rotation.y += (want - officerHead.rotation.y) * Math.min(1, dt * 4); }
-    parking?.update(dt, me, car);
+    parking?.update(dt, me, car); vault?.update(dt, clock, me, { walking: jail < 0 && alarm < 0, carrying: !!carrying });
     officer().update(dt, me, camera, { free: !onMoon && jail < 0 && alarm < 0 && warp < 0 && wake <= 0 && !suck && !photo.state.on && !car?.busy && loadEl.classList.contains('hidden') && !resume.asking, talking: !!talking, key: !!accessKey, name: visitor, contraband: carrying });
     if (talking && talking !== 'hand' && !nearOfficer()) closeTalk();
     if (gate) {

@@ -70,8 +70,12 @@ export function createParking({ sfx }) {
     update(dt, me, car) {
       const d = (p) => Math.hypot(p.x - DOOR[0], p.z - DOOR[1]);
       const driving = car?.state.mode === 'driving';
-      const under = car && d(car.state) < 4.8;   // never bring an arm down on the car, moving or not
-      const near = under || (driving ? d(car.state) < 12 + Math.abs(car.state.v) * 0.9 : d(me) < 4.2);
+      let near = false;
+      if (driving) {   // in front of it, close, and coming at it (or stopped facing it): driving past on the road is not a reason
+        const c = car.state, ahead = DOOR[0] - c.x, moving = Math.abs(c.v) > 0.8, going = Math.sin(c.h) * (moving ? Math.sign(c.v) : 1) * Math.sign(ahead);
+        near = Math.abs(c.z - DOOR[1]) < 4.5 && going > 0.5 && Math.abs(ahead) < 7.2 + (moving ? Math.abs(c.v) * 0.65 : 0);
+      } else near = Math.abs(me.x - DOOR[0]) < 2.8 && Math.abs(me.z - DOOR[1]) < 4;
+      if (open > 0 && car && d(car.state) < 4.8) near = true;   // once it is up, it never comes down on the car
       if (near) { if (hold <= 0 && open < 0.05 && ready) sfx.play('click'); hold = 1.6; } else hold -= dt;
       open = Math.max(0, Math.min(1, open + (hold > 0 ? dt / 0.65 : -dt / 1.3)));
       const k = open * open * (3 - 2 * open);

@@ -23,6 +23,7 @@ export function createOutside() {
   const mast = new THREE.TubeGeometry(curve, 24, 0.11, 8), strip = new THREE.TubeGeometry(curve, 24, 0.028, 6), halo = new THREE.TorusGeometry(0.3, 0.025, 6, 28);
   const halos = [];
   for (let z = 17; z < 104; z += 10) for (const sx of [-1, 1]) {
+    if (sx === 1 && z === 27) continue;   // the way into the wormhole's containment
     const g = new THREE.Group(); g.position.set(sx * 4.3, 0, z); g.scale.x = sx; group.add(g);
     add(mast, dark, 0, 0, 0, g); add(strip, cyan, -0.115, 0, 0, g); solids.push([sx * 4.3, z, 0.43]);
     add(new THREE.CylinderGeometry(0.3, 0.42, 0.22, 16), dark, 0, 0.11, 0, g);
