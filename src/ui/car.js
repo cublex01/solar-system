@@ -9,7 +9,7 @@ const HINGE = new THREE.Vector3(0.933, 0.616, 1.012), HANDLE = new THREE.Vector3
 const BASE = 3.2, TOP = 36, BACK = -9;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const ease = (t, a, b) => { const q = clamp((t - a) / (b - a)); return q * q * (3 - 2 * q); };
-const ENTER = 4.3, EXIT = 3.5;
+const ENTER = 5.25, EXIT = 4.1;
 
 export function createCar({ scene, player, clear, walkable, sfx, say }) {
   const group = new THREE.Group(), sprung = new THREE.Group(); group.add(sprung);
@@ -134,6 +134,19 @@ export function createCar({ scene, player, clear, walkable, sfx, say }) {
   beam.position.set(0, 0.8, 2.7); beam.target.position.set(0, 0.1, 14); group.add(beam, beam.target);
   const red = new THREE.PointLight(0xff2030, 0, 22, 1.5), blue = new THREE.PointLight(0x2060ff, 0, 22, 1.5);
   red.position.set(0.45, 2, 0.2); blue.position.set(-0.45, 2, 0.2); group.add(red, blue);
+  // the lamps themselves: a hot spot on each lens with a soft glare round it, so the light is seen to come from the car
+  const glare = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (const [at, a] of [[0, 1], [0.12, 0.85], [0.3, 0.28], [0.6, 0.07], [1, 0]]) r.addColorStop(at, `rgba(255,255,255,${a})`);
+    g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
+  })();
+  const shine = (color, spots) => {
+    const material = new THREE.SpriteMaterial({ map: glare, color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false });
+    for (const [x, y, z, size] of spots) { const s = new THREE.Sprite(material); s.position.set(x, y, z); s.scale.setScalar(size); s.renderOrder = 3; sprung.add(s); }
+    material.visible = false; return material;
+  };
+  const heads = shine(0xfff1c8, [[-0.6, 0.72, 2.74, 0.95], [0.6, 0.72, 2.74, 0.95], [-0.28, 0.72, 2.78, 0.6], [0.28, 0.72, 2.78, 0.6]]);
+  const tails = shine(0xff1a12, [[-0.78, 0.75, -2.72, 0.75], [0.78, 0.75, -2.72, 0.75], [-0.3, 0.75, -2.72, 0.5], [0.3, 0.75, -2.72, 0.5]]);
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 6.3), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: (() => {
     const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d');
     g.filter = 'blur(9px)'; g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(14, 16, 36, 96); return new THREE.CanvasTexture(c);
@@ -201,12 +214,12 @@ export function createCar({ scene, player, clear, walkable, sfx, say }) {
   }
   function sound(dt, throttle) {
     if (!au) return;
-    const running = st.mode === 'driving' || (st.mode === 'entering' && st.t > 3.75) || (st.mode === 'exiting' && st.t < 0.35), t = au.ctx.currentTime;
+    const running = st.mode === 'driving' || (st.mode === 'entering' && st.t > 4.7) || (st.mode === 'exiting' && st.t < 0.35), t = au.ctx.currentTime;
     const sp = Math.abs(st.v), GEARS = [0, 8, 16, 25, TOP + 2];
     let g = 0; while (g < 3 && sp > GEARS[g + 1]) g++;
     const inGear = (sp - GEARS[g]) / (GEARS[g + 1] - GEARS[g]);
     let want = running ? (g ? 0.38 : 0.08) + inGear * (g ? 0.6 : 0.85) : 0;
-    if (running && st.mode === 'entering') want = 0.55 * Math.sin(clamp((st.t - 3.75) / 0.55) * Math.PI) + 0.08;   // it catches, flares and settles
+    if (running && st.mode === 'entering') want = 0.55 * Math.sin(clamp((st.t - 4.7) / 0.55) * Math.PI) + 0.08;   // it catches, flares and settles
     au.rpm += (want - au.rpm) * Math.min(1, dt * 7);
     const f = 42 + au.rpm * 118;
     for (const v of au.voices) v.o.frequency.setTargetAtTime(f * v.mul, t, 0.03);
@@ -228,23 +241,30 @@ export function createCar({ scene, player, clear, walkable, sfx, say }) {
   const tmp = new THREE.Vector3();
   const handleNow = () => { door.updateWorldMatrix(true, false); return door.localToWorld(tmp.copy(HANDLE).sub(HINGE)); };
   const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-  const GRAB = [1.36, -0.36], BESIDE = [1.95, -0.85], SILL = [1.15, -0.25], SEAT = [0.5, -0.2], PUSH = [1.85, -0.55];
-  // where he is (car coordinates), which way he faces, and how far into each movement, t seconds in
+  const GRAB = [1.36, -0.36], BESIDE = [1.95, -0.85], SILL = [1.08, -0.22], EDGE_SEAT = [0.78, -0.2], SEAT = [0.5, -0.2], PUSH = [1.85, -0.55];
+  const CAR_SIDE = -Math.PI / 2, OUTWARD = Math.PI / 2, AHEAD = 0;   // which way they face, from the car's own heading
+  const turn = (a, b, k) => a + (b - a) * k, bump = (t, a, b) => Math.sin(clamp((t - a) / (b - a)) * Math.PI);
+  // where they are (car coordinates), which way they face, and how far into each movement, t seconds in
   function script() {
     const t = st.t;
     if (st.mode === 'entering') {
       let p;
       if (t < 0.8) { const s = local(st.from.x, st.from.z), side = s[0] < 1.3 ? [2.3, s[1] < 0 ? -3.6 : 3.6] : null, k = ease(t, 0, 0.8); p = side ? (k < 0.55 ? mix(s, side, k / 0.55) : mix(side, GRAB, (k - 0.55) / 0.45)) : mix(s, GRAB, k); }
       else if (t < 1.25) p = GRAB;
-      else if (t < 2.05) p = mix(GRAB, BESIDE, ease(t, 1.25, 2.05));
-      else if (t < 2.55) p = mix(BESIDE, SILL, ease(t, 2.05, 2.55));
-      else p = mix(SILL, SEAT, ease(t, 2.55, 3.05));
-      return { p, door: ease(t, 1.25, 1.95) * (1 - ease(t, 3.05, 3.65)), hand: ease(t, 0.8, 1.2) * (1 - ease(t, 1.75, 2.05)), sit: ease(t, 2.3, 2.95), shown: t < 3.2 };
+      else if (t < 2.0) p = mix(GRAB, BESIDE, ease(t, 1.25, 2.0));   // step back as the door comes open
+      else if (t < 2.6) p = mix(BESIDE, SILL, ease(t, 2.0, 2.6));    // round into the opening, turning their back to the seat
+      else if (t < 3.3) p = mix(SILL, EDGE_SEAT, ease(t, 2.6, 3.3));  // duck and sit on the edge of it
+      else p = mix(EDGE_SEAT, SEAT, ease(t, 3.3, 3.95));             // swing the legs in
+      const face = t < 3.3 ? turn(CAR_SIDE, OUTWARD, ease(t, 2.05, 2.65)) : turn(OUTWARD, AHEAD, ease(t, 3.3, 3.95));
+      return { p, face, door: ease(t, 1.25, 1.95) * (1 - ease(t, 4.05, 4.6)), hand: ease(t, 0.8, 1.2) * (1 - ease(t, 1.75, 2.05)), sit: ease(t, 2.6, 3.3), duck: bump(t, 2.5, 3.8), shown: true };
     }
     let p;
-    if (t < 1.35) p = t < 0.95 ? mix(SEAT, SILL, ease(t, 0.5, 0.95)) : mix(SILL, BESIDE, ease(t, 0.95, 1.35));
-    else p = mix(BESIDE, PUSH, ease(t, 1.45, 1.95));
-    return { p, door: ease(t, 0.05, 0.6) * (1 - ease(t, 2.1, 2.8)), hand: ease(t, 1.75, 2.1) * (1 - ease(t, 2.6, 2.95)), sit: 1 - ease(t, 0.7, 1.3), shown: t > 0.45 };
+    if (t < 1.25) p = mix(SEAT, EDGE_SEAT, ease(t, 0.55, 1.25));      // swing the legs out
+    else if (t < 1.95) p = mix(EDGE_SEAT, SILL, ease(t, 1.25, 1.95));  // duck and stand
+    else if (t < 2.6) p = mix(SILL, BESIDE, ease(t, 1.95, 2.6));       // step clear of the door
+    else p = mix(BESIDE, PUSH, ease(t, 2.6, 3.0));
+    const face = t < 1.25 ? turn(AHEAD, OUTWARD, ease(t, 0.55, 1.25)) : turn(OUTWARD, Math.PI * 1.5, ease(t, 1.95, 2.65));
+    return { p, face, door: ease(t, 0.05, 0.6) * (1 - ease(t, 3.2, 3.85)), hand: ease(t, 2.85, 3.2) * (1 - ease(t, 3.65, 4.0)), sit: 1 - ease(t, 1.25, 1.95), duck: bump(t, 0.7, 2.0), shown: true };
   }
 
   function enter(me) {
@@ -286,13 +306,13 @@ export function createCar({ scene, player, clear, walkable, sfx, say }) {
       st.t += dt;
       const s = script(), at = spotAt(...s.p);
       out.x = at.x; out.z = at.z; out.dx = at.x - me.x; out.dz = at.z - me.z; out.pose = s;
-      out.face = st.h - Math.PI / 2;   // toward the car's side
+      out.face = st.h + s.face;
       door.rotation.y = OPEN * s.door;
       if (st.mode === 'entering') {
-        cue(1.2, 'carOpen'); cue(3.6, 'carClose'); cue(3.72, 'carStart');
+        cue(1.2, 'carOpen'); cue(4.55, 'carClose'); cue(4.67, 'carStart');
         if (st.t >= ENTER) { st.mode = 'driving'; door.rotation.y = 0; out.done = 'in'; }
       } else {
-        cue(0.05, 'carOpen'); cue(2.75, 'carClose');
+        cue(0.05, 'carOpen'); cue(3.8, 'carClose');
         if (st.t >= EXIT) { st.mode = 'parked'; door.rotation.y = 0; out.done = 'out'; }
       }
       st.last = st.t;
@@ -307,7 +327,7 @@ export function createCar({ scene, player, clear, walkable, sfx, say }) {
     st.spin += (st.v / 0.38) * dt;
     for (const w of wheels) { w.rotation.x = st.spin; w.rotation.y = w.name[6] === 'F' ? st.steer : 0; }
     puffs(dt, st.mode === 'driving' && sp > 3 ? sp * 2.4 : 0);
-    const on = st.mode === 'driving' || (st.mode === 'entering' && st.t > 3.75);
+    const on = st.mode === 'driving' || (st.mode === 'entering' && st.t > 4.7);
     beam.intensity = on ? 160 : 0;
     const flash = st.siren ? (Math.sin(clock * 11) > 0 ? 1 : 2) : 0;
     red.intensity = flash === 1 ? 90 : 0; blue.intensity = flash === 2 ? 90 : 0;
@@ -319,6 +339,8 @@ export function createCar({ scene, player, clear, walkable, sfx, say }) {
     glow('lamp_right', flash === 2, 0x2060ff, flash === 2 ? 6 : flash ? 0.15 : 0.6);
     glow('lamp_head', on, 0xfff3d0, on ? 5 : 0.4);
     glow('lamp_tail', on, 0xff1810, on ? (st.brake ? 7 : 2) : 0.4);
+    heads.visible = tails.visible = on;
+    tails.opacity = st.brake || st.v < -0.5 ? 1 : 0.5;
     drive();
     sound(dt, throttle);
     return out;
@@ -326,7 +348,7 @@ export function createCar({ scene, player, clear, walkable, sfx, say }) {
 
   // the arm, after the walk has posed him
   function pose(s) {
-    player.seated(Math.max(s.sit, 0.2 * s.hand));   // a bend of the knees brings the handle within reach
+    player.seated(Math.max(s.sit, 0.2 * s.hand), s.duck);   // a bend of the knees brings the handle within reach
     if (s.hand > 0.01) player.reach(handleNow(), s.hand, 'L');   // left hand: the handle is on that side of him
   }
 

@@ -260,7 +260,11 @@ export function createPlayer() {
     },
     face(h) { heading = h; },
     // folding into a car seat: hips and knees bend and the body drops, k from 0 (standing) to 1 (sat). Call after update()
-    seated(k) {
+    seated(k, duck = 0) {
+      if (duck > 0) {   // head down and shoulders in, to get under the roof
+        if (joints.Spine) joints.Spine.rotation.x += 0.6 * duck;
+        if (joints.HeadPivot) joints.HeadPivot.rotation.x += 0.35 * duck;
+      }
       if (k <= 0) return;
       const to = { HipL: -1.6, HipR: -1.6, KneeL: 1.7, KneeR: 1.7, Spine: 0.3, HeadPivot: 0.15, ShoulderL: -0.7, ShoulderR: -0.7, ElbowL: -0.6, ElbowR: -0.6 };
       for (const n in to) { const j = joints[n]; if (j) j.rotation.x += (to[n] - j.rotation.x) * k; }
