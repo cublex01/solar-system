@@ -13,6 +13,9 @@ export const CHARACTERS = [
   { id: 'caine', name: 'Caine', flap: 0.5, helmet: 0.225, trim: 0xb89468, one: true, cloak: 'xmaterial_17524c844247a0c', by: 'FoFLaFe', link: site + '7b20bbdf9d19412583e888062715edfa' },
   { id: 'soldier', name: 'Blue soldier', flap: 0, helmet: 0.215, trim: 0x4aa8ff, by: 'fabip', link: site + 'ff6076ce837740f9af7a8bcf3f329e40' },
   { id: 'astronaut', name: 'Astronaut', flap: 0.1, trim: 0x2a4fd0, fingers: true, by: 'Muko_Art', link: site + 'c8daa753952e454eb3c6195446751e88' },
+  { id: 'detective', name: 'Cyber detective', flap: 0.45, hangs: [{ top: 0.98, bottom: 0.34, much: 1.3 }], helmet: 0.225, trim: 0x3fd8e0, by: 'NiloJoe', link: site + '14b7052dad544a529b6a0f6487558fd8' },
+  { id: 'nasa', name: 'NASA astronaut', flap: 0.06, pelvis: 'Center_', pack: false, fingers: true, trim: 0xd03a2a, by: 'LasquetiSpice', link: site + '8fe5c8d3365e4d87bb7bc253d53a64e1' },
+  { id: 'explorer', name: 'Space explorer', flap: 0.1, pack: false, wear: [['Helmet', 'head_']], fingers: true, trim: 0xe07a20, by: 'tnnv', link: site + 'da7b5c14bc634f8283e2d21343afa7cc' },
 ];
 
 // which bone does the job of which joint, by the names each model uses (three.js drops dots and colons from them)
@@ -25,7 +28,11 @@ const BONES = {
   'cool-girl': (s) => { const k = s.toLowerCase(); return { hip: `thigh_${k}_`, knee: `calf_${k}_`, foot: `foot_${k}_`, arm: `upperarm_${k}_`, fore: `lowerarm_${k}_`, hand: `hand_${k}_` }; },
   sophia: (s) => { const k = s.toLowerCase(); return { hip: `upperleg_${k}_`, knee: `lowerleg_${k}_`, foot: `foot_${k}_`, arm: `upperarm_${k}_`, fore: `lowerarm_${k}_`, hand: `hand_${k}_` }; },
 };
+BONES.detective = BONES.soldier;
+BONES.explorer = BONES['cool-girl'];
+BONES.nasa = (s) => ({ hip: `${s}_Thigh_`, knee: `${s}_Knee_`, foot: `${s}_Ankle_`, arm: `${s}_Arm_`, fore: `${s}_Elbow_`, hand: `${s}_Wrist_` });
 const MIDDLE = {
+  detective: ['Spine1_', 'Head_'], nasa: ['Spine_2_', 'head_'], explorer: ['spine_02_', 'head_'],
   astronaut: ['Spine1_', 'Head_'], soldier: ['Spine01_', 'Head_'], business: ['Spine_1_', 'Head_'], caine: ['Spine01_', 'Head_'],
   'cool-girl': ['spine_02_', 'head_'], sophia: ['spine_02_', 'head_'],
 };
@@ -75,6 +82,10 @@ export function loadCharacter(def, group, joints, done, failed) {
       const model = gltf.scene, holder = new THREE.Group(), fit = new THREE.Group();
       fit.add(model); holder.add(fit);
       if (def.bind) asModelled(model);
+      if (def.wear) {   // loose pieces that the file leaves beside the body, like a helmet: put them on their bone
+        model.updateMatrixWorld(true);
+        for (const [what, on] of def.wear) { const o = model.getObjectByName(what), b = find(model, on); if (o && b) b.attach(o); }
+      }
       const parts = new Map(), made = new Map(), followers = [];
       let cape = null;
       model.traverse((o) => {
@@ -102,7 +113,7 @@ export function loadCharacter(def, group, joints, done, failed) {
         }
       }
       // a file can hold a second copy of the character on bones of its own: only keep what hangs on the bones we move
-      const pelvis = bones.L.hip.parent;
+      const pelvis = def.pelvis ? get(def.pelvis) : bones.L.hip.parent;
       model.traverse((o) => {
         if (!o.isSkinnedMesh) return;
         const idx = o.geometry.attributes.skinIndex, w = o.geometry.attributes.skinWeight; if (!idx || !w) return;
@@ -200,7 +211,7 @@ export function loadCharacter(def, group, joints, done, failed) {
           [new THREE.CylinderGeometry(0.04, 0.045, 0.04, 20), shell, r, -r * 0.1, 0, 0, Math.PI / 2],
           [new THREE.CylinderGeometry(0.04, 0.045, 0.04, 20), shell, -r, -r * 0.1, 0, 0, Math.PI / 2],
         ], hp.x, hp.y + r * 0.58, hp.z + 0.025);
-        piece(spine, [
+        if (def.pack !== false) piece(spine, [
           [new THREE.BoxGeometry(0.3, 0.42, 0.15), shell, 0, 0, 0],
           [new THREE.BoxGeometry(0.31, 0.05, 0.16), trim, 0, 0.12, 0],
           [new THREE.CylinderGeometry(0.04, 0.04, 0.34, 20), grey, 0.08, -0.02, -0.11],
