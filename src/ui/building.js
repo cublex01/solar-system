@@ -91,7 +91,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   // ----- field gear: the table outside. Take something with E, put it back with E at the same place
   let promptT = 0, promptWas = '', driveT = 0;
   let chase = null, helpT = 0;   // helpT: how long you have been playing; the instructions go after a while
-  let car = null, carCam = null, lookedAt = 0, gear = null, don = null, raised = false, gunUp = 0, drawRaise = () => {};
+  let car = null, carCam = null, gear = null, don = null, raised = false, gunUp = 0, drawRaise = () => {};
   // ----- the shooting range: hold the mouse button, Space or FIRE; R reloads
   let range = null, trigger = false, button = false, pulled = false, kick = 0, atRange = false, useText = '';
   const fireBtn = root.querySelector('.walk-fire'), crossEl = root.querySelector('.walk-cross'), scoreEl = root.querySelector('.walk-score'), muzzleAt = new THREE.Vector3();
@@ -907,13 +907,9 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (got.done === 'in') { me.yaw = st.h + Math.PI; me.pitch = -0.16; say(onTouch.matches ? 'Drive with the stick. BRAKE stops you. Tap Get out to leave.' : 'W drive · S brake and reverse · A D steer · Space handbrake · L siren · H horn · F get out'); hintT = 8; }
     if (driving) player.group.visible = false;
     if (shade) { shade.visible = !driving && !!got.pose?.shown && got.pose.sit < 0.6; shade.position.set(me.x, 0.045, me.z); }
-    // the camera: behind the car, swinging back into line by itself once you stop looking about
-    if (look) lookedAt = clock;
-    if (driving && clock - lookedAt > 1.6 && Math.abs(st.v) > 2) {
-      const back = st.h + Math.PI + (st.v < -2 ? Math.PI * 0 : 0);
-      me.yaw += Math.atan2(Math.sin(back - me.yaw), Math.cos(back - me.yaw)) * Math.min(1, dt * 2.2);
-      me.pitch += (-0.16 - me.pitch) * Math.min(1, dt * 1.5);
-    }
+    // the camera stays wherever you turn it, and swings round with the car so that view holds through a corner
+    if (driving && carCam.h !== undefined) me.yaw += Math.atan2(Math.sin(st.h - carCam.h), Math.cos(st.h - carCam.h));
+    carCam.h = driving ? st.h : undefined;
     car.cockpit(driving && !third);
     if (driving && !third) {
       const eye = car.world(0.485, 0.05); camera.position.set(eye.x, 1.25, eye.z); camera.rotation.set(me.pitch, me.yaw, 0);
