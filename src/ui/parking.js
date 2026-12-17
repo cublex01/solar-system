@@ -28,6 +28,10 @@ export function createParking({ sfx }) {
     lot.traverse((o) => {
       if (!o.isMesh) return;
       const m = o.material;
+      if (m.name === 'base_m' && m.map) {   // the driveway is laid in the lot's own asphalt
+        const map = m.map.clone(); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(1, 2); map.needsUpdate = true;
+        drive.material.map = map; drive.material.color.set(0xffffff); drive.material.needsUpdate = true;
+      }
       if (m.name === 'fencemesh_mat') { m.transparent = false; m.alphaTest = 0.3; m.depthWrite = true; m.side = THREE.DoubleSide; }
       if (m.name === 'GLASS_Inst') { m.transparent = true; m.opacity = 0.16; m.depthWrite = false; m.roughness = 0.08; }
       if (/^(Lights_m|white_light_m|white_light2_m)$/.test(m.name)) { m.emissive.set(0xffe6a6); m.emissiveIntensity = 4; m.toneMapped = false; }
@@ -41,7 +45,8 @@ export function createParking({ sfx }) {
       arms.push({ hinge, up });
     }
     const holder = new THREE.Group(); holder.add(lot);
-    holder.scale.setScalar(S); holder.rotation.y = Math.PI; holder.position.set(CX, 0.06, CZ);
+    // wider for the cruiser, but booth, fence and lamps keep their real heights
+    holder.scale.set(S, 1, S); holder.rotation.y = Math.PI; holder.position.set(CX, 0.06, CZ);
     group.add(holder); ready = true;
   }, undefined, (e) => console.warn('The car park could not be loaded.', e));
 
@@ -54,7 +59,7 @@ export function createParking({ sfx }) {
   })();
   for (const bx of [-17.23, -0.66, 15.73]) {
     const [x, z] = at(bx, 5.2);
-    const l = new THREE.PointLight(0xffdf9e, 75, 26, 1.5); l.position.set(x, 6.4 * S, z); group.add(l);
+    const l = new THREE.PointLight(0xffdf9e, 75, 26, 1.5); l.position.set(x, 6.4, z); group.add(l);
     const p = new THREE.Mesh(new THREE.PlaneGeometry(15, 15), pool); p.rotation.x = -Math.PI / 2; p.position.set(x, 0.09, z - 1.5); group.add(p);
   }
 
@@ -65,9 +70,10 @@ export function createParking({ sfx }) {
     update(dt, me, car) {
       const d = (p) => Math.hypot(p.x - DOOR[0], p.z - DOOR[1]);
       const driving = car?.state.mode === 'driving';
-      const near = driving ? d(car.state) < 9 + Math.abs(car.state.v) * 0.8 : d(me) < 4.2;
+      const under = car && d(car.state) < 4.8;   // never bring an arm down on the car, moving or not
+      const near = under || (driving ? d(car.state) < 12 + Math.abs(car.state.v) * 0.9 : d(me) < 4.2);
       if (near) { if (hold <= 0 && open < 0.05 && ready) sfx.play('click'); hold = 1.6; } else hold -= dt;
-      open = Math.max(0, Math.min(1, open + (hold > 0 ? dt / 0.9 : -dt / 1.3)));
+      open = Math.max(0, Math.min(1, open + (hold > 0 ? dt / 0.65 : -dt / 1.3)));
       const k = open * open * (3 - 2 * open);
       for (const a of arms) a.hinge.rotation.x = a.up * 1.45 * k;
     },

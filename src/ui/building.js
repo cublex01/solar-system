@@ -897,6 +897,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (chase?.counting) fx = fz = 0;
     const got = car.update(dt, clock, me, { fx, fz, brake: !!keys.Space || jumpBtn });
     chase?.update(dt);
+    parking?.update(dt, me, car);
     deck = 0; hop.y = hop.v = 0; root.classList.toggle('in-car', car.busy);
     if (driving) { me.x = st.x; me.z = st.z; if (got.crash) { buzz(60); carCam.shake = Math.min(0.5, got.crash * 0.025); } }
     else if (got.pose) {
