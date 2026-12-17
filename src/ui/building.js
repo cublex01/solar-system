@@ -132,7 +132,7 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   let moon = null, onMoon = false, homeGate = null, leftAt = null, jumpBtn = false, landing = null, puff = 0;
   const pilot = new THREE.Vector3();
   // ----- flights between the lab, the space station and the Moon (journey.js), and what you can walk on back on Earth
-  let journey = null, warmed = false, deck = 0;   // deck: how high the ramp or cabin floor under your feet is
+  let journey = null, warmed = false, deck = 0, sleepH = 0;   // deck: how high the ramp or cabin floor under your feet is
   const jumpEl = root.querySelector('.walk-jump');
   jumpEl.addEventListener('pointerdown', (e) => { e.preventDefault(); jumpBtn = true; sfx.unlock(); try { jumpEl.setPointerCapture(e.pointerId); } catch (err) { /* fine */ } });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) jumpEl.addEventListener(type, () => { jumpBtn = false; });
@@ -239,10 +239,19 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
     if (got.shown && !got.float) { player.group.position.y = pilot.y; player.group.rotation.set(0, got.heading ?? journey.face, 0); player.head(true); }
     player.group.rotation.order = got.float ? 'YXZ' : 'XYZ';
     if (got.float) {   // tipped over about his middle, so that travelling he goes head first
-      const { lean, heading, go } = got.pose || journey.cabin.pose, back = 0.9 * Math.sin(lean);
-      player.glide(go, clock); player.head(true);
+      const { lean, heading, go, rest = 0, bagTop = 0.8 } = got.pose || journey.cabin.pose, back = 0.9 * Math.sin(lean);
+      if (rest < 0.3) player.glide(go, clock);
+      player.head(true);
       player.group.position.set(pilot.x - Math.sin(heading) * back, pilot.y + 0.9 - 0.9 * Math.cos(lean), pilot.z - Math.cos(heading) * back);
-      player.group.rotation.set(lean, heading, 0.08 * Math.sin(clock * 0.7));
+      player.group.rotation.set(lean, heading, rest ? 0 : 0.08 * Math.sin(clock * 0.7));
+      if (rest > 0.001) {   // in the sleeping bag, sized to him: shoulders at the opening, head out of the top
+        if (!sleepH) {
+          player.group.rotation.set(0, heading, 0); player.group.updateMatrixWorld(true);
+          const size = new THREE.Box3().setFromObject(player.group); sleepH = Math.min(2.2, Math.max(1.5, size.max.y - size.min.y));
+          player.group.rotation.set(lean, heading, 0);
+        }
+        player.group.position.y += (bagTop + 0.22 - sleepH - player.group.position.y) * rest;
+      } else sleepH = 0;
     }
     player.group.visible = true; if (!got.shown) player.group.position.y = -200;
     if (shade) shade.visible = false;

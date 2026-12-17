@@ -144,14 +144,90 @@ export function createCabin(env) {
       for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283; ball(0.1, green, Math.cos(a) * 0.11, 0.09 + (k % 2) * 0.05, Math.sin(a) * 0.11, head).scale.set(1, 0.55, 1); } ball(0.09, std(0x8fd66a, 0.7, 0), 0, 0.17, 0, head); }
   }
   sign('PLANT LAB', 'lettuce grown in space', -R + 0.06, 1.12, -4.2, Math.PI / 2);
-  // ----- where you sleep, and the suits for going outside
+  // ----- where you sleep: two padded crew stations, each a niche with a quilted sleeping bag tied to the wall, a curtain
+  // and a reading light. One crew member is asleep; the other bag is empty with its mouth open. (Nobody needs a bed in
+  // weightless space, but a bag is tied down so they do not drift about in the night.)
+  const quilt = picture(256, 256, (g, W) => {
+    g.fillStyle = '#9a9a9a'; g.fillRect(0, 0, W, W);
+    const puff = g.createRadialGradient(W / 2, W / 2, 6, W / 2, W / 2, W * 0.5); puff.addColorStop(0, '#ffffff'); puff.addColorStop(1, '#6e6e6e'); g.fillStyle = puff; g.fillRect(0, 0, W, W);
+    g.strokeStyle = '#3a3a3a'; g.lineWidth = 6; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, W); g.moveTo(W, 0); g.lineTo(0, W); g.moveTo(W / 2, 0); g.lineTo(W, W / 2); g.lineTo(W / 2, W); g.lineTo(0, W / 2); g.closePath(); g.stroke();
+  });
+  quilt.wrapS = quilt.wrapT = THREE.RepeatWrapping; quilt.repeat.set(5, 4);
+  const profile = new THREE.SplineCurve([[0.02, -0.98], [0.17, -0.94], [0.28, -0.84], [0.335, -0.62], [0.355, -0.2], [0.375, 0.25], [0.4, 0.6], [0.37, 0.79], [0.27, 0.9]].map(([r, y]) => new THREE.Vector2(r, y))).getPoints(56);
+  const across = (y) => { let k = 1; while (k < profile.length - 1 && profile[k].y < y) k++; const a = profile[k - 1], b = profile[k], f = (y - a.y) / Math.max(1e-4, b.y - a.y); return a.x + (b.x - a.x) * Math.min(1, Math.max(0, f)); };
+  const FLAT = 0.62, wake = [], sleepers = [];
+  const net = picture(128, 128, (g, W) => { g.clearRect(0, 0, W, W); g.strokeStyle = 'rgba(30,30,34,0.9)'; g.lineWidth = 3; for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * W / 8, 0); g.lineTo(i * W / 8, W); g.moveTo(0, i * W / 8); g.lineTo(W, i * W / 8); g.stroke(); } });
   for (let i = 0; i < 2; i++) {
-    const z = -8.6 - i * 1.9;
-    box(0.16, 2.3, 1.45, std(0x56647a, 0.8, 0.1), R - 0.1, -0.2, z); for (const e of [-0.75, 0.75]) box(0.55, 2.2, 0.08, white, R - 0.35, -0.25, z + e);
-    const bag = add(new THREE.CapsuleGeometry(0.34, 0.85, 8, 20), i ? blue : std(0x2f7d6a, 0.85, 0), R - 0.55, -0.47, z); bag.scale.x = 0.7;
-    ball(0.17, white, R - 0.34, 0.5, z);   // a pillow; box(0.03, 0.16, 0.22, lit(0xffd58a), R - 0.2, 0.85, z + 0.45);
+    const z = -8.6 - i * 2.0, cub = new THREE.Group(); cub.position.set(R - 0.1, -0.2, z); cub.rotation.y = -Math.PI / 2; cub.scale.setScalar(1.2);   // roomy enough for anyone, cape and kit and all
+    scene.add(cub);   // its +z points out into the room
+    const shell = std(0x56647a, 0.8, 0.1), pad = std(0xcfd3da, 0.95, 0), cloth = std(i ? 0x2a57a8 : 0x2f7d6a, 0.92, 0, { map: quilt, bumpMap: quilt, bumpScale: 1.4, side: THREE.DoubleSide }), inner = std(i ? 0x14284f : 0x123a30, 1, 0, { side: THREE.DoubleSide }), web = std(0x1f2430, 0.9, 0), steel = std(0xc3c9d2, 0.3, 0.9);
+    box(1.45, 2.3, 0.16, shell, 0, 0, 0.0, cub); box(1.45, 0.08, 0.6, pad, 0, 1.1, 0.27, cub); box(1.45, 0.08, 0.6, pad, 0, -1.1, 0.27, cub);   // back, roof, floor
+    for (const e of [-0.75, 0.75]) box(0.08, 2.2, 0.55, white, e, 0, 0.27, cub);   // the dividers
+    for (const e of [-0.7, 0.7]) box(0.04, 2.0, 0.5, pad, e * 0.98, 0, 0.27, cub);   // padded inside the dividers
+    // the bag
+    const bag = new THREE.Group(); bag.position.set(0, -0.07, 0.3); cub.add(bag);
+    const body = add(new THREE.LatheGeometry(profile, 40), cloth, 0, 0, 0, bag); body.scale.set(1, 1, FLAT);
+    add(new THREE.CircleGeometry(0.27, 32), inner, 0, 0.86, 0, bag).rotation.x = -Math.PI / 2;   // dark inside the open mouth
+    add(new THREE.TorusGeometry(0.28, 0.028, 10, 36), white, 0, 0.9, 0, bag).scale.set(1, 1, 1);   // the rolled edge of the opening
+    bag.children[bag.children.length - 1].rotation.x = Math.PI / 2; bag.children[bag.children.length - 1].scale.set(1, FLAT * 1.1, 1);
+    // zip down the front, with its pull
+    const zipPts = []; for (let y = -0.8; y <= 0.82; y += 0.1) zipPts.push(new THREE.Vector3(0, y, across(y) * FLAT + 0.006));
+    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(zipPts), 28, 0.009, 6, false), web, 0, 0, 0, bag);
+    box(0.03, 0.07, 0.014, steel, 0, i ? -0.1 : 0.7, across(i ? -0.1 : 0.7) * FLAT + 0.012, bag);
+    // webbing round it, with a buckle each, and straps to hooks on the wall
+    for (const y of [-0.55, 0.0, 0.5]) {
+      const band = add(new THREE.TorusGeometry(across(y) + 0.012, 0.022, 6, 40), web, 0, y, 0, bag); band.rotation.x = Math.PI / 2; band.scale.set(1, FLAT, 1);
+      box(0.07, 0.055, 0.018, steel, 0.0, y, across(y) * FLAT + 0.022, bag);
+      for (const s of [-1, 1]) { const len = 0.34; box(0.04, 0.012, len, web, s * (across(y) + 0.02), y, -len / 2 - 0.02, bag); can(0.025, 0.025, 0.03, gold, s * (across(y) + 0.02), y, -len - 0.04, bag).rotation.x = Math.PI / 2; }
+    }
+    // the person, or not
+    if (!i) {
+      const head = new THREE.Group(); head.position.set(0, 0.98, -0.01); head.rotation.set(-0.2, 0.25, 0.08); bag.add(head);
+      const hide = std(0xd9a47c, 0.55, 0), hair = std(0x2b1d14, 0.8, 0);
+      add(new THREE.SphereGeometry(0.125, 28, 20), hide, 0, 0, 0, head).scale.set(0.93, 1.1, 1);
+      add(new THREE.SphereGeometry(0.133, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), hair, 0, 0.012, -0.01, head).scale.set(0.95, 1.1, 1.02);
+      add(new THREE.CylinderGeometry(0.131, 0.131, 0.05, 28, 1, true), std(0x1d2d4a, 0.8, 0, { side: THREE.DoubleSide }), 0, 0.01, 0, head);   // the sleep mask's band
+      const patch = add(new THREE.SphereGeometry(0.128, 20, 10, -0.75, 1.5, 1.35, 0.38), std(0x1d2d4a, 0.8, 0), 0, 0, 0.004, head); patch.scale.set(1, 1, 1.005);
+      add(new THREE.SphereGeometry(0.018, 10, 8), hide, 0, -0.025, 0.13, head).scale.set(1, 1.3, 1.1);   // a nose
+      for (const s of [-1, 1]) add(new THREE.SphereGeometry(0.026, 10, 8), hide, s * 0.118, -0.005, 0, head).scale.set(0.5, 1.2, 0.8);   // ears
+      const neck = add(new THREE.TorusGeometry(0.135, 0.045, 10, 28, Math.PI * 1.5), std(0x4a5568, 0.9, 0), 0, 0.82, 0, bag); neck.rotation.x = Math.PI / 2; neck.rotation.z = Math.PI * 0.75; neck.scale.set(1, FLAT * 1.4, 1);   // a U-shaped neck pillow
+      // arms floated out of the armholes, loose in the zero gravity
+      const sleeve = std(0x3a5a8c, 0.85, 0), arms = [];
+      for (const s of [-1, 1]) {
+        const arm = new THREE.Group(); arm.position.set(s * 0.37, 0.52, 0.02); bag.add(arm); arms.push([arm, s]);
+        add(new THREE.CapsuleGeometry(0.05, 0.3, 6, 12), sleeve, 0, 0.17, 0, arm); const fore = new THREE.Group(); fore.position.set(0, 0.34, 0); arm.add(fore);
+        add(new THREE.CapsuleGeometry(0.043, 0.26, 6, 12), sleeve, 0, 0.14, 0, fore); add(new THREE.SphereGeometry(0.045, 12, 10), hide, 0, 0.3, 0, fore).scale.set(0.9, 1.15, 0.7);
+        arm.rotation.z = -s * 1.0; fore.rotation.z = s * 0.85; fore.userData.base = s * 0.85;
+      }
+      sleepers.push({ bag, body, head, arms });
+    } else {
+      const mask = new THREE.Group(); mask.position.set(0.12, 0.35, 0.5); cub.add(mask);   // the sleep mask has floated off
+      const m = add(new THREE.SphereGeometry(0.07, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), std(0x1d2d4a, 0.8, 0), 0, 0, 0, mask); m.scale.set(1.5, 0.5, 1); m.rotation.x = -0.4;
+      add(new THREE.TorusGeometry(0.1, 0.008, 6, 24, Math.PI), web, 0, 0.01, -0.02, mask).rotation.x = 0.4;
+      wake.push(mask);
+    }
+    // a privacy curtain on a rail, gathered to one side
+    const gather = new THREE.PlaneGeometry(0.34, 2.05, 26, 1), gp = gather.attributes.position;
+    for (let k = 0; k < gp.count; k++) gp.setZ(k, Math.sin(gp.getX(k) * 36) * 0.035);
+    gather.computeVertexNormals();
+    add(gather, std(i ? 0x5b6c8a : 0x4d6d63, 0.95, 0, { side: THREE.DoubleSide }), i ? -0.57 : 0.57, -0.02, 0.56, cub);
+    add(new THREE.CylinderGeometry(0.014, 0.014, 1.4, 8), steel, 0, 1.05, 0.56, cub).rotation.z = Math.PI / 2;
+    // a reading light and a bag-net pocket on the back, and a card from home
+    box(0.2, 0.05, 0.06, white, 0.5, 0.96, 0.12, cub); box(0.16, 0.012, 0.045, lit(0xffe2a8), 0.5, 0.934, 0.12, cub);
+    add(new THREE.PlaneGeometry(0.34, 0.3), new THREE.MeshBasicMaterial({ map: net, transparent: true, side: THREE.DoubleSide }), -0.5, -0.15, 0.09, cub);
+    box(0.34, 0.34, 0.01, std(0x2b2f3a, 0.8, 0), -0.5, -0.15, 0.085, cub);
+    const card = add(new THREE.PlaneGeometry(0.17, 0.12), new THREE.MeshBasicMaterial({ map: picture(170, 120, (g, W, H) => { const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#5fa8e8'); sky.addColorStop(1, '#bfe3ff'); g.fillStyle = sky; g.fillRect(0, 0, W, H); g.fillStyle = '#4c9a3c'; g.beginPath(); g.moveTo(0, H); g.lineTo(0, H * 0.7); g.quadraticCurveTo(W * 0.4, H * 0.5, W, H * 0.75); g.lineTo(W, H); g.fill(); g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(W * 0.78, H * 0.26, 14, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 8; g.strokeRect(0, 0, W, H); }), toneMapped: false }), 0.1, 0.55, 0.09, cub);
+    card.rotation.z = i ? 0.08 : -0.06;
   }
-  sign('SLEEP', 'bags tied to the wall', R - 0.06, 1.2, -9.5, -Math.PI / 2);
+  live.push((t) => {
+    for (const s of sleepers) {   // a slow breath, the arms drifting and the head nodding a little
+      const b = 1 + 0.014 * Math.sin(t * 1.15); s.body.scale.set(b, 1, FLAT * (1 + 0.02 * Math.sin(t * 1.15)));
+      s.head.rotation.z = 0.08 + 0.05 * Math.sin(t * 0.37); s.head.rotation.x = -0.2 + 0.03 * Math.sin(t * 0.29);
+      s.arms.forEach(([arm, side], k) => { arm.rotation.z = -side * (1.0 + 0.1 * Math.sin(t * 0.5 + k * 2)); arm.rotation.x = 0.1 * Math.sin(t * 0.43 + k); arm.children[1].rotation.z = arm.children[1].userData.base + 0.15 * Math.sin(t * 0.61 + k); });
+    }
+    wake.forEach((m) => { m.position.y = 0.35 + 0.05 * Math.sin(t * 0.7); m.position.x = 0.12 + 0.04 * Math.sin(t * 0.45); m.rotation.set(t * 0.2, t * 0.3, 0); });
+  });
+  sign('SLEEP', 'bags tied to the wall', R - 0.08, 1.36, -9.6, -Math.PI / 2, 1.1);
   for (let i = 0; i < 2; i++) {
     const suit = new THREE.Group(); suit.position.set(-R + 0.55, -0.35, -8.6 - i * 1.8); suit.rotation.y = Math.PI / 2; scene.add(suit);
     add(new THREE.CapsuleGeometry(0.34, 0.5, 8, 20), white, 0, 0.15, 0, suit); ball(0.27, white, 0, 0.88, 0, suit); ball(0.2, std(0xc99a3e, 0.08, 1), 0, 0.88, 0.12, suit);
@@ -188,7 +264,7 @@ export function createCabin(env) {
     spot('eat', 2.1, -0.4, 4.5, 'Have a meal'), spot('drink', -2.1, -0.2, 4.6, 'Get some water'),
     spot('look', 0, -2.0, 0, 'Look down at the Earth'), spot('talk', -1.2, 0.8, 1.9, 'Ask the robot'),
     spot('lab', 2.0, -0.3, -3.6, 'Run the experiment'), spot('plants', -2.1, -0.2, -4.2, 'Water the plants'),
-    spot('sleep', 2.0, -0.2, -9.5, 'Rest in a sleeping bag'), spot('suit', -2.0, -0.2, -9.5, 'Suit up for a spacewalk'),
+    spot('sleep', 2.0, -0.2, -9.6, 'Rest in a sleeping bag'), spot('suit', -2.0, -0.2, -9.5, 'Suit up for a spacewalk'),
   ];
   const facts = [
     'The real station circles the Earth about every 90 minutes, so its crew sees around 16 sunrises a day.',
@@ -199,14 +275,14 @@ export function createCabin(env) {
   let told = 0, watered = 0, grown = 0.75, doing = null, spun = 0, mouth = null, said = '', saidFor = 0, near = null;
   const at = new THREE.Vector3(), vel = new THREE.Vector3(), mid = new THREE.Vector3();
   // lean: how far he has tipped over to travel head first; heading: which way his head leads
-  const pose = { lean: 0.35, heading: 0, go: 0 }, eye = new THREE.Vector3(), follow = new THREE.Vector3(), look = new THREE.Quaternion(), down = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0, 'YXZ'));
+  const pose = { lean: 0.35, heading: 0, go: 0, rest: 0, bagTop: 0.8 }, eye = new THREE.Vector3(), follow = new THREE.Vector3(), look = new THREE.Quaternion(), down = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0, 'YXZ'));
   const say = (text, secs = 7) => { said = text; saidFor = secs; };
   return {
     scene, at, pose, things,
     // in through the hatch you docked at
-    enter(me, by = 'ship') { const end = by === 'capsule' ? 1 : -1; at.set(0, -0.9, (END - 3) * end); vel.set(0, 0, 0); me.yaw = by === 'capsule' ? 0 : Math.PI; me.pitch = -0.08; eye.set(0, 1, (END - 0.6) * end); Object.assign(pose, { lean: 0.35, heading: 0, go: 0 }); doing = near = null; saidFor = 0; },
+    enter(me, by = 'ship') { const end = by === 'capsule' ? 1 : -1; at.set(0, -0.9, (END - 3) * end); vel.set(0, 0, 0); me.yaw = by === 'capsule' ? 0 : Math.PI; me.pitch = -0.08; eye.set(0, 1, (END - 0.6) * end); Object.assign(pose, { lean: 0.35, heading: 0, go: 0, rest: 0 }); doing = near = null; saidFor = 0; },
     // back in from a spacewalk, beside the suits
-    back(me) { at.set(-1.2, -0.9, -8.4); vel.set(0, 0, 0); me.yaw = Math.PI / 2; me.pitch = -0.05; eye.set(1.6, 0.8, -8.4); Object.assign(pose, { lean: 0.12, heading: -Math.PI / 2, go: 0 }); doing = near = null; say('Back inside. The airlock is sealed and the suit is hung up again.'); },
+    back(me) { at.set(-1.2, -0.9, -8.4); vel.set(0, 0, 0); me.yaw = Math.PI / 2; me.pitch = -0.05; eye.set(1.6, 0.8, -8.4); Object.assign(pose, { lean: 0.12, heading: -Math.PI / 2, go: 0, rest: 0 }); doing = near = null; say('Back inside. The airlock is sealed and the suit is hung up again.'); },
     // the E key beside something
     use() {
       if (doing) { doing = null; say('You push off again.', 2); return true; }
@@ -243,20 +319,22 @@ export function createCabin(env) {
         if (Math.abs(at.z) > END - 1) { at.z = Math.sign(at.z) * (END - 1); vel.z = 0; }
       } else {
         doing.t += dt; vel.set(0, 0, 0);
-        const to = doing.id === 'run' ? mid.set(0, RUN.y, RUN.z) : doing.id === 'sleep' ? mid.set(R - 0.62, -1.12, -8.6) : mid.set(0, -1.7, 1.9);
+        const to = doing.id === 'run' ? mid.set(0, RUN.y, RUN.z) : doing.id === 'sleep' ? mid.set(R - 0.46, -0.5, -10.6) : mid.set(0, -1.7, 1.9);
         at.lerp(to, Math.min(1, dt * 4));
       }
       const speed = Math.hypot(vel.x, vel.y, vel.z), flat = Math.hypot(vel.x, vel.z);
       // only going forward or sideways does he stretch out head first; backing away he stays facing the way you look
       const onward = -(vel.x * s + vel.z * c), back = onward < -0.25;
-      pose.go += ((back ? 0 : Math.min(1, speed / 1.6)) - pose.go) * Math.min(1, dt * 3.5);
-      pose.lean = 0.12 + 1.3 * pose.go - (speed > 0.2 ? Math.atan2(vel.y, flat + 0.001) * 0.7 * pose.go : 0) + Math.sin(t * 0.9) * 0.04;
-      const want = flat > 0.25 && !back ? Math.atan2(vel.x, vel.z) : me.yaw + Math.PI;
+      // even the gentlest drift tips him over head first; floating still he is curled and tilted, never standing on air
+      pose.go += ((back ? 0 : Math.min(1, speed / 0.55)) - pose.go) * Math.min(1, dt * 4.5);
+      pose.rest += ((doing?.id === 'sleep' ? 1 : 0) - pose.rest) * Math.min(1, dt * 3);   // 1 when he is zipped into the bag
+      pose.lean = (0.3 + 1.12 * pose.go - (speed > 0.2 ? Math.atan2(vel.y, flat + 0.001) * 0.7 * pose.go : 0) + Math.sin(t * 0.9) * 0.04) * (1 - pose.rest);
+      const want = pose.rest > 0.05 ? -Math.PI / 2 : flat > 0.25 && !back ? Math.atan2(vel.x, vel.z) : me.yaw + Math.PI;   // asleep, he faces out into the room
       pose.heading += Math.atan2(Math.sin(want - pose.heading), Math.cos(want - pose.heading)) * Math.min(1, dt * 4);
       // the view: trailing behind him, so it never jerks
       const far = 2.9, inside = (v, m) => Math.max(-m, Math.min(m, v));
       follow.set(inside(at.x + s * far * ahead + c * 0.35, 2.7), inside(at.y + 1.9 - up * far, 2.6), inside(at.z + c * far * ahead - s * 0.35, END - 0.3));
-      if (doing?.id === 'run') follow.set(2.5, -0.6, RUN.z + 2.2); else if (doing?.id === 'sleep') follow.set(-0.6, 0.3, -7.2); else if (doing?.id === 'look') follow.set(0, -R + 0.3, 0);   // nose to the glass
+      if (doing?.id === 'run') follow.set(2.5, -0.6, RUN.z + 2.2); else if (doing?.id === 'sleep') follow.set(-0.5, 0.1, -8.5); else if (doing?.id === 'look') follow.set(0, -R + 0.3, 0);   // nose to the glass
       const wide2 = Math.hypot(follow.x, follow.y); if (wide2 > 2.9 && doing?.id !== 'look') { follow.x *= 2.9 / wide2; follow.y *= 2.9 / wide2; }   // never out through a wall
       eye.lerp(follow, 1 - Math.exp(-dt * (doing ? 3 : 9))); camera.position.copy(eye);
       camera.rotation.set(me.pitch, me.yaw, 0);
