@@ -115,6 +115,9 @@ async function start() {
     }
     #codecaption { position: fixed; z-index: 89; pointer-events: none; text-align: center; color: #ffffff; line-height: 1.15;
       font: 800 clamp(28px, 5.5vmin, 60px) 'Segoe UI', system-ui, sans-serif; text-shadow: 0 2px 4px #000000, 0 0 22px #000000, 0 0 40px #000000; }
+    #codecaption .dots { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
+    #codecaption .dots i { width: 28px; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.25); }
+    #codecaption .dots i.on { background: #ffc94d; box-shadow: 0 0 14px #ffc94d; }
     /* what the code below does, in everyday words */
     #codepanel .say { display: block; margin: 0 12px; padding: 8px 15px; background: #233044; color: #e6edf7; font: 500 0.95em 'Segoe UI', system-ui, sans-serif; }
     @media (max-aspect-ratio: 1/1) { #codepanel { right: 8px; left: 8px; width: auto; top: 52%; bottom: 8px; } }
@@ -1085,10 +1088,13 @@ async function start() {
   caption.id = 'codecaption';
   document.body.append(caption);
   let captionTimer = 0;
-  const say = (words, stays) => {
+  const say = (words, stays, done = 0, total = 0) => {
     clearTimeout(captionTimer);
     caption.textContent = words;
     if (!words) return;
+    const dots = el('div', '', 'dots');
+    for (let i = 0; i < total; i++) dots.append(el('i', '', i < done ? 'on' : ''));
+    caption.append(dots);
     const r = panel.getBoundingClientRect();
     const tall = innerHeight > innerWidth; // a phone: the words go above or below the code, not beside it
     const [left, right] = tall ? [0, innerWidth] : r.left > innerWidth - r.right ? [0, r.left] : [r.right, innerWidth];
@@ -1109,6 +1115,159 @@ async function start() {
     pre.querySelectorAll('.edit').forEach((box) => { box.style.visibility = ''; });
     make.textContent = 'build';
   };
+  // ---------- the show while a world is built ----------
+  // runs step(0..1) every frame for ms, then end(). stopping the build ends it at once
+  const effect = (ms, step, end) => {
+    const run = underway;
+    let frame = 0;
+    const started = performance.now();
+    const finish = () => { cancelAnimationFrame(frame); run.fx.delete(finish); end?.(); };
+    const tick = (time) => {
+      const t = Math.max(0, Math.min(1, (time - started) / ms));
+      step(t);
+      if (t < 1) frame = requestAnimationFrame(tick); else finish();
+    };
+    run.fx.add(finish);
+    frame = requestAnimationFrame(tick);
+  };
+  // thousands of sparks spiral in from space and land exactly where the part will be
+  const gather = (THREE, part, color, ms, then) => {
+    const from = part.geometry.attributes.position, index = part.geometry.index;
+    const corners = index ? index.count : from.count;
+    const COUNT = 5000;
+    const to = new Float32Array(COUNT * 3), far = new Float32Array(COUNT * 3), wait = new Float32Array(COUNT);
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), at = new THREE.Vector3(), out = new THREE.Vector3();
+    part.geometry.computeBoundingBox();
+    const size = part.geometry.boundingBox.getSize(new THREE.Vector3());
+    const radius = Math.max(size.x, size.y, size.z) / 2;
+    for (let i = 0; i < COUNT; i++) {
+      // a random spot on a random triangle of the part
+      const face = Math.floor(Math.random() * (corners / 3)) * 3;
+      [a, b, c].forEach((v, k) => v.fromBufferAttribute(from, index ? index.getX(face + k) : face + k));
+      let u = Math.random(), w = Math.random();
+      if (u + w > 1) { u = 1 - u; w = 1 - w; }
+      at.copy(a).addScaledVector(b.sub(a), u).addScaledVector(c.sub(a), w);
+      at.toArray(to, i * 3);
+      out.randomDirection().multiplyScalar(radius * (1.2 + Math.random() * 2.2)).add(at).toArray(far, i * 3);
+      wait[i] = Math.random();
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(to, 3));
+    geo.setAttribute('far', new THREE.BufferAttribute(far, 3));
+    geo.setAttribute('wait', new THREE.BufferAttribute(wait, 1));
+    // they swirl round the flattest side of the part: the axis of a ring, any axis of a ball
+    const axis = size.z < size.x && size.z < size.y ? 2 : 1;
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { t: { value: 0 }, color: { value: new THREE.Color(color) }, dot: { value: 3.2 * devicePixelRatio } },
+      vertexShader: `attribute vec3 far; attribute float wait; uniform float t, dot; varying float a;
+        void main() {
+          float k = clamp(t * 1.7 - wait * 0.55, 0.0, 1.0);
+          k = 1.0 - pow(1.0 - k, 3.0);
+          vec3 p = mix(far, position, k);
+          float turn = (1.0 - k) * 3.5, c = cos(turn), s = sin(turn);
+          ${axis === 1 ? 'p.xz = mat2(c, -s, s, c) * p.xz;' : 'p.xy = mat2(c, -s, s, c) * p.xy;'}
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = dot * (1.0 + (1.0 - k) * 0.8);
+          a = smoothstep(0.0, 0.15, k) * (1.0 - smoothstep(0.82, 1.0, t));
+        }`,
+      fragmentShader: `uniform vec3 color; varying float a;
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          if (d > 0.5) discard;
+          gl_FragColor = vec4(color * 1.4, a * (1.0 - d * 1.6));
+        }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    const sparks = new THREE.Points(geo, mat);
+    sparks.position.copy(part.position);
+    sparks.quaternion.copy(part.quaternion);
+    sparks.scale.copy(part.scale);
+    sparks.frustumCulled = false;
+    sparks.raycast = () => {};
+    part.parent.add(sparks);
+    let landed = false;
+    effect(ms, (t) => {
+      mat.uniforms.t.value = t;
+      if (t > 0.72 && !landed) { landed = true; then(); } // the part appears as the last sparks arrive
+    }, () => { sparks.removeFromParent(); geo.dispose(); mat.dispose(); });
+  };
+  // a glowing line sweeps up the ball: above it still the blue frame, below it the finished surface
+  const scan = (THREE, mesh, ms) => {
+    mesh.geometry.computeBoundingBox();
+    const box = mesh.geometry.boundingBox;
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { line: { value: 0 } },
+      vertexShader: `varying float h; varying vec2 st;
+        void main() {
+          h = (position.y - (${box.min.y.toFixed(5)})) / ${(box.max.y - box.min.y).toFixed(5)};
+          st = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `uniform float line; varying float h; varying vec2 st;
+        void main() {
+          float edge = 1.0 - smoothstep(0.0, 0.055, abs(h - line));
+          if (h < line && edge <= 0.0) discard;
+          vec2 g = abs(fract(st * vec2(36.0, 18.0)) - 0.5);
+          float wire = step(0.44, max(g.x, g.y));
+          vec3 col = mix(vec3(0.02, 0.05, 0.12), vec3(0.2, 0.6, 1.0), wire);
+          col = mix(col, vec3(2.2, 1.6, 0.5), edge);
+          gl_FragColor = vec4(col, h < line ? edge : 1.0);
+        }`,
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4,
+    });
+    const shell = new THREE.Mesh(mesh.geometry, mat);
+    shell.scale.setScalar(1.004);
+    shell.renderOrder = 8;
+    shell.raycast = () => {};
+    mesh.add(shell);
+    effect(ms, (t) => { mat.uniforms.line.value = -0.06 + 1.12 * t * t * (3 - 2 * t); }, () => { shell.removeFromParent(); mat.dispose(); });
+  };
+  // a ring of light bursting outwards from the world
+  const shockwave = (THREE, mesh, color, ms, reach) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    const c = canvas.getContext('2d');
+    const glow = c.createRadialGradient(128, 128, 90, 128, 128, 128);
+    glow.addColorStop(0, 'rgba(255,255,255,0)');
+    glow.addColorStop(0.75, 'rgba(255,255,255,1)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = glow;
+    c.fillRect(0, 0, 256, 256);
+    const map = new THREE.CanvasTexture(canvas);
+    const mat = new THREE.SpriteMaterial({ map, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    const wave = new THREE.Sprite(mat);
+    wave.raycast = () => {};
+    mesh.geometry.computeBoundingSphere();
+    const wide = mesh.geometry.boundingSphere.radius * 2;
+    mesh.parent.add(wave);
+    wave.position.copy(mesh.position);
+    effect(ms, (t) => {
+      wave.scale.setScalar(wide * (1 + (reach - 1) * (1 - (1 - t) ** 3)));
+      mat.opacity = 1 - t;
+    }, () => { wave.removeFromParent(); map.dispose(); mat.dispose(); });
+  };
+  // eases a value in with a little overshoot, then leaves it exactly as it was
+  const pop = (target, ms, from) => {
+    const size = target.scale.clone();
+    effect(ms, (t) => {
+      const k = 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
+      target.scale.copy(size).multiplyScalar(from + (1 - from) * k);
+    }, () => target.scale.copy(size));
+  };
+  const fadeIn = (part, ms) => {
+    const mat = part.material, opacity = mat.opacity;
+    part.visible = true;
+    effect(ms, (t) => { mat.opacity = opacity * t; }, () => { mat.opacity = opacity; });
+  };
+
+  const finale = (THREE, mesh) => {
+    const done = { fx: new Set(), over: true, restore: () => [...done.fx].forEach((finish) => finish()) };
+    underway = done;
+    shockwave(THREE, mesh, '#ffc94d', 1600, 4.5);
+    pop(mesh, 1000, 1.14);
+    effect(500, () => {}, () => { if (underway === done) shockwave(THREE, mesh, '#ffffff', 1500, 3.2); });
+    effect(2200, () => {}, () => { if (underway === done) underway = null; });
+  };
   const startBuild = async () => {
     const world = window.__solar?.api?.byId?.[shown];
     if (!world?.mesh || !cardFor('THE BALL')) return;
@@ -1122,7 +1281,9 @@ async function start() {
     const was = parts.map((o) => o.visible);
     const wire = new THREE.MeshBasicMaterial({ color: 0x3794ff, wireframe: true });
     underway = {
+      fx: new Set(),
       restore: () => {
+        [...underway.fx].forEach((finish) => finish());
         parts.forEach((o, i) => { o.visible = was[i]; });
         mesh.material = skin;
         wire.dispose();
@@ -1133,13 +1294,16 @@ async function start() {
     const cards = STEPS.map((name) => [name, boxAfter(cardFor(name))]).filter(([, box]) => box);
     seen.disconnect(); // each card falls when its turn comes
     pre.querySelectorAll('.edit').forEach((box) => { box.style.visibility = 'hidden'; });
+    const air = world.def?.atmos?.color;
     const reveal = {
-      'THE BALL': () => { mesh.material = wire; mesh.visible = true; },
-      'THE SURFACE': () => { mesh.material = skin; },
-      CLOUDS: () => { if (clouds) clouds.visible = true; },
-      ATMOSPHERE: () => { if (atmos) atmos.visible = true; },
-      RINGS: () => { if (ring) ring.visible = true; },
+      'THE BALL': () => gather(THREE, mesh, '#4aa8ff', 2600, () => { mesh.material = wire; mesh.visible = true; pop(mesh, 900, 0.86); }),
+      'THE SURFACE': () => { mesh.material = skin; scan(THREE, mesh, 2600); },
+      'PUT IT IN SPACE': () => { shockwave(THREE, mesh, '#4aa8ff', 1500, 2.6); pop(mesh, 900, 0.8); },
+      CLOUDS: () => clouds && gather(THREE, clouds, '#ffffff', 2600, () => { fadeIn(clouds, 900); glowPart(box('CLOUDS')); }),
+      ATMOSPHERE: () => atmos && gather(THREE, atmos, air ? new THREE.Color(...air) : '#8fc4ff', 2600, () => { atmos.visible = true; pop(atmos, 1100, 1.3); glowPart(box('ATMOSPHERE')); }),
+      RINGS: () => ring && gather(THREE, ring, '#ffd27a', 3000, () => { fadeIn(ring, 900); glowPart(box('RINGS')); }),
     };
+    const box = (name) => boxAfter(cardFor(name));
     const words = {
       'THE BALL': 'Make a ball',
       'THE SURFACE': world.def?.kind === 'star' ? 'Make it glow' : 'Wrap a picture on it',
@@ -1151,9 +1315,14 @@ async function start() {
     const title_ = shown.replace(/(^|-)(\w)/g, (m, gap, c) => (gap ? ' ' : '') + c.toUpperCase());
     const next = (i) => {
       if (!underway) return;
-      if (i >= cards.length) { stopBuild(); say(`${title_} is built!`, 3500); return; }
+      if (i >= cards.length) {
+        stopBuild();
+        finale(THREE, mesh);
+        say(`${title_} is built!`, 3500, cards.length, cards.length);
+        return;
+      }
       const [name, box] = cards[i];
-      say(`${i + 1}. ${words[name]}`);
+      say(`${i + 1}. ${words[name]}`, 0, i + 1, cards.length);
       box.style.visibility = '';
       let title = box;
       while (title.previousElementSibling && !title.classList.contains('h')) title = title.previousElementSibling;
@@ -1163,8 +1332,7 @@ async function start() {
       // the part appears once most of its code has landed
       underway.timer = setTimeout(() => {
         reveal[name]?.();
-        glowPart(box);
-        underway.timer = setTimeout(() => next(i + 1), 1800);
+        underway.timer = setTimeout(() => next(i + 1), 3600);
       }, lines * 110 + 900);
     };
     next(0);
@@ -1172,7 +1340,7 @@ async function start() {
   const make = el('button', 'build');
   make.title = 'Watch the world being built by its code (N). Y drops the code again';
   roll.before(make);
-  make.onclick = () => { make.blur(); if (underway) stopBuild(); else startBuild(); };
+  make.onclick = () => { make.blur(); if (underway && !underway.over) { stopBuild(); return; } stopBuild(); startBuild(); };
   new MutationObserver(() => { make.hidden = !cardFor('THE BALL'); }).observe(pre, { childList: true });
   make.hidden = !cardFor('THE BALL');
   addEventListener('keydown', (e) => {
