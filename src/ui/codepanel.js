@@ -89,9 +89,9 @@ async function start() {
     #codepanel .line:hover { background: rgba(255, 255, 255, 0.045); }
     #codepanel .line:hover::before { color: #c9d1d9; }
     /* spotlight: tap a line and everything else steps back */
-    #codepanel .line { transition: opacity 0.6s, font-size 0.5s ease-in-out, background 0.5s; }
-    #codepanel pre:has(.line.spot) .line:not(.spot) { opacity: 0.28; }
-    #codepanel .line.spot { background: rgba(55, 148, 255, 0.24); box-shadow: inset 4px 0 0 #3794ff, 0 0 18px rgba(55, 148, 255, 0.35); font-size: 1.18em; }
+    #codepanel .line { transition: opacity 0.35s, transform 0.25s ease-out, background 0.25s; }
+    #codepanel pre:has(.line.spot, .line.aim) .line:not(.spot, .aim) { opacity: 0.28; }
+    #codepanel .line.spot, #codepanel .line.aim { background: rgba(55, 148, 255, 0.24); box-shadow: inset 4px 0 0 #3794ff, 0 0 18px rgba(55, 148, 255, 0.35); transform: scale(1.04); transform-origin: left center; }
     #codepanel .h, #codepanel .file { cursor: pointer; }
     #codepanel .edit.whole .line, #codepanel .edit.zooming .line { transition: opacity 0.6s; }
     #codepanel .edit { transition: background 0.6s, box-shadow 0.6s; }
@@ -817,6 +817,7 @@ async function start() {
     return title;
   };
   const unspot = () => {
+    pre.querySelector('.line.aim')?.classList.remove('aim');
     pre.querySelector('.line.spot')?.classList.remove('spot');
     const box = pre.querySelector('.edit.whole');
     if (box) { box.classList.remove('whole'); zoomTo(box, 1, titleOf(box)); }
@@ -862,6 +863,70 @@ async function start() {
     else if (!all) line.classList.add('spot');
   });
   pre.addEventListener('input', unspot);
+
+  // the light follows the typing cursor: click a line or press the up and down arrows
+  const aim = (line) => {
+    if (line.classList.contains('aim')) return;
+    pre.querySelector('.line.aim')?.classList.remove('aim');
+    const held = pre.querySelector('.line.spot');
+    if (held && held !== line) held.classList.remove('spot');
+    line.classList.add('aim');
+  };
+  const cursorLine = () => {
+    const node = getSelection().focusNode;
+    const at = node?.nodeType === 3 ? node.parentElement : node;
+    return at && pre.contains(at) ? at.closest('.line') : null;
+  };
+  document.addEventListener('selectionchange', () => {
+    const line = cursorLine();
+    if (line && !pre.querySelector('.edit.whole')) aim(line);
+  });
+
+  // one line up or down, on into the next section, keeping the column
+  let column = null;
+  const step = (d, held) => {
+    const lines = [...pre.querySelectorAll('.line')];
+    if (!lines.length) return;
+    const view = pre.getBoundingClientRect();
+    const from = cursorLine();
+    let i = lines.indexOf(from || pre.querySelector('.line.aim'));
+    if (from && column === null) {
+      const before = document.createRange();
+      before.setStart(from, 0);
+      before.setEnd(getSelection().focusNode, getSelection().focusOffset);
+      column = before.toString().length;
+    }
+    // no cursor in the code yet: start with the first line you can see
+    i = i < 0 ? Math.max(0, lines.findIndex((l) => l.getBoundingClientRect().top >= view.top)) : Math.min(lines.length - 1, Math.max(0, i + d));
+    if (pre.querySelector('.edit.whole')) unspot();
+    stopGlide();
+    const line = lines[i];
+    const box = line.closest('.edit');
+    let offset = 0;
+    for (const l of box.querySelectorAll('.line')) { if (l === line) break; offset += l.textContent.length; }
+    box.focus({ preventScroll: true });
+    putCaret(box, offset + Math.min(column || 0, line.textContent.replace(/\n$/, '').length));
+    aim(line);
+    const r = line.getBoundingClientRect();
+    const past = r.bottom - (view.top + view.height * 0.7);
+    const before = r.top - (view.top + view.height * 0.3);
+    const by = past > 0 ? past : before < 0 ? before : 0;
+    if (by) pre.scrollBy({ top: by, behavior: held ? 'auto' : 'smooth' });
+  };
+  // any other key or a click starts a new column
+  addEventListener('keydown', (e) => { if (!['ArrowUp', 'ArrowDown'].includes(e.key)) column = null; }, true);
+  addEventListener('pointerdown', () => { column = null; }, true);
+  // the arrows also walk and change planet, so the code takes them only while you are on the panel
+  let onPanel = false;
+  addEventListener('pointerdown', (e) => { onPanel = panel.contains(e.target); }, true);
+  addEventListener('keydown', (e) => {
+    if (!['ArrowUp', 'ArrowDown'].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    if (!(onPanel || panel.matches(':hover')) || panel.classList.contains('closed')) return;
+    if (e.target.closest?.('input, textarea, select')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    step(e.key === 'ArrowDown' ? 1 : -1, e.repeat);
+  }, true);
   panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') unspot(); });
 
   // auto-scroll: glides down at reading speed until the end, or until you touch the code
