@@ -454,11 +454,23 @@ async function start() {
     const read = () => box.textContent.replace(/\n$/, '');
     let text = typed.get(key) ?? original;
     const set = (next, at) => {
+      const before = text;
       text = next;
       typed.set(key, text);
       paint(box, text);
       if (at != null) putCaret(box, at);
       onChange?.(text);
+      if (at != null) flash(before, at);
+    };
+    // a number you change lights its line up, so whoever watches sees what moved the world
+    const flash = (before, at) => {
+      const row = text.slice(0, at).split('\n').length - 1;
+      const numbers = (t) => (t.split('\n')[row]?.match(/\d+/g) || []).join();
+      if (numbers(before) === numbers(text)) return;
+      box.querySelectorAll('.line')[row]?.animate([
+        { background: 'rgba(255, 196, 0, 0.6)', boxShadow: 'inset 4px 0 0 #ffc400, 0 0 22px rgba(255, 196, 0, 0.7)' },
+        { background: 'rgba(255, 196, 0, 0)', boxShadow: 'inset 4px 0 0 rgba(255, 196, 0, 0), 0 0 22px rgba(255, 196, 0, 0)' },
+      ], { duration: 1600, easing: 'ease-in' });
     };
     const insert = (add) => {
       const [a, b] = caret(box) || [text.length, text.length];
