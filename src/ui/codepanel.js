@@ -89,7 +89,7 @@ async function start() {
     #codepanel .line:hover { background: rgba(255, 255, 255, 0.045); }
     #codepanel .line:hover::before { color: #c9d1d9; }
     /* spotlight: tap a line and everything else steps back */
-    #codepanel .line { transition: opacity 0.35s, transform 0.25s ease-out, background 0.25s; }
+    #codepanel .line { transition: opacity 0.45s ease, transform 0.35s ease-out, background 0.45s ease, box-shadow 0.45s ease; }
     #codepanel pre:has(.line.spot, .line.aim) .line:not(.spot, .aim) { opacity: 0.28; }
     #codepanel .line.spot, #codepanel .line.aim { background: rgba(55, 148, 255, 0.24); box-shadow: inset 4px 0 0 #3794ff, 0 0 18px rgba(55, 148, 255, 0.35); transform: scale(1.04); transform-origin: left center; }
     #codepanel .h, #codepanel .file { cursor: pointer; }
@@ -882,9 +882,27 @@ async function start() {
     if (line && !pre.querySelector('.edit.whole')) aim(line);
   });
 
+  // the code eases towards where the arrows are taking it, so a held key glides instead of jumping
+  let easing = 0, goal = 0;
+  const stopEase = () => { cancelAnimationFrame(easing); easing = 0; };
+  const easeTo = (top) => {
+    goal = Math.max(0, Math.min(pre.scrollHeight - pre.clientHeight, top));
+    if (easing) return; // already on the way: it now heads for the new place
+    let y = pre.scrollTop, then = performance.now();
+    const frame = (time) => {
+      y += (goal - y) * (1 - Math.exp(-Math.min(100, Math.max(0, time - then)) / 130));
+      then = time;
+      const there = Math.abs(goal - y) < 0.5;
+      pre.scrollTop = there ? goal : y;
+      easing = there ? 0 : requestAnimationFrame(frame);
+    };
+    easing = requestAnimationFrame(frame);
+  };
+  for (const type of ['wheel', 'pointerdown', 'touchstart']) pre.addEventListener(type, stopEase, { passive: true });
+
   // one line up or down, on into the next section, keeping the column
   let column = null;
-  const step = (d, held) => {
+  const step = (d) => {
     const lines = [...pre.querySelectorAll('.line')];
     if (!lines.length) return;
     const view = pre.getBoundingClientRect();
@@ -899,7 +917,7 @@ async function start() {
     // no cursor in the code yet: start with the first line you can see
     i = i < 0 ? Math.max(0, lines.findIndex((l) => l.getBoundingClientRect().top >= view.top)) : Math.min(lines.length - 1, Math.max(0, i + d));
     if (pre.querySelector('.edit.whole')) unspot();
-    stopGlide();
+    if (gliding) stopGlide(); // the auto-scroll, not the arrows' own glide
     const line = lines[i];
     const box = line.closest('.edit');
     let offset = 0;
@@ -907,11 +925,14 @@ async function start() {
     box.focus({ preventScroll: true });
     putCaret(box, offset + Math.min(column || 0, line.textContent.replace(/\n$/, '').length));
     aim(line);
+    // judge the line by where it will be once the glide arrives
     const r = line.getBoundingClientRect();
-    const past = r.bottom - (view.top + view.height * 0.7);
-    const before = r.top - (view.top + view.height * 0.3);
+    const rest = easing ? goal : pre.scrollTop;
+    const ahead = rest - pre.scrollTop;
+    const past = r.bottom - ahead - (view.top + view.height * 0.7);
+    const before = r.top - ahead - (view.top + view.height * 0.3);
     const by = past > 0 ? past : before < 0 ? before : 0;
-    if (by) pre.scrollBy({ top: by, behavior: held ? 'auto' : 'smooth' });
+    if (by) easeTo(rest + by);
   };
   // any other key or a click starts a new column
   addEventListener('keydown', (e) => { if (!['ArrowUp', 'ArrowDown'].includes(e.key)) column = null; }, true);
@@ -925,13 +946,13 @@ async function start() {
     if (e.target.closest?.('input, textarea, select')) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    step(e.key === 'ArrowDown' ? 1 : -1, e.repeat);
+    step(e.key === 'ArrowDown' ? 1 : -1);
   }, true);
   panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') unspot(); });
 
   // auto-scroll: glides down at reading speed until the end, or until you touch the code
   let gliding = 0;
-  const stopGlide = () => { cancelAnimationFrame(gliding); gliding = 0; roll.textContent = 'scroll'; };
+  const stopGlide = () => { stopEase?.(); cancelAnimationFrame(gliding); gliding = 0; roll.textContent = 'scroll'; };
   const glide = () => {
     if (gliding) { stopGlide(); return; }
     const end = () => pre.scrollHeight - pre.clientHeight;
