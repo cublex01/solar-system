@@ -790,10 +790,10 @@ async function start() {
   // tap a line to spotlight it, tap it again for its whole function, once more to let go. A heading picks the function too
   // the zoom glides instead of jumping. Only the newest one moves the scroll, so two never pull against each other
   let newest = null;
-  const zoomTo = (box, to, title, land) => {
+  const zoomTo = (box, to, anchor, land) => {
     cancelAnimationFrame(box.zoomFrame);
     const from = parseFloat(box.style.fontSize) || 1;
-    const offset = () => title.getBoundingClientRect().top - pre.getBoundingClientRect().top;
+    const offset = () => anchor.getBoundingClientRect().top - pre.getBoundingClientRect().top;
     const begin = offset();
     const finish = land ?? begin; // zooming in brings the title to the top, zooming out keeps it where it is
     const started = performance.now();
@@ -804,7 +804,7 @@ async function start() {
       const t = Math.min(1, Math.max(0, (time - started) / 1100));
       const k = t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2; // slow start, slow finish
       box.style.fontSize = from + (to - from) * k + 'em';
-      if (newest === box) pre.scrollTop += offset() - (begin + (finish - begin) * k);
+      if (newest === box && anchor.isConnected) pre.scrollTop += offset() - (begin + (finish - begin) * k);
       if (t < 1) { box.zoomFrame = requestAnimationFrame(step); return; }
       if (to === 1) box.style.fontSize = '';
       box.classList.remove('zooming');
@@ -816,11 +816,11 @@ async function start() {
     while (title.previousElementSibling && !title.classList.contains('h')) title = title.previousElementSibling;
     return title;
   };
-  const unspot = () => {
+  const unspot = (here) => {
     pre.querySelector('.line.aim')?.classList.remove('aim');
     pre.querySelector('.line.spot')?.classList.remove('spot');
     const box = pre.querySelector('.edit.whole');
-    if (box) { box.classList.remove('whole'); zoomTo(box, 1, titleOf(box)); }
+    if (box) { box.classList.remove('whole'); zoomTo(box, 1, here || titleOf(box)); }
   };
   // zoom out until the selected function fits under its title (a very long one stops at half size, to stay readable)
   const pick = (box) => {
@@ -857,12 +857,11 @@ async function start() {
     if (!line) return;
     const box = line.closest('.edit');
     const spot = line.classList.contains('spot');
-    const all = box.classList.contains('whole');
-    unspot();
+    unspot(line);
     if (spot) pick(box);
-    else if (!all) line.classList.add('spot');
+    else line.classList.add('spot');
   });
-  pre.addEventListener('input', unspot);
+  pre.addEventListener('input', () => unspot(cursorLine()));
 
   // the light follows the typing cursor: click a line or press the up and down arrows
   const aim = (line) => {
@@ -916,7 +915,6 @@ async function start() {
     }
     // no cursor in the code yet: start with the first line you can see
     i = i < 0 ? Math.max(0, lines.findIndex((l) => l.getBoundingClientRect().top >= view.top)) : Math.min(lines.length - 1, Math.max(0, i + d));
-    if (pre.querySelector('.edit.whole')) unspot();
     if (gliding) stopGlide(); // the auto-scroll, not the arrows' own glide
     const line = lines[i];
     const box = line.closest('.edit');
@@ -925,6 +923,7 @@ async function start() {
     box.focus({ preventScroll: true });
     putCaret(box, offset + Math.min(column || 0, line.textContent.replace(/\n$/, '').length));
     aim(line);
+    if (pre.querySelector('.edit.whole')) { stopEase(); unspot(line); return; }
     // judge the line by where it will be once the glide arrives
     const r = line.getBoundingClientRect();
     const rest = easing ? goal : pre.scrollTop;
