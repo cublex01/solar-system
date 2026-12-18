@@ -736,6 +736,7 @@ async function start() {
 
   function show(id) {
     shown = id;
+    lastBox = null;
     stopGlide();
     pre.textContent = '';
     pre.scrollTop = 0;
@@ -834,7 +835,52 @@ async function start() {
     if (box) { box.classList.remove('whole'); zoomTo(box, 1, here || titleOf(box)); }
   };
   // zoom out until the selected function fits under its title (a very long one stops at half size, to stay readable)
+  // choose the clouds, atmosphere or rings card and that part of the world pulses gold, so you see what the code makes
+  const PARTS = { CLOUDS: 'clouds', ATMOSPHERE: 'atmos', RINGS: 'ring' };
+  let lastBox = null;
+  const glowPart = async (box) => {
+    lastBox = box;
+    const key = Object.keys(PARTS).find((k) => titleOf(box).textContent.includes(k));
+    const part = key && window.__solar?.api?.byId?.[shown]?.[PARTS[key]];
+    if (!part || part.userData.glowing) return;
+    part.userData.glowing = true;
+    const THREE = await import('three');
+    const flat = key === 'RINGS';
+    const gold = new THREE.ShaderMaterial({
+      uniforms: { strength: { value: 0 }, fill: { value: flat ? 0.65 : 0.22 }, rim: { value: flat ? 0 : 1 } },
+      vertexShader: `varying vec3 n, v;
+        void main() {
+          vec4 at = modelViewMatrix * vec4(position, 1.0);
+          n = normalize(normalMatrix * normal); v = -at.xyz;
+          gl_Position = projectionMatrix * at;
+        }`,
+      // brightest round the edge, where a thin shell shows most
+      fragmentShader: `uniform float strength, fill, rim; varying vec3 n, v;
+        void main() {
+          float edge = pow(1.0 - abs(dot(normalize(n), normalize(v))), 1.6);
+          gl_FragColor = vec4(vec3(1.0, 0.72, 0.15) * (fill + rim * edge) * strength, 1.0);
+        }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -2,
+    });
+    const light = new THREE.Mesh(part.geometry, gold);
+    if (!flat) light.scale.setScalar(1.006);
+    light.renderOrder = 10;
+    light.raycast = () => {}; // clicks still go to the world itself
+    part.add(light);
+    const started = performance.now();
+    const beat = (time) => {
+      const t = Math.max(0, time - started) / 2400;
+      gold.uniforms.strength.value = Math.sin(t * Math.PI * 3) ** 2; // three pulses
+      if (t < 1) { requestAnimationFrame(beat); return; }
+      part.remove(light);
+      gold.dispose();
+      part.userData.glowing = false;
+    };
+    requestAnimationFrame(beat);
+  };
   const pick = (box) => {
+    glowPart(box);
     cancelAnimationFrame(box.zoomFrame);
     const now = box.style.fontSize;
     box.classList.add('whole', 'zooming');
@@ -881,6 +927,8 @@ async function start() {
     const held = pre.querySelector('.line.spot');
     if (held && held !== line) held.classList.remove('spot');
     line.classList.add('aim');
+    const box = line.closest('.edit');
+    if (box !== lastBox) glowPart(box);
   };
   const cursorLine = () => {
     const node = getSelection().focusNode;
@@ -986,6 +1034,32 @@ async function start() {
     if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
     glide();
   });
+
+  // the code falls into place: the first time a card comes into view, its lines drop in one after another
+  const drop = (box, gone = 0) => {
+    box.querySelectorAll('.line').forEach((line, i) => {
+      if (i > 40) return; // the rest are far below, out of sight
+      line.animate([{ transform: 'translateY(-48px)', opacity: 0, offset: 0 }],
+        { duration: 650, delay: i * 45 - gone, easing: 'cubic-bezier(0.3, 1.5, 0.6, 1)', fill: 'backwards' });
+    });
+  };
+  const seen = new IntersectionObserver((hits) => {
+    for (const hit of hits) {
+      if (!hit.isIntersecting) continue;
+      const box = hit.target;
+      seen.unobserve(box);
+      const began = performance.now();
+      drop(box);
+      // the neater layout can redraw the lines while they are still falling: carry on where they were
+      const redrawn = new MutationObserver(() => drop(box, performance.now() - began));
+      redrawn.observe(box, { childList: true });
+      setTimeout(() => redrawn.disconnect(), 2400);
+    }
+  }, { root: pre });
+  new MutationObserver((changes) => {
+    for (const c of changes) for (const node of c.addedNodes) if (node.classList?.contains('edit')) seen.observe(node);
+  }).observe(pre, { childList: true });
+  pre.querySelectorAll('.edit').forEach((box) => seen.observe(box));
 
   // keys typed here must not also drive the app (space pauses it, arrows change planet)
   for (const type of ['keydown', 'keyup', 'keypress']) panel.addEventListener(type, (e) => e.stopPropagation());
