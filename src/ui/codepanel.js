@@ -1116,9 +1116,12 @@ async function start() {
     make.textContent = 'build';
   };
   // ---------- the show while a world is built ----------
+  // how unhurried the build is: 1 is brisk, higher is slower
+  const pace = () => window.__buildPace ?? 1.5;
   // runs step(0..1) every frame for ms, then end(). stopping the build ends it at once
   const effect = (ms, step, end) => {
     const run = underway;
+    ms *= pace();
     let frame = 0;
     const started = performance.now();
     const finish = () => { cancelAnimationFrame(frame); run.fx.delete(finish); end?.(); };
@@ -1130,8 +1133,22 @@ async function start() {
     run.fx.add(finish);
     frame = requestAnimationFrame(tick);
   };
+  // how each world is put together, step by step: captions, spark colour and movement, how the surface is painted
+  // and how it settles into space
+  const OWN = {
+    mercury: { words: 'Smash rocks together', color: '#c9bfb2', from: 'rocks', paint: 'craters', paintWords: 'Stamp on the craters', line: '#ffb070', land: 'shake', landWords: 'Shake it into place' },
+    venus: { words: 'Spin up a thick storm', color: '#ffc560', from: 'storm', paint: 'spiral', paintWords: 'Swirl on the colours', line: '#ffe08a', land: 'whirl', landWords: 'Whirl it into orbit', air: 'storm' },
+    earth: { words: 'Raise it from below', color: '#4aa8ff', from: 'below', paint: 'tide', paintWords: 'Flood it with oceans', line: '#6dffb0', land: 'bounce', landWords: 'Drop it into space', air: 'breathe' },
+    mars: { words: 'Blow in red dust', color: '#ff6a3a', from: 'wind', paint: 'dust', paintWords: 'Sweep on the red soil', line: '#ff7b45', land: 'roll', landWords: 'Roll it into orbit', air: 'wind' },
+    jupiter: { words: 'Stack the stripes', color: '#ffd9a8', from: 'bands', paint: 'stripes', paintWords: 'Paint band by band', line: '#ffcf8f', land: 'slam', landWords: 'Slam it into place', air: 'bands', rings: 'drift' },
+    saturn: { words: 'Pull a disc into a ball', color: '#ffe39a', from: 'disc', paint: 'middle', paintWords: 'Paint from the middle', line: '#ffd45e', land: 'wobble', landWords: 'Balance it like a top', air: 'below', rings: 'draw' },
+    uranus: { words: 'Roll it in sideways', color: '#8ff4ff', from: 'side', paint: 'side', paintWords: 'Wash it in ice blue', line: '#8ff4ff', land: 'tip', landWords: 'Tip it right over', air: 'side', rings: 'side' },
+    neptune: { words: 'Let it rain down', color: '#4f7bff', from: 'rain', paint: 'drips', paintWords: 'Drip on the deep blue', line: '#7fa6ff', land: 'float', landWords: 'Float it into space', air: 'rain', rings: 'rain' },
+  };
+  const PLAIN = { words: 'Make a ball', color: '#4aa8ff', from: 'space', paint: 'up', paintWords: 'Wrap a picture on it', line: '#ffc94d', landWords: 'Put it in space' };
+
   // thousands of sparks spiral in from space and land exactly where the part will be
-  const gather = (THREE, part, color, ms, then) => {
+  const gather = (THREE, part, color, ms, then, how = 'space') => {
     const from = part.geometry.attributes.position, index = part.geometry.index;
     const corners = index ? index.count : from.count;
     const COUNT = 5000;
@@ -1140,6 +1157,24 @@ async function start() {
     part.geometry.computeBoundingBox();
     const size = part.geometry.boundingBox.getSize(new THREE.Vector3());
     const radius = Math.max(size.x, size.y, size.z) / 2;
+    const spin = new Float32Array(COUNT);
+    const rocks = Array.from({ length: 16 }, () => new THREE.Vector3().randomDirection().multiplyScalar(radius * (3 + Math.random() * 2)));
+    const any = () => Math.random() - 0.5;
+    // where a spark starts, when it sets off (0 to 1) and how far it swirls on the way
+    const START = {
+      space: () => [out.randomDirection().multiplyScalar(radius * (1.2 + Math.random() * 2.2)).add(at), Math.random(), 3.5],
+      rocks: () => { const rock = Math.floor(Math.random() * rocks.length); return [out.set(any(), any(), any()).multiplyScalar(radius * 0.35).add(rocks[rock]), rock / rocks.length, 0.4]; },
+      storm: () => [out.copy(at).multiplyScalar(2 + Math.random()), Math.random(), 11],
+      below: () => [out.set(at.x * 2.4, -radius * (2.6 + Math.random() * 2), at.z * 2.4), (at.y / radius + 1) / 2, 4],
+      wind: () => [out.set(at.x - radius * (4 + Math.random() * 3), at.y + any() * radius, at.z + any() * radius), (at.x / radius + 1) / 2, 0],
+      bands: () => { const band = Math.floor((at.y / radius + 1) * 5); return [out.set(at.x * 2.2, at.y, at.z * 2.2), band / 10, band % 2 ? 7 : -7]; },
+      disc: () => { const a = Math.atan2(at.z, at.x), r = radius * (1.8 + Math.random() * 1.6); return [out.set(Math.cos(a) * r, any() * radius * 0.08, Math.sin(a) * r), Math.random() * 0.6, 6]; },
+      side: () => { const a = Math.atan2(at.z, at.y), r = radius * (1.8 + Math.random() * 1.4); return [out.set(any() * radius * 0.1, Math.cos(a) * r, Math.sin(a) * r), Math.random() * 0.6, 6]; },
+      rain: () => [out.set(at.x, at.y + radius * (2.5 + Math.random() * 4), at.z), Math.random(), 0],
+      drift: () => [out.set(at.x + radius * (2 + Math.random()) * (at.y > 0 ? 1 : -1), at.y, at.z), Math.random() * 0.5, 2],
+      breathe: () => [out.copy(at).multiplyScalar(0.55), Math.random(), 1.5],
+      draw: () => [out.copy(at).multiplyScalar(1.7), (Math.atan2(at.y || at.z, at.x) + Math.PI) / (2 * Math.PI), 1.2],
+    };
     for (let i = 0; i < COUNT; i++) {
       // a random spot on a random triangle of the part
       const face = Math.floor(Math.random() * (corners / 3)) * 3;
@@ -1148,24 +1183,27 @@ async function start() {
       if (u + w > 1) { u = 1 - u; w = 1 - w; }
       at.copy(a).addScaledVector(b.sub(a), u).addScaledVector(c.sub(a), w);
       at.toArray(to, i * 3);
-      out.randomDirection().multiplyScalar(radius * (1.2 + Math.random() * 2.2)).add(at).toArray(far, i * 3);
-      wait[i] = Math.random();
+      const [start, when, swirl] = START[how]();
+      start.toArray(far, i * 3);
+      wait[i] = when;
+      spin[i] = swirl;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(to, 3));
     geo.setAttribute('far', new THREE.BufferAttribute(far, 3));
     geo.setAttribute('wait', new THREE.BufferAttribute(wait, 1));
+    geo.setAttribute('spin', new THREE.BufferAttribute(spin, 1));
     // they swirl round the flattest side of the part: the axis of a ring, any axis of a ball
-    const axis = size.z < size.x && size.z < size.y ? 2 : 1;
+    const axis = how === 'side' ? 0 : size.z < size.x && size.z < size.y ? 2 : 1;
     const mat = new THREE.ShaderMaterial({
-      uniforms: { t: { value: 0 }, color: { value: new THREE.Color(color) }, dot: { value: 3.2 * devicePixelRatio } },
-      vertexShader: `attribute vec3 far; attribute float wait; uniform float t, dot; varying float a;
+      uniforms: { t: { value: 0 }, color: { value: new THREE.Color(color) }, dot: { value: (how === 'rocks' ? 5.5 : how === 'rain' ? 2.6 : 3.2) * devicePixelRatio } },
+      vertexShader: `attribute vec3 far; attribute float wait, spin; uniform float t, dot; varying float a;
         void main() {
           float k = clamp(t * 1.7 - wait * 0.55, 0.0, 1.0);
           k = 1.0 - pow(1.0 - k, 3.0);
           vec3 p = mix(far, position, k);
-          float turn = (1.0 - k) * 3.5, c = cos(turn), s = sin(turn);
-          ${axis === 1 ? 'p.xz = mat2(c, -s, s, c) * p.xz;' : 'p.xy = mat2(c, -s, s, c) * p.xy;'}
+          float turn = (1.0 - k) * spin, c = cos(turn), s = sin(turn);
+          p.${['yz', 'xz', 'xy'][axis]} = mat2(c, -s, s, c) * p.${['yz', 'xz', 'xy'][axis]};
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
           gl_PointSize = dot * (1.0 + (1.0 - k) * 0.8);
           a = smoothstep(0.0, 0.15, k) * (1.0 - smoothstep(0.82, 1.0, t));
@@ -1192,25 +1230,36 @@ async function start() {
     }, () => { sparks.removeFromParent(); geo.dispose(); mat.dispose(); });
   };
   // a glowing line sweeps up the ball: above it still the blue frame, below it the finished surface
-  const scan = (THREE, mesh, ms) => {
-    mesh.geometry.computeBoundingBox();
-    const box = mesh.geometry.boundingBox;
+  const PAINT = {
+    up: 'st.y',
+    craters: 'rand(floor(st * vec2(22.0, 11.0))) * 0.9 + 0.1 * rand(floor(st * vec2(90.0, 45.0)))',
+    spiral: 'fract(st.x * 1.0 + st.y * 2.5) * 0.45 + st.y * 0.55',
+    tide: 'st.y + 0.035 * sin(st.x * 44.0) + 0.025 * sin(st.x * 17.0)',
+    dust: 'st.x * 0.8 + 0.2 * rand(floor(st * vec2(60.0, 30.0)))',
+    stripes: 'mod(floor(st.y * 10.0), 2.0) < 1.0 ? st.x : 1.0 - st.x',
+    middle: 'abs(st.y - 0.5) * 2.0',
+    side: 'st.x',
+    drips: '(1.0 - st.y) * 0.65 + 0.35 * rand(vec2(floor(st.x * 70.0), 1.0))',
+  };
+  // a glowing front crosses the ball: ahead of it still the blue frame, behind it the finished surface
+  const scan = (THREE, mesh, ms, paint = 'up', color = '#ffc94d') => {
     const mat = new THREE.ShaderMaterial({
-      uniforms: { line: { value: 0 } },
-      vertexShader: `varying float h; varying vec2 st;
+      uniforms: { line: { value: 0 }, tint: { value: new THREE.Color(color) } },
+      vertexShader: `varying vec2 st;
         void main() {
-          h = (position.y - (${box.min.y.toFixed(5)})) / ${(box.max.y - box.min.y).toFixed(5)};
           st = uv;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }`,
-      fragmentShader: `uniform float line; varying float h; varying vec2 st;
+      fragmentShader: `uniform float line; uniform vec3 tint; varying vec2 st;
+        float rand(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         void main() {
+          float h = ${PAINT[paint]};
           float edge = 1.0 - smoothstep(0.0, 0.055, abs(h - line));
           if (h < line && edge <= 0.0) discard;
           vec2 g = abs(fract(st * vec2(36.0, 18.0)) - 0.5);
           float wire = step(0.44, max(g.x, g.y));
           vec3 col = mix(vec3(0.02, 0.05, 0.12), vec3(0.2, 0.6, 1.0), wire);
-          col = mix(col, vec3(2.2, 1.6, 0.5), edge);
+          col = mix(col, tint * 2.2, edge);
           gl_FragColor = vec4(col, h < line ? edge : 1.0);
         }`,
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4,
@@ -1220,8 +1269,34 @@ async function start() {
     shell.renderOrder = 8;
     shell.raycast = () => {};
     mesh.add(shell);
-    effect(ms, (t) => { mat.uniforms.line.value = -0.06 + 1.12 * t * t * (3 - 2 * t); }, () => { shell.removeFromParent(); mat.dispose(); });
+    effect(ms, (t) => { mat.uniforms.line.value = -0.08 + 1.16 * t * t * (3 - 2 * t); }, () => { shell.removeFromParent(); mat.dispose(); });
   };
+  // how the finished ball settles into its place
+  const land = (THREE, mesh, how, color) => {
+    mesh.geometry.computeBoundingSphere();
+    const r = mesh.geometry.boundingSphere.radius;
+    const at = mesh.position.clone(), lean = mesh.rotation.z, size = mesh.scale.clone();
+    const rest = (t) => (1 - t) ** 2; // how much of the movement is left
+    const MOVES = {
+      shake: (t) => { mesh.position.x += Math.sin(t * 90) * r * 0.3 * rest(t); mesh.position.y += Math.cos(t * 70) * r * 0.2 * rest(t); },
+      whirl: (t) => { mesh.position.x += Math.cos(t * 14) * r * 1.6 * rest(t); mesh.position.z += Math.sin(t * 14) * r * 1.6 * rest(t); },
+      bounce: (t) => { mesh.position.y += Math.abs(Math.cos(t * Math.PI * 3.5)) * r * 2.2 * rest(t); },
+      roll: (t) => { mesh.position.x -= r * 4 * (1 - t) ** 3; mesh.rotation.z += 9 * (1 - t) ** 3; },
+      slam: (t) => { mesh.scale.multiplyScalar(1 + 0.9 * Math.cos(t * 16) * rest(t)); },
+      wobble: (t) => { mesh.rotation.z += Math.sin(t * 22) * 0.7 * rest(t); },
+      tip: (t) => { mesh.rotation.z -= 1.7 * rest(t) * Math.cos(t * 6); },
+      float: (t) => { mesh.position.y += Math.sin(t * 12) * r * 0.9 * rest(t); },
+    };
+    effect(2000, (t) => {
+      mesh.position.copy(at);
+      mesh.rotation.z = lean;
+      mesh.scale.copy(size);
+      MOVES[how]?.(t);
+    }, () => { mesh.position.copy(at); mesh.rotation.z = lean; mesh.scale.copy(size); });
+    shockwave(THREE, mesh, color, 1500, how === 'slam' ? 4 : 2.6);
+    if (!MOVES[how]) pop(mesh, 900, 0.8);
+  };
+
   // a ring of light bursting outwards from the world
   const shockwave = (THREE, mesh, color, ms, reach) => {
     const canvas = document.createElement('canvas');
@@ -1295,19 +1370,20 @@ async function start() {
     seen.disconnect(); // each card falls when its turn comes
     pre.querySelectorAll('.edit').forEach((box) => { box.style.visibility = 'hidden'; });
     const air = world.def?.atmos?.color;
+    const own = OWN[shown] || PLAIN;
     const reveal = {
-      'THE BALL': () => gather(THREE, mesh, '#4aa8ff', 2600, () => { mesh.material = wire; mesh.visible = true; pop(mesh, 900, 0.86); }),
-      'THE SURFACE': () => { mesh.material = skin; scan(THREE, mesh, 2600); },
-      'PUT IT IN SPACE': () => { shockwave(THREE, mesh, '#4aa8ff', 1500, 2.6); pop(mesh, 900, 0.8); },
-      CLOUDS: () => clouds && gather(THREE, clouds, '#ffffff', 2600, () => { fadeIn(clouds, 900); glowPart(box('CLOUDS')); }),
-      ATMOSPHERE: () => atmos && gather(THREE, atmos, air ? new THREE.Color(...air) : '#8fc4ff', 2600, () => { atmos.visible = true; pop(atmos, 1100, 1.3); glowPart(box('ATMOSPHERE')); }),
-      RINGS: () => ring && gather(THREE, ring, '#ffd27a', 3000, () => { fadeIn(ring, 900); glowPart(box('RINGS')); }),
+      'THE BALL': () => gather(THREE, mesh, own.color, 3000, () => { mesh.material = wire; mesh.visible = true; pop(mesh, 900, 0.86); }, own.from),
+      'THE SURFACE': () => { mesh.material = skin; scan(THREE, mesh, 2800, own.paint, own.line); },
+      'PUT IT IN SPACE': () => land(THREE, mesh, own.land, own.color),
+      CLOUDS: () => clouds && gather(THREE, clouds, '#ffffff', 2600, () => { fadeIn(clouds, 900); glowPart(box('CLOUDS')); }, 'drift'),
+      ATMOSPHERE: () => atmos && gather(THREE, atmos, air ? new THREE.Color(...air) : '#8fc4ff', 2600, () => { atmos.visible = true; pop(atmos, 1100, 1.3); glowPart(box('ATMOSPHERE')); }, own.air || 'breathe'),
+      RINGS: () => ring && gather(THREE, ring, '#ffd27a', 3200, () => { fadeIn(ring, 900); glowPart(box('RINGS')); }, own.rings || 'draw'),
     };
     const box = (name) => boxAfter(cardFor(name));
     const words = {
-      'THE BALL': 'Make a ball',
-      'THE SURFACE': world.def?.kind === 'star' ? 'Make it glow' : 'Wrap a picture on it',
-      'PUT IT IN SPACE': 'Put it in space',
+      'THE BALL': (OWN[shown] || PLAIN).words,
+      'THE SURFACE': world.def?.kind === 'star' ? 'Make it glow' : (OWN[shown] || PLAIN).paintWords,
+      'PUT IT IN SPACE': (OWN[shown] || PLAIN).landWords,
       CLOUDS: 'Add clouds',
       ATMOSPHERE: 'Add air',
       RINGS: 'Add rings',
@@ -1332,8 +1408,8 @@ async function start() {
       // the part appears once most of its code has landed
       underway.timer = setTimeout(() => {
         reveal[name]?.();
-        underway.timer = setTimeout(() => next(i + 1), 3600);
-      }, lines * 110 + 900);
+        underway.timer = setTimeout(() => next(i + 1), 3600 * pace());
+      }, (lines * 110 + 900) * Math.min(1, pace()));
     };
     next(0);
   };
