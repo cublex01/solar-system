@@ -521,7 +521,7 @@ async function start() {
     const [, number, words] = name.match(/^(?:(\d+)\. )?(.*)$/);
     if (number) heading.append(el('span', number, 'num'));
     heading.append(words);
-    pre.append(heading, el('span', `${file}  ·  line ${part.line}`, 'file'));
+    pre.append(heading);
     if (note) pre.append(el('span', 'Change a number and watch the planet', 'note'));
     if (say) pre.append(el('span', say, 'say'));
     const id = shown;
