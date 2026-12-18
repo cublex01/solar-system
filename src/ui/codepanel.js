@@ -19,8 +19,11 @@ async function start() {
     'powers-of-ten', 'life-of-a-star', 'exoplanets'].map((n) => `src/origins/scenes/${n}.js`);
   const scenes = await Promise.all(sceneFiles.map(read));
   // the other screens of the app
-  const [ui, sky, chamber, building, machine] = await Promise.all(
-    ['ui', 'planetarium', 'timechamber', 'building', 'timemachine'].map((n) => read(`src/ui/${n}.js`)));
+  const UI_FILES = ['ui', 'planetarium', 'timechamber', 'building', 'timemachine', 'car', 'buggy', 'chase', 'journey', 'vault',
+    'moonrace', 'landing', 'security', 'player', 'photo', 'range', 'gear', 'handover', 'race', 'moon', 'studio', 'wormhole',
+    'rocket', 'station', 'capsule', 'ship', 'parking'];
+  const U = Object.fromEntries(await Promise.all(UI_FILES.map(async (n) => [n, await read(`src/ui/${n}.js`)])));
+  const { ui, planetarium: sky, timechamber: chamber, building, timemachine: machine } = U;
 
   const css = document.createElement('style');
   css.textContent = `
@@ -61,6 +64,39 @@ async function start() {
     #codepanel .b0 { color: #ffd700; }
     #codepanel .b1 { color: #da70d6; }
     #codepanel .b2 { color: #179fff; }
+    /* the look: an editor window */
+    #codepanel { border-color: #3a3d45; border-radius: 14px; font-family: 'Cascadia Code', 'Cascadia Mono', Consolas, monospace;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0, 0, 0, 0.4); }
+    #codepanel header { gap: 6px; padding: 10px 12px 10px 16px; background: linear-gradient(#23252b, #1b1c21); border-bottom: 1px solid #33363f; }
+    #codepanel b { display: flex; align-items: center; gap: 10px; font: 600 1.05em 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.02em; }
+    #codepanel b::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #3fb950; box-shadow: 0 0 10px #3fb950; }
+    #codepanel button { background: transparent; color: #aeb4c0; border: 1px solid #3a3d45; border-radius: 7px; padding: 3px 10px;
+      font: 0.85em 'Segoe UI', system-ui, sans-serif; transition: background 0.15s, color 0.15s; }
+    #codepanel button:hover { background: #2f333c; color: #ffffff; }
+    #codepanel pre { padding: 4px 0 30px; background: #1e1f24; scrollbar-width: thin; scrollbar-color: #4a4e59 transparent; font-family: inherit; }
+    #codepanel .h { display: flex; align-items: center; gap: 10px; margin: 16px 12px 0; padding: 8px 12px; background: #282b33;
+      border-radius: 9px 9px 0 0; border-left: 3px solid #3794ff; font: 600 0.9em 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.06em; }
+    #codepanel .num { flex: none; min-width: 1.7em; height: 1.7em; border-radius: 50%; background: #3794ff; color: #ffffff;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 0.9em; }
+    #codepanel .file { display: block; margin: 0 12px; padding: 5px 15px 6px; background: #282b33; color: #b4bccb;
+      border-bottom: 1px solid #373b45; font: 0.95em 'Segoe UI', system-ui, sans-serif; }
+    #codepanel .note { display: block; margin: 0 12px; padding: 4px 15px; background: #2b3326; color: #a9d18e; font: 0.76em 'Segoe UI', system-ui, sans-serif; }
+    #codepanel .edit { margin: 0 12px; padding: 8px 8px 10px 0; background: #17181c; border-left: 0; border-radius: 0 0 9px 9px; counter-reset: line; line-height: 1.6; }
+    #codepanel .edit:focus { background: #14151a; box-shadow: inset 0 0 0 1px #3794ff; }
+    /* one row per line: its number on the left, and a long line wraps under its own indent */
+    #codepanel .line { display: block; position: relative; counter-increment: line; padding-left: calc(3.6em + var(--indent, 0) * 1ch); text-indent: calc(var(--indent, 0) * -1ch); }
+    #codepanel .line::before { content: counter(line); position: absolute; left: 0; width: 2.9em; text-align: right; text-indent: 0; color: #5a606e; user-select: none; }
+    #codepanel .line:hover { background: rgba(255, 255, 255, 0.045); }
+    #codepanel .line:hover::before { color: #c9d1d9; }
+    /* spotlight: tap a line and everything else steps back */
+    #codepanel .line { transition: opacity 0.6s, font-size 0.5s ease-in-out, background 0.5s; }
+    #codepanel pre:has(.line.spot) .line:not(.spot) { opacity: 0.28; }
+    #codepanel .line.spot { background: rgba(55, 148, 255, 0.24); box-shadow: inset 4px 0 0 #3794ff, 0 0 18px rgba(55, 148, 255, 0.35); font-size: 1.18em; }
+    #codepanel .h, #codepanel .file { cursor: pointer; }
+    #codepanel .edit.whole .line, #codepanel .edit.zooming .line { transition: opacity 0.6s; }
+    #codepanel .edit { transition: background 0.6s, box-shadow 0.6s; }
+    #codepanel pre:has(.edit.whole) .edit:not(.whole) .line { opacity: 0.28; }
+    #codepanel .edit.whole { background: rgba(55, 148, 255, 0.13); box-shadow: inset 4px 0 0 #3794ff, 0 0 18px rgba(55, 148, 255, 0.35); }
     @media (max-aspect-ratio: 1/1) { #codepanel { right: 8px; left: 8px; width: auto; top: 52%; bottom: 8px; } }
   `;
   document.head.append(css);
@@ -83,7 +119,9 @@ async function start() {
   const clean = el('button', 'clean');
   clean.title = 'Hide all buttons (press X to bring them back)';
   const pre = el('pre');
-  head.append(title, smaller, bigger, reset, clean, hide);
+  const roll = el('button', 'scroll');
+  roll.title = 'Glide down through the code (press P to start or stop)';
+  head.append(title, smaller, bigger, roll, reset, clean, hide);
   panel.append(head, pre);
   document.body.append(panel);
 
@@ -185,6 +223,9 @@ async function start() {
     const a = lines.findIndex((l) => l.includes(from));
     if (a < 0) return null;
     const indent = lines[a].match(/^ */)[0];
+    // a function written on one line
+    const one = lines[a];
+    if (/[}\])]\s*[;,]?\s*$/.test(one) && one.split('{').length === one.split('}').length) return { line: a + 1, code: dedent([one]) };
     let b = a + 1;
     while (b < lines.length && !lines[b].startsWith(indent + '}')) b++;
     const code = dedent(lines.slice(a, b));
@@ -251,7 +292,10 @@ async function start() {
     if (/\bconst\s+([\w$]+\s*=[^,;]*,\s*)?$/.test(before) || /^[A-Z_]{2,}$/.test(name)) return 'constant';
     return 'variable';
   };
-  const colour = (target, line) => {
+  const colour = (box, line) => {
+    const target = el('span', '', 'line');
+    target.style.setProperty('--indent', line.length - line.trimStart().length);
+    box.append(target);
     let last = 0;
     for (const m of line.matchAll(TOKENS)) {
       const [text, comment, string, number, name, bracket] = m;
@@ -370,7 +414,7 @@ async function start() {
     const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
     let node;
     while ((node = walker.nextNode())) {
-      if (at <= node.length) { getSelection().collapse(node, at); return; }
+      if (at < node.length || (at === node.length && !node.data.endsWith('\n'))) { getSelection().collapse(node, at); return; }
       at -= node.length;
     }
   };
@@ -432,7 +476,12 @@ async function start() {
     const isNumbers = file.startsWith('src/data/');
     // only balls (planets, moons and stars) can be changed live
     const note = isNumbers && window.__solar?.api?.byId?.[shown]?.mesh ? '// change a number and watch the planet\n' : '';
-    pre.append(el('span', name, 'h'), el('span', `// ${file}, line ${part.line}\n${note}`, 'comment'));
+    const heading = el('span', '', 'h');
+    const [, number, words] = name.match(/^(?:(\d+)\. )?(.*)$/);
+    if (number) heading.append(el('span', number, 'num'));
+    heading.append(words);
+    pre.append(heading, el('span', `${file}  ·  line ${part.line}`, 'file'));
+    if (note) pre.append(el('span', 'Change a number and watch the planet', 'note'));
     const id = shown;
     const box = editor(`${id}|${name}`, part.code.join('\n'), isNumbers ? (text) => live(id, text) : null);
     pre.append(box);
@@ -453,6 +502,7 @@ async function start() {
     if (def.clouds) section(`${n++}. CLOUDS`, MAIN, cut('if (def.clouds) {', 'b.tilt.add(b.clouds);', '}'));
     if (def.atmos) section(`${n++}. ATMOSPHERE`, MAIN, cut('if (def.atmos) {', 'b.holder.add(b.atmos);', '}'));
     if (def.rings) section(`${n++}. RINGS`, MAIN, cut('if (def.rings) {', 'b.tilt.add(b.ring);', '}'));
+    section('THE WHOLE FUNCTION', MAIN, whole(main, 'function build(def, parent) {'));
     return n;
   };
 
@@ -516,7 +566,6 @@ async function start() {
   // ---------- the other screens ----------
   // name: when it is on screen, its title, and [heading, file, lines, function] for each part
   const SCREENS = {
-    walk: ['.walk:not(.hidden)', 'THE LAB BUILDING', [['HOW THE BUILDING IS BUILT', 'building', building, 'function build() {']]],
     chamber: ['#chamber:not(.hidden)', 'THE TIME MACHINE ROOM', [['HOW THE ROOM IS BUILT', 'timechamber', chamber, 'function build() {'], ['PULLING THE LEVER', 'timechamber', chamber, 'function fire(k) {']]],
     sky: ['#planetarium:not(.hidden)', 'THE PLANETARIUM', [['WHERE A PLANET IS IN YOUR SKY', 'planetarium', sky, 'function horiz('], ['DRAWING THE SKY', 'planetarium', sky, 'function frame(now) {']]],
     compare: ['#modal:not(.hidden)', 'COMPARE WORLDS', [['COMPARING TWO WORLDS', 'ui', ui, 'function renderCompare(']], 'Compare worlds'],
@@ -546,7 +595,94 @@ async function start() {
       }
       return 'screen:' + key + (key === 'surface' ? '/' + document.getElementById('hudName').textContent : '');
     }
+    // inside the secret lab: whatever you are doing or standing at right now
+    if (document.querySelector('.walk:not(.hidden)')) {
+      const { doing, phase } = window.__solar?.api?.building?.live?.() || {};
+      // the flight to space has its own part for each stage
+      const stage = doing === 'journey' ? Object.entries(FLIGHT).find(([, [phases]]) => phases.includes(phase))?.[0] : null;
+      return 'lab:' + (doing || 'person') + (stage ? '/' + stage : '');
+    }
     return null;
+  };
+
+  // ---------- the secret lab: the code of whatever you are doing, or of you when you are doing nothing ----------
+  // each part: [heading, file, function to show] or [heading, file, [from, to, closing line]]
+  const CAR = ['THE DRIVING', 'car', 'function drive() {'];
+  const ACT = {
+    person: ['YOU, THE PERSON', [
+      ['HOW YOUR BODY MOVES, EVERY FRAME', 'player', 'update(dt, t, x, z, dx, dz, face, holding'],
+      ['HOW YOU WALK AROUND', 'building', ['if (keys.KeyW || keys.ArrowUp) fz -= 1', 'else if (ok(me.x, nz)) me.z = nz;']],
+      ['WHAT PRESSING E DOES HERE', 'building', 'function interact() {'],
+      ['WAVING AND DANCING', 'player', 'emote(name, h) {']]],
+    studio: ['CHOOSING WHO TO BE', [['THE DRESSING ROOM', 'studio', 'export function createStudio(']]],
+    jail: ['IN THE DETENTION CELL', [['THE CELL', 'security', 'export function createPrison('], ['THE GUARD', 'building', 'function askGuard() {']]],
+    alarm: ['THE ALARM', [['THE SIREN', 'security', 'export function siren('], ['THE ZAPPER', 'security', 'export function createZap(']]],
+    timewarp: ['TRAVELLING IN TIME', [['STARTING THE WARP', 'building', 'function startWarp(act) {'], ['THE WARP, EVERY FRAME', 'building', 'function warping(dt) {']]],
+    console: ['THE TIME MACHINE CONSOLE', [['DRAWING THE CONSOLE', 'building', 'function drawConsole() {'],
+      ['THE BUTTONS', 'building', ["consoleEl.addEventListener('click'", "if ('room' in d)", '});']]]],
+    wormhole: ['BEING DRAWN INTO THE WORMHOLE', [['THE PULL', 'building', 'function drawn(dt, gate, g, across, free, act, open) {'],
+      ['THE WORMHOLE GATE', 'wormhole', 'export function createWormholeGate('], ['COMING OUT AGAIN', 'building', 'function settle() {']]],
+    car: ['DRIVING THE CAR', [CAR, ['EVERY FRAME', 'car', 'function update(dt, clock, me, input) {'], ['ENGINE SOUND', 'car', 'function sound(dt, throttle) {'],
+      ['GETTING IN AND OUT', 'car', 'function enter(me) {'], ['GETTING OUT', 'car', 'function leave(me) {']]],
+    chase: ['THE POLICE CHASE', [['STARTING IT', 'chase', 'function begin() {'], ['THE THIEF RUNS', 'chase', 'function flee(dt) {'],
+      ['WIN OR LOSE', 'chase', 'function finish(won) {'], CAR]],
+    race: ['THE RACE', [['STARTING IT', 'race', 'function begin() {'], ['THE FINISH', 'race', 'function finish() {'], CAR]],
+    carnear: ['GETTING IN THE CAR', [['THE F KEY', 'building', 'function carKey() {'], ['GETTING IN', 'car', 'function enter(me) {'], ['THE CAR PARK', 'parking', 'export function createParking(']]],
+    moonrace: ['THE MOON BUGGY RACE', [['STARTING IT', 'moonrace', 'function begin(buggy) {'], ['THE FINISH', 'moonrace', 'function finish() {'], ['DRIVING', 'buggy', 'function drive(dt, input, out) {']]],
+    buggy: ['DRIVING THE MOON BUGGY', [['DRIVING', 'buggy', 'function drive(dt, input, out) {'], ['THE JETS', 'buggy', 'function hop() {'], ['THE LIGHTS', 'buggy', 'function lights(on) {'],
+      ['GETTING OFF', 'buggy', 'function leave() {']]],
+    buggynear: ['THE MOON BUGGY', [['GETTING ON', 'buggy', 'function enter(me) {'], ['HOW IT IS BUILT', 'buggy', 'function build() {']]],
+    landing: ['LANDING THE SHIP ON THE MOON', [['EVERY FRAME', 'landing', 'step(dt, t, thrust, camera, pilot) {'], ['THE E KEY', 'landing', 'press() {'],
+      ['THE WHOLE LANDING', 'landing', 'export function createLanding(moon) {']]],
+    camera: ['THE CAMERA', [['TAKING A PHOTO', 'photo', 'export function createPhoto(']]],
+    handover: ['HANDING OVER THE KEY', [['THE HANDOVER', 'handover', 'export function createHandover(']]],
+    officer: ['TALKING TO THE OFFICER', [['WHAT HE SAYS', 'building', 'function drawTalk() {'], ['STARTING TO TALK', 'building', 'function openTalk() {'], ['THE KEY HANDOVER', 'handover', 'export function createHandover(']]],
+    range: ['THE SHOOTING RANGE', [['FIRING', 'building', 'function shoot(dt) {'], ['THE RANGE AND ITS TARGETS', 'range', 'export function createRange(']]],
+    gear: ['THE FIELD GEAR', [['USING AN ITEM', 'building', 'function useGear(item) {'], ['THE GEAR TABLE', 'gear', 'export function createGear(']]],
+    moongate: ['THE MOON GATE', [['GOING THROUGH TO THE MOON', 'building', 'function toMoon() {'], ['BEING DRAWN IN', 'building', 'function drawn(dt, gate, g, across, free, act, open) {'],
+      ['THE GATE ITSELF', 'moon', 'export function createGate(']]],
+    deck: ['THE SHIP ON THE LAB DECK', [['TRYING TO TAKE OFF', 'building', 'function liftOff() {'], ['THE JOURNEY', 'journey', 'press(me) {']]],
+    lift: ['THE LIFT TO THE ROCKET', [['BOARDING THE ROCKET', 'building', 'function boardRocket() {'], ['THE ROCKET AND ITS PAD', 'rocket', 'export function createRocketSite(']]],
+    bin: ['HANDING THINGS IN', [['THE CRYSTAL', 'building', 'function handIn() {'], ['YOUR WEAPONS', 'building', 'function handInWeapons() {']]],
+    crystal: ['THE CRYSTAL', [['PICKING IT UP', 'building', 'function pickUp() {'], ['HANDING IT IN', 'building', 'function handIn() {'], ['THE SCANNER', 'security', 'export function createCheckpoint(']]],
+    gate: ['THE ACCESS GATE', [['THE GATE OPENING', 'building', ['const through = !!accessKey', 'for (const { g, sx } of gate.leaves)']], ['TALKING TO THE OFFICER', 'building', 'function openTalk() {'],
+      ['THE SCANNER', 'security', 'export function createCheckpoint(']]],
+    vault: ['THE WORMHOLE VAULT DOOR', [['THE DOOR AND THE SCANNER, EVERY FRAME', 'vault', 'update(dt, t, me, { walking, carrying }) {'],
+      ['HOW THE DOOR IS BUILT', 'vault', ['// ----- the blast door', "write('RESTRICTED', '#ff5a5a');"]],
+      ['THE ENERGY DOME', 'vault', ['// ----- the energy dome', 'const glow = new THREE.PointLight']]]],
+    labdoor: ['THE SLIDING DOOR', [['OPENING FOR PEOPLE', 'building', ['// doors slide open for people', 'doorR.position.x']]]],
+    switch: ['THE LIGHT SWITCH', [['WHAT E DOES HERE', 'building', 'function interact() {']]],
+    machine: ['THE TIME MACHINE', [['USING IT', 'building', 'function interact() {'], ['ITS CONSOLE', 'building', 'function drawConsole() {'], ['STARTING THE WARP', 'building', 'function startWarp(act) {']]],
+  };
+  // the journey to space has a part for each stage of the flight
+  const FLIGHT = {
+    rocket: [['lift', 'cross', 'count', 'ascent', 'stage'], ['THE ROCKET', 'rocket', 'export function createRocketSite(']],
+    cabin: [['transfer', 'dock', 'aboard', 'walk'], ['FLOATING WEIGHTLESS IN THE STATION', 'station', 'step(dt, t, me, fx, fz, camera, fy = 0) {']],
+    capsule: [['arrive', 'burn', 'entry', 'drogue', 'mains', 'touch', 'hatch'], ['THE CAPSULE COMING HOME', 'capsule', 'export function']],
+  };
+  const showLab = (key) => {
+    let stage;
+    [key, stage] = key.split('/');
+    const [kind, extra] = key.split(':');
+    const MOON_THINGS = { radio: ['THE RADIO', 'function radio(dt, t) {'], run: ['RUNNING THE SHIP', 'function runner(dt, boost) {'] };
+    let [name, parts] = ACT[key] || ACT.person;
+    if (key === 'journey') {
+      name = 'FLYING TO SPACE AND BACK';
+      parts = [['THE FLIGHT, EVERY FRAME', 'journey', 'step(dt, t, me, input, camera, pilot) {'], ['THE E KEY', 'journey', 'press(me) {'], ...(stage ? [FLIGHT[stage][1]] : [])];
+    } else if (kind === 'moon') {
+      const [label, anchor] = MOON_THINGS[extra] || [extra.toUpperCase(), 'near(me, yy) {'];
+      name = 'ON THE MOON: ' + label;
+      parts = [['THE SHIP, EVERY FRAME', 'ship', anchor], ['WHAT E DOES', 'building', 'function interact() {'], ['WALKING ON THE MOON', 'moon', 'step(dt, me, { fx, fz, run, jump }) {']];
+    }
+    title.textContent = `You are: ${name}`;
+    let n = 1;
+    for (const [heading, file, spot] of parts) {
+      const lines = U[file];
+      if (!lines) continue;
+      const code = Array.isArray(spot) ? cut(spot[0], spot[1], spot[2] || '', lines) : whole(lines, spot);
+      section(heading ? `${n++}. ${heading}` : '', `src/ui/${file}.js`, code);
+    }
+    if (!pre.firstChild) pre.append('No code to show for this one.');
   };
   const showScreen = (key) => {
     const [name, world] = key.split('/');
@@ -558,12 +694,14 @@ async function start() {
 
   function show(id) {
     shown = id;
+    stopGlide();
     pre.textContent = '';
     pre.scrollTop = 0;
     title.textContent = id ? `You are on: ${id.toUpperCase()}` : 'Overview';
     if (id.startsWith('visit:')) { showPlace(id.slice(6)); return; }
     if (id.startsWith('story:')) { showStory(id.slice(6)); return; }
     if (id.startsWith('screen:')) { showScreen(id.slice(7)); return; }
+    if (id.startsWith('lab:')) { showLab(id.slice(4)); return; }
     if (!id) {
       section('HOW EVERY PLANET MOVES', MAIN, cut('function solveKepler(M, e) {', 'const meanAnomaly ='));
       return;
@@ -610,6 +748,110 @@ async function start() {
     }
     show(shown);
   };
+  // tap a line to spotlight it, tap it again for its whole function, once more to let go. A heading picks the function too
+  // the zoom glides instead of jumping. Only the newest one moves the scroll, so two never pull against each other
+  let newest = null;
+  const zoomTo = (box, to, title, land) => {
+    cancelAnimationFrame(box.zoomFrame);
+    const from = parseFloat(box.style.fontSize) || 1;
+    const offset = () => title.getBoundingClientRect().top - pre.getBoundingClientRect().top;
+    const begin = offset();
+    const finish = land ?? begin; // zooming in brings the title to the top, zooming out keeps it where it is
+    const started = performance.now();
+    newest = box;
+    box.classList.add('zooming');
+    const step = (time) => {
+      if (!box.isConnected) return;
+      const t = Math.min(1, Math.max(0, (time - started) / 1100));
+      const k = t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2; // slow start, slow finish
+      box.style.fontSize = from + (to - from) * k + 'em';
+      if (newest === box) pre.scrollTop += offset() - (begin + (finish - begin) * k);
+      if (t < 1) { box.zoomFrame = requestAnimationFrame(step); return; }
+      if (to === 1) box.style.fontSize = '';
+      box.classList.remove('zooming');
+    };
+    box.zoomFrame = requestAnimationFrame(step);
+  };
+  const titleOf = (box) => {
+    let title = box;
+    while (title.previousElementSibling && !title.classList.contains('h')) title = title.previousElementSibling;
+    return title;
+  };
+  const unspot = () => {
+    pre.querySelector('.line.spot')?.classList.remove('spot');
+    const box = pre.querySelector('.edit.whole');
+    if (box) { box.classList.remove('whole'); zoomTo(box, 1, titleOf(box)); }
+  };
+  // zoom out until the selected function fits under its title (a very long one stops at half size, to stay readable)
+  const pick = (box) => {
+    cancelAnimationFrame(box.zoomFrame);
+    const now = box.style.fontSize;
+    box.classList.add('whole', 'zooming');
+    const title = titleOf(box);
+    // try sizes without showing them, to know where the zoom has to end
+    box.style.fontSize = '';
+    const above = () => box.getBoundingClientRect().top - title.getBoundingClientRect().top;
+    let zoom = 1;
+    for (let i = 0; i < 6; i++) {
+      const room = pre.clientHeight - above() - 12;
+      const tall = box.getBoundingClientRect().height;
+      if (tall <= room || zoom <= 0.5) break;
+      zoom = Math.max(0.5, zoom * Math.max(0.7, room / tall));
+      box.style.fontSize = zoom + 'em';
+    }
+    box.style.fontSize = now;
+    zoomTo(box, zoom, title, 4);
+  };
+  pre.addEventListener('click', (e) => {
+    if (!getSelection().isCollapsed) return; // selecting text is not a tap
+    const heading = e.target.closest('.h, .file');
+    if (heading) {
+      let box = heading;
+      while (box && !box.classList.contains('edit')) box = box.nextElementSibling;
+      const was = box?.classList.contains('whole');
+      unspot();
+      if (box && !was) pick(box);
+      return;
+    }
+    const line = e.target.closest('.line');
+    if (!line) return;
+    const box = line.closest('.edit');
+    const spot = line.classList.contains('spot');
+    const all = box.classList.contains('whole');
+    unspot();
+    if (spot) pick(box);
+    else if (!all) line.classList.add('spot');
+  });
+  pre.addEventListener('input', unspot);
+  panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') unspot(); });
+
+  // auto-scroll: glides down at reading speed until the end, or until you touch the code
+  let gliding = 0;
+  const stopGlide = () => { cancelAnimationFrame(gliding); gliding = 0; roll.textContent = 'scroll'; };
+  const glide = () => {
+    if (gliding) { stopGlide(); return; }
+    const end = () => pre.scrollHeight - pre.clientHeight;
+    if (pre.scrollTop >= end() - 1) pre.scrollTop = 0; // at the bottom already: start again
+    let y = pre.scrollTop, then = performance.now();
+    const step = (time) => {
+      y += (Math.min(100, Math.max(0, time - then)) / 1000) * size * 2.2; // about a line and a half a second
+      then = time;
+      pre.scrollTop = y;
+      if (y < end()) gliding = requestAnimationFrame(step);
+      else stopGlide();
+    };
+    roll.textContent = 'stop';
+    gliding = requestAnimationFrame(step);
+  };
+  roll.onclick = () => { roll.blur(); glide(); };
+  for (const type of ['wheel', 'pointerdown', 'touchstart']) pre.addEventListener(type, () => gliding && stopGlide(), { passive: true });
+  // P works in clean mode too, where the buttons are gone
+  addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() !== 'p' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    glide();
+  });
+
   // keys typed here must not also drive the app (space pauses it, arrows change planet)
   for (const type of ['keydown', 'keyup', 'keypress']) panel.addEventListener(type, (e) => e.stopPropagation());
 

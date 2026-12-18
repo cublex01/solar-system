@@ -1771,5 +1771,52 @@ export function createBuilding(M) {   // M: the time machine's own controls (jum
   }
   function close() { chase?.cancel(); car?.silence(); race.cancel(); if (running) resume.save(); resume.hide(); arrow.hide(); opening = false; clearInterval(loadTimer); loadEl.classList.add('hidden'); photo.close(); photo.hidePrint(); running = false; trigger = button = jumpBtn = false; closeConsole(); closeTalk(); warp = -1; warpAct = null; flashEl.style.opacity = '0'; powered = false; pw = 0; if (camera) { camera.fov = 72; camera.updateProjectionMatrix(); } root.classList.add('hidden'); upright(); if (document.exitPointerLock) document.exitPointerLock(); for (const k in keys) keys[k] = false; stick = look = null; }
   document.addEventListener('timemachine:jump', () => { if (running) close(); });
-  return { open, close, isOpen: () => running, me, car: () => car, chase: () => chase, journey: () => journey, range: () => range, moon: () => (onMoon ? moon : null), landing: () => (onMoon && landing ? landing.state : null), camera: () => camera, player: () => player, state: () => ({ talking, hand: !!handover?.active, carrying, alarm, jail, wake, accessKey, third, camD, gear: gear ? [...gear.have] : [], raised, don: don ? don.t : null, stow: stow ? stow.t : null, sounds: { ...sfx.played }, muted: sfx.muted }) };   // me, state: for tests
+  // what you are doing or standing at right now, in the order the game itself gives them priority. Read only: the filming code panel (codepanel.js) follows it
+  function doing() {
+    if (!running) return null;
+    if (picking || inStudio) return 'studio';
+    if (jail >= 0) return 'jail';
+    if (alarm >= 0) return 'alarm';
+    if (warp >= 0) return 'timewarp';
+    if (suck) return 'wormhole';
+    if (consoleOpen) return 'console';
+    if (chase?.active) return 'chase';
+    if (race.active) return 'race';
+    if (car?.busy) return 'car';
+    if (moonRace?.active) return 'moonrace';
+    if (buggy?.busy) return 'buggy';
+    if (landing?.state.active) return 'landing';
+    if (journey?.state.active) return 'journey';
+    if (photo.state.on) return 'camera';
+    if (handover?.active) return 'handover';
+    if (talking) return 'officer';
+    if (atRange && raised) return 'range';
+    if (stow || don) return 'gear';
+    if (onMoon) {
+      const thing = moon.ship.near(me, moon.you.y);
+      if (thing) return 'moon:' + thing.id;
+      if (moon.nearGate(me)) return 'moongate';
+      if (buggy?.near(me.x, me.z, moon.you.y)) return 'buggynear';
+      return 'person';
+    }
+    if (nearMoonGate()) return 'moongate';
+    if (journey?.walk.atDeck(me, deck)) return 'deck';
+    if (journey?.walk.atLift(me)) return 'lift';
+    if (nearBin() || nearBinArmed()) return 'bin';
+    const pick = player && reachFor();
+    if (pick?.gear) return 'gear';
+    if (pick?.crystal) return 'crystal';
+    if (nearOfficer()) return 'officer';
+    if (nearGate()) return 'gate';
+    if (vault && (vault.within(me.x, me.z) || vault.open > 0.02 || Math.hypot(me.x - vault.door[0], me.z - vault.door[1]) < 3)) return 'vault';
+    if (nearSwitch()) return 'switch';
+    if (nearMachine()) return 'machine';
+    if (carRight()) return 'carnear';
+    if (doorOpen) return 'labdoor';
+    if (gateOpen) return 'gate';
+    if (atRange) return 'range';
+    return 'person';
+  }
+  const live = () => ({ doing: doing(), phase: journey?.state.phase });
+  return { open, close, live, isOpen: () => running, me, car: () => car, chase: () => chase, journey: () => journey, range: () => range, moon: () => (onMoon ? moon : null), landing: () => (onMoon && landing ? landing.state : null), camera: () => camera, player: () => player, state: () => ({ talking, hand: !!handover?.active, carrying, alarm, jail, wake, accessKey, third, camD, gear: gear ? [...gear.have] : [], raised, don: don ? don.t : null, stow: stow ? stow.t : null, sounds: { ...sfx.played }, muted: sfx.muted }) };   // me, state: for tests
 }
