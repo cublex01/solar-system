@@ -113,6 +113,8 @@ async function start() {
       #codepanel header button[data-text='hide']::after { content: '\\25B2'; }
       #codepanel header button[data-text='show']::after { content: '\\25BC'; }
     }
+    #codecaption { position: fixed; z-index: 89; pointer-events: none; text-align: center; color: #ffffff; line-height: 1.15;
+      font: 800 clamp(28px, 5.5vmin, 60px) 'Segoe UI', system-ui, sans-serif; text-shadow: 0 2px 4px #000000, 0 0 22px #000000, 0 0 40px #000000; }
     /* what the code below does, in everyday words */
     #codepanel .say { display: block; margin: 0 12px; padding: 8px 15px; background: #233044; color: #e6edf7; font: 500 0.95em 'Segoe UI', system-ui, sans-serif; }
     @media (max-aspect-ratio: 1/1) { #codepanel { right: 8px; left: 8px; width: auto; top: 52%; bottom: 8px; } }
@@ -1078,8 +1080,29 @@ async function start() {
   let underway = null;
   const cardFor = (name) => [...pre.querySelectorAll('.h')].find((h) => h.textContent.endsWith(name));
   const boxAfter = (h) => { while (h && !h.classList.contains('edit')) h = h.nextElementSibling; return h; };
+  // big words over the world while it is built, placed in the space the code leaves free
+  const caption = el('div');
+  caption.id = 'codecaption';
+  document.body.append(caption);
+  let captionTimer = 0;
+  const say = (words, stays) => {
+    clearTimeout(captionTimer);
+    caption.textContent = words;
+    if (!words) return;
+    const r = panel.getBoundingClientRect();
+    const tall = innerHeight > innerWidth; // a phone: the words go above or below the code, not beside it
+    const [left, right] = tall ? [0, innerWidth] : r.left > innerWidth - r.right ? [0, r.left] : [r.right, innerWidth];
+    const width = Math.max(220, right - left - 24);
+    caption.style.width = width + 'px';
+    caption.style.left = Math.max(8, Math.min(innerWidth - width - 8, (left + right - width) / 2)) + 'px';
+    caption.style.top = (tall && r.top < innerHeight * 0.25 ? r.bottom + 14 : innerHeight * 0.07) + 'px';
+    caption.animate([{ opacity: 0, transform: 'translateY(-18px) scale(0.92)' }, { opacity: 1, transform: 'none' }],
+      { duration: 600, easing: 'ease-out' });
+    if (stays) captionTimer = setTimeout(() => { caption.textContent = ''; }, stays);
+  };
   const stopBuild = () => {
     if (!underway) return;
+    say('');
     clearTimeout(underway.timer);
     underway.restore();
     underway = null;
@@ -1117,10 +1140,20 @@ async function start() {
       ATMOSPHERE: () => { if (atmos) atmos.visible = true; },
       RINGS: () => { if (ring) ring.visible = true; },
     };
+    const words = {
+      'THE BALL': 'Make a ball',
+      'THE SURFACE': world.def?.kind === 'star' ? 'Make it glow' : 'Wrap a picture on it',
+      'PUT IT IN SPACE': 'Put it in space',
+      CLOUDS: 'Add clouds',
+      ATMOSPHERE: 'Add air',
+      RINGS: 'Add rings',
+    };
+    const title_ = shown.replace(/(^|-)(\w)/g, (m, gap, c) => (gap ? ' ' : '') + c.toUpperCase());
     const next = (i) => {
       if (!underway) return;
-      if (i >= cards.length) { stopBuild(); return; }
+      if (i >= cards.length) { stopBuild(); say(`${title_} is built!`, 3500); return; }
       const [name, box] = cards[i];
+      say(`${i + 1}. ${words[name]}`);
       box.style.visibility = '';
       let title = box;
       while (title.previousElementSibling && !title.classList.contains('h')) title = title.previousElementSibling;
