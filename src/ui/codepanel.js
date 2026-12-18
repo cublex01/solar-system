@@ -536,15 +536,15 @@ async function start() {
   const ballSteps = (def) => {
     const ball = cut('} else geo = new THREE.SphereGeometry', '} else geo = new THREE.SphereGeometry');
     if (ball) ball.code = ball.code.map((l) => l.replace('} else ', ''));
-    section('2. THE BALL', MAIN, ball);
-    if (def.kind === 'star') section('3. THE SURFACE', MAIN, cut("if (def.kind === 'star') {", 'mat = new THREE.MeshBasicMaterial', '}'));
-    else section('3. THE SURFACE', MAIN, cut('mat = new THREE.MeshStandardMaterial({', 'metalness: 0,', '});'));
-    section('4. PUT IT IN SPACE', MAIN, cut('b.mesh = new THREE.Mesh(geo, mat);', 'b.tilt.add(b.mesh);'));
+    section('2. THE BALL', MAIN, ball, 'This makes a round ball, the shape of the world.');
+    if (def.kind === 'star') section('3. THE SURFACE', MAIN, cut("if (def.kind === 'star') {", 'mat = new THREE.MeshBasicMaterial', '}'), 'This makes the surface glow with its own light.');
+    else section('3. THE SURFACE', MAIN, cut('mat = new THREE.MeshStandardMaterial({', 'metalness: 0,', '});'), 'This wraps a picture around the ball, like the paper on a globe.');
+    section('4. PUT IT IN SPACE', MAIN, cut('b.mesh = new THREE.Mesh(geo, mat);', 'b.tilt.add(b.mesh);'), 'This joins the shape to its surface and places it in the scene.');
     let n = 5;
-    if (def.clouds) section(`${n++}. CLOUDS`, MAIN, cut('if (def.clouds) {', 'b.tilt.add(b.clouds);', '}'));
-    if (def.atmos) section(`${n++}. ATMOSPHERE`, MAIN, cut('if (def.atmos) {', 'b.holder.add(b.atmos);', '}'));
-    if (def.rings) section(`${n++}. RINGS`, MAIN, cut('if (def.rings) {', 'b.tilt.add(b.ring);', '}'));
-    section('THE WHOLE FUNCTION', MAIN, whole(main, 'function build(def, parent) {'));
+    if (def.clouds) section(`${n++}. CLOUDS`, MAIN, cut('if (def.clouds) {', 'b.tilt.add(b.clouds);', '}'), 'This adds a second, see-through ball just above the ground for the clouds.');
+    if (def.atmos) section(`${n++}. ATMOSPHERE`, MAIN, cut('if (def.atmos) {', 'b.holder.add(b.atmos);', '}'), 'This wraps the world in a thin glow: its air.');
+    if (def.rings) section(`${n++}. RINGS`, MAIN, cut('if (def.rings) {', 'b.tilt.add(b.ring);', '}'), 'This draws the flat rings around the world.');
+    section('THE WHOLE FUNCTION', MAIN, whole(main, 'function build(def, parent) {'), 'All the parts above, together: the function that builds a world.');
     return n;
   };
 
@@ -745,16 +745,16 @@ async function start() {
     if (id.startsWith('screen:')) { showScreen(id.slice(7)); return; }
     if (id.startsWith('lab:')) { showLab(id.slice(4)); return; }
     if (!id) {
-      section('HOW EVERY PLANET MOVES', MAIN, cut('function solveKepler(M, e) {', 'const meanAnomaly ='));
+      section('HOW EVERY PLANET MOVES', MAIN, cut('function solveKepler(M, e) {', 'const meanAnomaly ='), 'This works out where each planet is on its oval path at any moment.');
       return;
     }
     const def = window.__solar?.api?.byId?.[id]?.def;
     if (!def) { pre.append('No code to show for this one.'); return; }
     const world = entry(id);
-    if (world) section('1. ITS NUMBERS', world.file, world);
+    if (world) section('1. ITS NUMBERS', world.file, world, 'The settings for this one: what makes it different from the others.');
 
     if (id === 'sun') {
-      section('2. THE SUN', MAIN, cut('function buildSun(b) {', 'solRoot.add(new THREE.PointLight', '  // ...\n}'));
+      section('2. THE SUN', MAIN, cut('function buildSun(b) {', 'solRoot.add(new THREE.PointLight', '  // ...\n}'), 'This builds the Sun and the light that shines on every planet.');
     } else if (def.kind === 'portal') {
       const ships = 'src/world/gatetraffic.js';
       section('2. THE WORMHOLE', MAIN, whole(main, "if (def.kind === 'portal') {"), 'This puts the wormhole in space: the funnel, the ships and the badge above it.');
@@ -780,11 +780,11 @@ async function start() {
       else pre.append('\nThis one is a story card, so it has no 3D code of its own.');
     } else {
       let n = ballSteps(def);
-      if (id === 'nibiru') section(`${n}. ITS OWN SKIN`, 'src/world/nibiruplanet.js', whole(skin, 'export function dressNibiru('));
-      else if (id === 'nibiru-star') section(`${n}. ITS BOILING SURFACE`, 'src/world/nibiruworlds.js', whole(worlds, 'function boil('));
+      if (id === 'nibiru') section(`${n}. ITS OWN SKIN`, 'src/world/nibiruplanet.js', whole(skin, 'export function dressNibiru('), 'This paints Nibiru with its own land, seas and lights.');
+      else if (id === 'nibiru-star') section(`${n}. ITS BOILING SURFACE`, 'src/world/nibiruworlds.js', whole(worlds, 'function boil('), 'This makes the surface of this star bubble and boil.');
       else if (def.realm === 'nibiru') {
-        section(`${n++}. ITS COLOURS`, 'src/world/nibiruworlds.js', cut(`  ${id}: { paint:`, `  ${id}: { paint:`, '', worlds));
-        section(`${n}. PAINT IT`, 'src/world/nibiruworlds.js', whole(worlds, 'export function dressWorlds('));
+        section(`${n++}. ITS COLOURS`, 'src/world/nibiruworlds.js', cut(`  ${id}: { paint:`, `  ${id}: { paint:`, '', worlds), 'The colours picked for this world.');
+        section(`${n}. PAINT IT`, 'src/world/nibiruworlds.js', whole(worlds, 'export function dressWorlds('), 'This paints the colours onto the world.');
       }
     }
     if (!pre.firstChild) pre.append('No code to show for this one.');
