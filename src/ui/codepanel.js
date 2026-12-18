@@ -112,6 +112,8 @@ async function start() {
       #codepanel header button[data-text='hide']::after { content: '\\25B2'; }
       #codepanel header button[data-text='show']::after { content: '\\25BC'; }
     }
+    /* what the code below does, in everyday words */
+    #codepanel .say { display: block; margin: 0 12px; padding: 8px 15px; background: #233044; color: #e6edf7; font: 500 0.95em 'Segoe UI', system-ui, sans-serif; }
     @media (max-aspect-ratio: 1/1) { #codepanel { right: 8px; left: 8px; width: auto; top: 52%; bottom: 8px; } }
   `;
   document.head.append(css);
@@ -510,7 +512,7 @@ async function start() {
   };
 
   let shown = '';
-  const section = (name, file, part) => {
+  const section = (name, file, part, say) => {
     if (!part) return;
     const isNumbers = file.startsWith('src/data/');
     // only balls (planets, moons and stars) can be changed live
@@ -521,6 +523,7 @@ async function start() {
     heading.append(words);
     pre.append(heading, el('span', `${file}  ·  line ${part.line}`, 'file'));
     if (note) pre.append(el('span', 'Change a number and watch the planet', 'note'));
+    if (say) pre.append(el('span', say, 'say'));
     const id = shown;
     const box = editor(`${id}|${name}`, part.code.join('\n'), isNumbers ? (text) => live(id, text) : null);
     pre.append(box);
@@ -753,9 +756,17 @@ async function start() {
     if (id === 'sun') {
       section('2. THE SUN', MAIN, cut('function buildSun(b) {', 'solRoot.add(new THREE.PointLight', '  // ...\n}'));
     } else if (def.kind === 'portal') {
-      section('2. THE WORMHOLE', MAIN, whole(main, "if (def.kind === 'portal') {"));
-      section('3. ITS SWIRLING SHAPE', 'src/world/models.js', whole(models, 'export function funnelMesh('));
-      section('4. SHIPS GOING THROUGH', 'src/world/gatetraffic.js', whole(traffic, 'export function createGateTraffic('));
+      const ships = 'src/world/gatetraffic.js';
+      section('2. THE WORMHOLE', MAIN, whole(main, "if (def.kind === 'portal') {"), 'This puts the wormhole in space: the funnel, the ships and the badge above it.');
+      section('3. ITS SWIRLING SHAPE', 'src/world/models.js', whole(models, 'export function funnelMesh('), 'This draws the funnel out of light, with a dark hole in the middle.');
+      section('4. CHOOSE THE SHIPS', ships, cut('const KINDS', 'const TRAIL', '', traffic), 'A list of nine small ships: their shape, size and engine colour.');
+      section('5. BUILD THE SHIPS', ships, cut('const ships = KINDS.map', 'root.traverse(', '', traffic), 'Each ship gets a body, an engine glow, a flash and a trail. Every second one flies in.');
+      section('6. PICK A WAY OUT', ships, whole(traffic, 'function route(s) {'), 'Draws a new curved road from the bottom of the hole to far away.');
+      section('7. GO ROUND THE HOLE', ships, cut('const along = (s, p, squash, out)', 'return out.applyAxisAngle', '  };', traffic), 'Near the hole, the road twists round and round like water down a drain.');
+      section('8. FLY THE SHIPS', ships, cut('for (const s of ships) {', 's.hull.quaternion.setFromRotationMatrix', '}', traffic), 'Moves every ship along its road and points its nose forward.');
+      section('9. GROW AND SHRINK', ships, cut('// it grows as it comes up', 'animateShip(s.hull, t, dt);', '', traffic), 'Far away or deep in the hole, a ship looks tiny.');
+      section('10. THE FLASH', ships, cut('// a flash where it breaks out', 's.flash.material.opacity', '', traffic), 'A burst of light as a ship comes out, or is swallowed.');
+      section('11. THE TRAIL', ships, cut('const pos = s.trail.geometry', 'pos.needsUpdate = col.needsUpdate = true;', '', traffic), 'A line of 24 dots behind each ship that fades away.');
     } else if (def.kind === 'station' || def.kind === 'gate' || def.kind === 'craft') {
       section('2. ADD IT', MAIN, cut(`if (def.kind === '${def.kind === 'craft' ? 'craft' : "station' || def.kind === 'gate"}') {`, 'b.tilt.add(b.model);', '}'));
       section('3. ITS 3D MODEL', 'src/world/models.js', whole(models, `def.model === '${def.model}'`) || whole(models, 'export function makeCraftModel('));
