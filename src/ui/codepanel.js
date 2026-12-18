@@ -99,12 +99,13 @@ async function start() {
     #codepanel .edit.whole { background: rgba(55, 148, 255, 0.13); box-shadow: inset 4px 0 0 #3794ff, 0 0 18px rgba(55, 148, 255, 0.35); }
     /* a narrow panel (a phone): the title bar stays on one row, with small picture buttons and just the name */
     #codepanel { container: codepanel / inline-size; }
-    @container codepanel (max-width: 580px) {
+    @container codepanel (max-width: 660px) {
       #codepanel header { flex-wrap: nowrap; gap: 4px; padding: 8px 8px 8px 10px; }
       #codepanel b { flex: 1; min-width: 0; gap: 7px; font-size: 14px; line-height: 1.15; overflow: hidden; }
       #codepanel b .lead { display: none; }
       #codepanel header button { flex: none; width: 31px; height: 32px; padding: 0; font-size: 0; }
       #codepanel header button::after { content: attr(data-text); font-size: 14px; }
+      #codepanel header button[data-text='build']::after { content: '\\2692'; font-size: 17px; }
       #codepanel header button[data-text='scroll']::after { content: '\\25B6'; }
       #codepanel header button[data-text='stop']::after { content: '\\25A0'; }
       #codepanel header button[data-text='reset']::after { content: '\\21BA'; font-size: 18px; }
@@ -735,6 +736,7 @@ async function start() {
   };
 
   function show(id) {
+    stopBuild();
     shown = id;
     lastBox = null;
     stopGlide();
@@ -1040,7 +1042,7 @@ async function start() {
     box.querySelectorAll('.line').forEach((line, i) => {
       if (i > 40) return; // the rest are far below, out of sight
       line.animate([{ transform: 'translateY(-48px)', opacity: 0, offset: 0 }],
-        { duration: 650, delay: i * 45 - gone, easing: 'cubic-bezier(0.3, 1.5, 0.6, 1)', fill: 'backwards' });
+        { duration: 1400, delay: i * 110 - gone, easing: 'cubic-bezier(0.25, 1.25, 0.5, 1)', fill: 'backwards' });
     });
   };
   const seen = new IntersectionObserver((hits) => {
@@ -1053,13 +1055,99 @@ async function start() {
       // the neater layout can redraw the lines while they are still falling: carry on where they were
       const redrawn = new MutationObserver(() => drop(box, performance.now() - began));
       redrawn.observe(box, { childList: true });
-      setTimeout(() => redrawn.disconnect(), 2400);
+      setTimeout(() => redrawn.disconnect(), 6000);
     }
   }, { root: pre });
   new MutationObserver((changes) => {
     for (const c of changes) for (const node of c.addedNodes) if (node.classList?.contains('edit')) seen.observe(node);
   }).observe(pre, { childList: true });
   pre.querySelectorAll('.edit').forEach((box) => seen.observe(box));
+
+  // Y: drop the code into place again, for another take
+  const replay = () => {
+    stopBuild();
+    unspot();
+    stopGlide();
+    pre.scrollTop = 0;
+    seen.disconnect();
+    pre.querySelectorAll('.edit').forEach((box) => seen.observe(box));
+  };
+
+  // N or "build": the world is put together one card at a time, as its code falls into place
+  const STEPS = ['THE BALL', 'THE SURFACE', 'PUT IT IN SPACE', 'CLOUDS', 'ATMOSPHERE', 'RINGS'];
+  let underway = null;
+  const cardFor = (name) => [...pre.querySelectorAll('.h')].find((h) => h.textContent.endsWith(name));
+  const boxAfter = (h) => { while (h && !h.classList.contains('edit')) h = h.nextElementSibling; return h; };
+  const stopBuild = () => {
+    if (!underway) return;
+    clearTimeout(underway.timer);
+    underway.restore();
+    underway = null;
+    pre.querySelectorAll('.edit').forEach((box) => { box.style.visibility = ''; });
+    make.textContent = 'build';
+  };
+  const startBuild = async () => {
+    const world = window.__solar?.api?.byId?.[shown];
+    if (!world?.mesh || !cardFor('THE BALL')) return;
+    unspot();
+    stopGlide();
+    const THREE = await import('three');
+    if (underway || world !== window.__solar.api.byId[shown]) return;
+    const { mesh, clouds, atmos, ring } = world;
+    const skin = mesh.material;
+    const parts = [mesh, clouds, atmos, ring].filter(Boolean);
+    const was = parts.map((o) => o.visible);
+    const wire = new THREE.MeshBasicMaterial({ color: 0x3794ff, wireframe: true });
+    underway = {
+      restore: () => {
+        parts.forEach((o, i) => { o.visible = was[i]; });
+        mesh.material = skin;
+        wire.dispose();
+      },
+    };
+    make.textContent = 'stop';
+    parts.forEach((o) => { o.visible = false; });
+    const cards = STEPS.map((name) => [name, boxAfter(cardFor(name))]).filter(([, box]) => box);
+    seen.disconnect(); // each card falls when its turn comes
+    pre.querySelectorAll('.edit').forEach((box) => { box.style.visibility = 'hidden'; });
+    const reveal = {
+      'THE BALL': () => { mesh.material = wire; mesh.visible = true; },
+      'THE SURFACE': () => { mesh.material = skin; },
+      CLOUDS: () => { if (clouds) clouds.visible = true; },
+      ATMOSPHERE: () => { if (atmos) atmos.visible = true; },
+      RINGS: () => { if (ring) ring.visible = true; },
+    };
+    const next = (i) => {
+      if (!underway) return;
+      if (i >= cards.length) { stopBuild(); return; }
+      const [name, box] = cards[i];
+      box.style.visibility = '';
+      let title = box;
+      while (title.previousElementSibling && !title.classList.contains('h')) title = title.previousElementSibling;
+      easeTo(pre.scrollTop + title.getBoundingClientRect().top - pre.getBoundingClientRect().top - 4);
+      drop(box);
+      const lines = Math.min(box.querySelectorAll('.line').length, 24);
+      // the part appears once most of its code has landed
+      underway.timer = setTimeout(() => {
+        reveal[name]?.();
+        glowPart(box);
+        underway.timer = setTimeout(() => next(i + 1), 1800);
+      }, lines * 110 + 900);
+    };
+    next(0);
+  };
+  const make = el('button', 'build');
+  make.title = 'Watch the world being built by its code (N). Y drops the code again';
+  roll.before(make);
+  make.onclick = () => { make.blur(); if (underway) stopBuild(); else startBuild(); };
+  new MutationObserver(() => { make.hidden = !cardFor('THE BALL'); }).observe(pre, { childList: true });
+  make.hidden = !cardFor('THE BALL');
+  addEventListener('keydown', (e) => {
+    const key = e.key.toLowerCase();
+    if (!['n', 'y'].includes(key) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    if (key === 'y') replay(); else make.onclick();
+  });
 
   // keys typed here must not also drive the app (space pauses it, arrows change planet)
   for (const type of ['keydown', 'keyup', 'keypress']) panel.addEventListener(type, (e) => e.stopPropagation());
