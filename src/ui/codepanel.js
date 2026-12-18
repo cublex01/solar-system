@@ -97,6 +97,21 @@ async function start() {
     #codepanel .edit { transition: background 0.6s, box-shadow 0.6s; }
     #codepanel pre:has(.edit.whole) .edit:not(.whole) .line { opacity: 0.28; }
     #codepanel .edit.whole { background: rgba(55, 148, 255, 0.13); box-shadow: inset 4px 0 0 #3794ff, 0 0 18px rgba(55, 148, 255, 0.35); }
+    /* a narrow panel (a phone): the title bar stays on one row, with small picture buttons and just the name */
+    #codepanel { container: codepanel / inline-size; }
+    @container codepanel (max-width: 580px) {
+      #codepanel header { flex-wrap: nowrap; gap: 4px; padding: 8px 8px 8px 10px; }
+      #codepanel b { flex: 1; min-width: 0; gap: 7px; font-size: 14px; line-height: 1.15; overflow: hidden; }
+      #codepanel b .lead { display: none; }
+      #codepanel header button { flex: none; width: 31px; height: 32px; padding: 0; font-size: 0; }
+      #codepanel header button::after { content: attr(data-text); font-size: 14px; }
+      #codepanel header button[data-text='scroll']::after { content: '\\25B6'; }
+      #codepanel header button[data-text='stop']::after { content: '\\25A0'; }
+      #codepanel header button[data-text='reset']::after { content: '\\21BA'; font-size: 18px; }
+      #codepanel header button[data-text='clean']::after { content: '\\26F6'; }
+      #codepanel header button[data-text='hide']::after { content: '\\25B2'; }
+      #codepanel header button[data-text='show']::after { content: '\\25BC'; }
+    }
     @media (max-aspect-ratio: 1/1) { #codepanel { right: 8px; left: 8px; width: auto; top: 52%; bottom: 8px; } }
   `;
   document.head.append(css);
@@ -124,6 +139,18 @@ async function start() {
   head.append(title, smaller, bigger, roll, reset, clean, hide);
   panel.append(head, pre);
   document.body.append(panel);
+
+  // lets the styles above see what each button says, and leave "You are on:" out when there is no room
+  const label = () => {
+    for (const button of head.querySelectorAll('button')) button.dataset.text = button.textContent;
+    const lead = title.firstChild?.nodeType === 3 && title.textContent.match(/^You are( on)?: /);
+    if (!lead) return;
+    const name = title.textContent.slice(lead[0].length);
+    title.textContent = '';
+    title.append(el('span', lead[0], 'lead'), name);
+  };
+  new MutationObserver(label).observe(head, { childList: true, subtree: true, characterData: true });
+  label();
 
   let size = 18;
   const resize = (d) => { size = Math.min(34, Math.max(12, size + d)); panel.style.fontSize = size + 'px'; };
