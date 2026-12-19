@@ -132,12 +132,17 @@ async function start() {
       width: calc(var(--frame) * 0.1); height: calc(var(--frame) * 0.14);
       left: calc(var(--frame-left) + var(--frame) * 0.85); top: calc(var(--frame-top) + var(--frame-high) * 0.022); }
     body.upright .codelogo { display: block; }
-    /* down to the home bar, and clear of TikTok's icons on the right */
-    body.upright #codepanel { left: calc(var(--frame-left) + 8px) !important; width: calc(var(--frame) * 0.87 - 8px) !important;
+    /* in the middle of the phone, down to the home bar */
+    body.upright #codepanel { left: calc(var(--frame-left) + 10px) !important; width: calc(var(--frame) - 20px) !important;
       top: calc(var(--frame-top) + var(--frame-high) * 0.41) !important; bottom: calc(var(--frame-top) + 20px) !important;
       right: auto !important; height: auto !important; font-size: calc(var(--frame) / 32 * var(--frame-text, 1)) !important;
       border-radius: 16px 16px calc(var(--frame) / 14) calc(var(--frame) / 14); }
-    body.upright #codepanel pre { scrollbar-width: none; }
+    body.upright #codepanel { background: rgba(24, 26, 33, 0.94); border: 1px solid rgba(120, 165, 255, 0.45);
+      box-shadow: 0 -8px 30px rgba(55, 148, 255, 0.2), 0 10px 30px rgba(0, 0, 0, 0.6); }
+    body.upright #codepanel header { justify-content: center; padding: 12px; background: linear-gradient(#262b38, #1b1e26);
+      border-bottom: 1px solid rgba(120, 165, 255, 0.3); }
+    body.upright #codepanel b { flex: none; letter-spacing: 0.22em; font-size: 15px; }
+    body.upright #codepanel pre { scrollbar-width: none; background: transparent; padding-top: 2px; }
     body.upright #codepanel .h { margin: 12px 6px 0; }
     body.upright #codepanel .say, body.upright #codepanel .note, body.upright #codepanel .file { margin: 0 6px; }
     body.upright #codepanel .edit { margin: 0 6px; line-height: 1.7; }
@@ -145,7 +150,6 @@ async function start() {
     body.upright #codepanel .line::before { width: 1.8em; }
     body.upright #codecaption { font-size: calc(var(--frame) / 13); text-wrap: balance; }
     body.staged #labels { display: none !important; }
-    #codecaption .who { margin-top: 12px; font-size: 0.62em; color: #ffc94d; }
     /* what the code below does, in everyday words */
     #codepanel .say { display: block; margin: 0 12px; padding: 8px 15px; background: #233044; color: #e6edf7; font: 500 0.95em 'Segoe UI', system-ui, sans-serif; }
     @media (max-aspect-ratio: 1/1) { #codepanel { right: 8px; left: 8px; width: auto; top: 52%; bottom: 8px; } }
@@ -1177,18 +1181,10 @@ async function start() {
       else reveal();
     };
   };
-  // the question at the end, to get people answering in the comments
-  let cardTimer = 0;
-  const endCard = () => {
-    cardTimer = setTimeout(() => {
-      say('Which planet next?', 0);
-      caption.append(el('div', '@it_pro_coding', 'who'));
-      cardTimer = setTimeout(() => {
-        cardTimer = 0;
-        caption.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900 }).finished.then(() => { if (caption.textContent.startsWith('Which')) say(''); });
-        unstage(true);
-      }, 4000);
-    }, 2800);
+  // the finished world keeps the clean sky for a moment, then the rest comes back
+  let endTimer = 0;
+  const ending = () => {
+    endTimer = setTimeout(() => { endTimer = 0; unstage(true); }, 4000);
   };
   // when the world is finished, the code that had no step of its own comes in gently, line after line
   const appear = (boxes) => {
@@ -1202,9 +1198,8 @@ async function start() {
   };
   const stopBuild = (stays) => {
     if (stays !== true) {
-      if (cardTimer) say('');
-      clearTimeout(cardTimer);
-      cardTimer = 0;
+      clearTimeout(endTimer);
+      endTimer = 0;
       unstage();
     }
     if (!underway) return;
@@ -1503,10 +1498,10 @@ async function start() {
       if (i >= cards.length) {
         const quick = underway.pace;
         const waiting = [...pre.querySelectorAll('.edit')].filter((box) => box.style.visibility === 'hidden');
-        stopBuild(true); // the stage stays clean for the last wave of light and the end card
+        stopBuild(true); // the stage stays clean for the last wave of light
         appear(waiting);
         finale(THREE, mesh, own.color, quick);
-        endCard();
+        ending();
         say(`${title_} is built!`, 3500, cards.length, cards.length);
         return;
       }
