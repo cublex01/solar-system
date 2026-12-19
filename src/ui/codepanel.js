@@ -104,7 +104,7 @@ async function start() {
       #codepanel b { flex: 1; min-width: 0; gap: 7px; font-size: 14px; line-height: 1.15; overflow: hidden; }
       #codepanel b .lead { display: none; }
       #codepanel header button { flex: none; width: 27px; height: 32px; padding: 0; font-size: 0; }
-      #codepanel header button[data-text='tiktok']::after { content: '\\25AF'; font-size: 18px; }
+      #codepanel header button[data-text='tall']::after { content: '\\25AF'; font-size: 18px; }
       #codepanel header button::after { content: attr(data-text); font-size: 14px; }
       #codepanel header button[data-text='build']::after { content: '\\2692'; font-size: 17px; }
       #codepanel header button[data-text='scroll']::after { content: '\\25B6'; }
@@ -119,7 +119,7 @@ async function start() {
     #codecaption .dots { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
     #codecaption .dots i { width: 28px; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.25); }
     #codecaption .dots i.on { background: #ffc94d; box-shadow: 0 0 14px #ffc94d; }
-    /* upright mode (press U): a tall 9:16 frame for TikTok, the world on top and the code underneath */
+    /* upright mode (press U): a tall 9:16 phone frame, the world on top and the code underneath */
     .codeshade { position: fixed; z-index: 87; top: 0; bottom: 0; background: rgba(0, 0, 0, 0.92); display: none; pointer-events: none; }
     .codeshade.left { left: 0; width: var(--frame-left); }
     .codeshade.right { right: 0; width: var(--frame-left); }
@@ -1502,7 +1502,7 @@ async function start() {
     if (document.body.classList.contains('upright')) document.body.classList.remove('upright', 'clean');
     else document.body.classList.toggle('clean');
   };
-  // the upright TikTok frame: as tall as the window, 9 wide for every 16 high
+  // the upright phone frame: as tall as the window, 9 wide for every 16 high
   const frame = () => {
     const wide = Math.min(innerWidth, Math.round((innerHeight * 9) / 16));
     document.body.style.setProperty('--frame', wide + 'px');
@@ -1517,7 +1517,7 @@ async function start() {
     document.body.classList.toggle('upright', on);
     document.body.classList.toggle('clean', on);
   };
-  const upright = el('button', 'tiktok');
+  const upright = el('button', 'tall');
   upright.title = 'Tall frame for filming: world on top, code underneath (press U to start or stop)';
   upright.onclick = () => { upright.blur(); toggleUpright(); };
   clean.before(upright);
