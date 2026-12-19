@@ -127,6 +127,7 @@ async function start() {
     body.upright #codepanel { left: var(--frame-left) !important; width: var(--frame) !important; top: 54% !important; bottom: 0 !important;
       right: auto !important; height: auto !important; font-size: calc(var(--frame) / 23) !important; border-radius: 14px 14px 0 0; }
     body.upright #codecaption { font-size: calc(var(--frame) / 13); text-wrap: balance; }
+    body.staged #labels { display: none !important; }
     /* what the code below does, in everyday words */
     #codepanel .say { display: block; margin: 0 12px; padding: 8px 15px; background: #233044; color: #e6edf7; font: 500 0.95em 'Segoe UI', system-ui, sans-serif; }
     @media (max-aspect-ratio: 1/1) { #codepanel { right: 8px; left: 8px; width: auto; top: 52%; bottom: 8px; } }
@@ -1116,8 +1117,29 @@ async function start() {
       { duration: 900, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     if (stays) captionTimer = setTimeout(() => { caption.textContent = ''; }, stays);
   };
-  const stopBuild = () => {
+  // a clean stage: while a world is built, only it and the sky are drawn. render layers are used so the app's own
+  // showing and hiding is left alone, and lights are not touched
+  let unstage = () => {};
+  const stage = (world) => {
+    unstage();
+    const keep = new Set([world.mesh, world.clouds, world.atmos, world.ring, world.def?.kind === 'star' ? world.holder : null]);
+    const hidden = [];
+    const sweep = (o) => {
+      if (keep.has(o) || o.name === 'backdrop') return;
+      if ((o.isMesh || o.isLine || o.isPoints || o.isSprite) && o.layers.isEnabled(0)) { o.layers.disable(0); hidden.push(o); }
+      o.children.forEach(sweep);
+    };
+    sweep(window.__solar.scene);
+    document.body.classList.add('staged');
+    unstage = () => {
+      hidden.forEach((o) => o.layers.enable(0));
+      document.body.classList.remove('staged');
+      unstage = () => {};
+    };
+  };
+  const stopBuild = (stays) => {
     if (!underway) return;
+    if (stays !== true) unstage();
     say('');
     clearTimeout(underway.timer);
     underway.restore();
@@ -1315,7 +1337,7 @@ async function start() {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 256;
     const c = canvas.getContext('2d');
-    const glow = c.createRadialGradient(128, 128, 90, 128, 128, 128);
+    const glow = c.createRadialGradient(128, 128, 112, 128, 128, 128);
     glow.addColorStop(0, 'rgba(255,255,255,0)');
     glow.addColorStop(0.75, 'rgba(255,255,255,1)');
     glow.addColorStop(1, 'rgba(255,255,255,0)');
@@ -1331,7 +1353,7 @@ async function start() {
     wave.position.copy(mesh.position);
     effect(ms, (t) => {
       wave.scale.setScalar(wide * (1 + (reach - 1) * (1 - (1 - t) ** 3)));
-      mat.opacity = Math.sin(Math.PI * Math.min(1, t * 1.15)) ** 0.7 * (1 - t * t);
+      mat.opacity = 0.45 * Math.sin(Math.PI * Math.min(1, t * 1.15)) ** 0.7 * (1 - t * t);
     }, () => { wave.removeFromParent(); map.dispose(); mat.dispose(); });
   };
   // eases a value in with a little overshoot, then leaves it exactly as it was
@@ -1352,13 +1374,12 @@ async function start() {
     effect(ms, (t) => set(full * t * t * (3 - 2 * t)), () => set(full));
   };
 
-  const finale = (THREE, mesh) => {
+  const finale = (THREE, mesh, color) => {
     const done = { fx: new Set(), over: true, restore: () => { while (done.fx.size) [...done.fx].forEach((finish) => finish()); } };
     underway = done;
-    shockwave(THREE, mesh, '#ffc94d', 1600, 4.5);
+    shockwave(THREE, mesh, color, 1800, 3.2);
     land(THREE, mesh);
-    effect(500, () => {}, () => { if (underway === done) shockwave(THREE, mesh, '#ffffff', 1500, 3.2); });
-    effect(2200, () => {}, () => { if (underway === done) underway = null; });
+    effect(2400, () => {}, () => { if (underway === done) underway = null; unstage(); });
   };
   const startBuild = async () => {
     const world = window.__solar?.api?.byId?.[shown];
@@ -1372,6 +1393,7 @@ async function start() {
     const parts = [mesh, clouds, atmos, ring].filter(Boolean);
     const was = parts.map((o) => o.visible);
     const wire = new THREE.MeshBasicMaterial({ color: 0x3794ff, wireframe: true, transparent: true });
+    stage(world);
     underway = {
       fx: new Set(),
       restore: () => {
@@ -1409,8 +1431,8 @@ async function start() {
     const next = (i) => {
       if (!underway) return;
       if (i >= cards.length) {
-        stopBuild();
-        finale(THREE, mesh);
+        stopBuild(true); // the stage stays clean for the last wave of light
+        finale(THREE, mesh, own.color);
         say(`${title_} is built!`, 3500, cards.length, cards.length);
         return;
       }

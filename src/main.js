@@ -667,6 +667,7 @@ function makeStars(n, size, opacity, tint) {
 
 function buildBackdrop() {
   backdrop = new THREE.Group();
+  backdrop.name = 'backdrop'; // the sky stays on when a build clears everything else (ui/codepanel.js)
   backdrop.add(makeStars(7000, 1.3, 0.9), makeStars(500, 2.4, 1));
   skyMesh = new THREE.Mesh(
     new THREE.SphereGeometry(4200, 48, 32),
