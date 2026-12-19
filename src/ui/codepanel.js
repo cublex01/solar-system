@@ -1043,11 +1043,11 @@ async function start() {
   });
 
   // the code falls into place: the first time a card comes into view, its lines drop in one after another
-  const drop = (box, gone = 0) => {
+  const drop = (box, gone = 0, gap = 110, lasts = 1400, most = 40) => {
     box.querySelectorAll('.line').forEach((line, i) => {
-      if (i > 40) return; // the rest are far below, out of sight
+      if (i > most) return; // the rest are far below, out of sight
       line.animate([{ transform: 'translateY(-48px)', opacity: 0, offset: 0 }],
-        { duration: 1400, delay: i * 110 - gone, easing: 'cubic-bezier(0.25, 1.25, 0.5, 1)', fill: 'backwards' });
+        { duration: lasts, delay: i * gap - gone, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' });
     });
   };
   const seen = new IntersectionObserver((hits) => {
@@ -1103,7 +1103,7 @@ async function start() {
     caption.style.left = Math.max(8, Math.min(innerWidth - width - 8, (left + right - width) / 2)) + 'px';
     caption.style.top = (tall && r.top < innerHeight * 0.25 ? r.bottom + 14 : innerHeight * 0.07) + 'px';
     caption.animate([{ opacity: 0, transform: 'translateY(-18px) scale(0.92)' }, { opacity: 1, transform: 'none' }],
-      { duration: 600, easing: 'ease-out' });
+      { duration: 900, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     if (stays) captionTimer = setTimeout(() => { caption.textContent = ''; }, stays);
   };
   const stopBuild = () => {
@@ -1123,10 +1123,12 @@ async function start() {
     const run = underway;
     ms *= pace();
     let frame = 0;
-    const started = performance.now();
+    let gone = 0, then = null;
     const finish = () => { cancelAnimationFrame(frame); run.fx.delete(finish); end?.(); };
     const tick = (time) => {
-      const t = Math.max(0, Math.min(1, (time - started) / ms));
+      if (then !== null) gone += Math.min(34, Math.max(0, time - then));
+      then = time;
+      const t = Math.min(1, gone / ms);
       step(t);
       if (t < 1) frame = requestAnimationFrame(tick); else finish();
     };
@@ -1200,13 +1202,13 @@ async function start() {
       vertexShader: `attribute vec3 far; attribute float wait, spin; uniform float t, dot; varying float a;
         void main() {
           float k = clamp(t * 1.7 - wait * 0.55, 0.0, 1.0);
-          k = 1.0 - pow(1.0 - k, 3.0);
+          k = k * k * k * (k * (k * 6.0 - 15.0) + 10.0);
           vec3 p = mix(far, position, k);
           float turn = (1.0 - k) * spin, c = cos(turn), s = sin(turn);
           p.${['yz', 'xz', 'xy'][axis]} = mat2(c, -s, s, c) * p.${['yz', 'xz', 'xy'][axis]};
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
           gl_PointSize = dot * (1.0 + (1.0 - k) * 0.8);
-          a = smoothstep(0.0, 0.15, k) * (1.0 - smoothstep(0.82, 1.0, t));
+          a = smoothstep(0.0, 0.25, k) * (1.0 - smoothstep(0.66, 1.0, t));
         }`,
       fragmentShader: `uniform vec3 color; varying float a;
         void main() {
@@ -1226,7 +1228,7 @@ async function start() {
     let landed = false;
     effect(ms, (t) => {
       mat.uniforms.t.value = t;
-      if (t > 0.72 && !landed) { landed = true; then(); } // the part appears as the last sparks arrive
+      if (t > 0.64 && !landed) { landed = true; then(); } // the part appears as the last sparks arrive
     }, () => { sparks.removeFromParent(); geo.dispose(); mat.dispose(); });
   };
   // a glowing line sweeps up the ball: above it still the blue frame, below it the finished surface
@@ -1276,25 +1278,26 @@ async function start() {
     mesh.geometry.computeBoundingSphere();
     const r = mesh.geometry.boundingSphere.radius;
     const at = mesh.position.clone(), lean = mesh.rotation.z, size = mesh.scale.clone();
-    const rest = (t) => (1 - t) ** 2; // how much of the movement is left
+    const ease = (x) => x * x * (3 - 2 * x);
+    const env = (t) => ease(Math.min(1, t / 0.3)) * (1 - t) ** 2 * 2; // grows from nothing, dies away to nothing
     const MOVES = {
-      shake: (t) => { mesh.position.x += Math.sin(t * 90) * r * 0.3 * rest(t); mesh.position.y += Math.cos(t * 70) * r * 0.2 * rest(t); },
-      whirl: (t) => { mesh.position.x += Math.cos(t * 14) * r * 1.6 * rest(t); mesh.position.z += Math.sin(t * 14) * r * 1.6 * rest(t); },
-      bounce: (t) => { mesh.position.y += Math.abs(Math.cos(t * Math.PI * 3.5)) * r * 2.2 * rest(t); },
-      roll: (t) => { mesh.position.x -= r * 4 * (1 - t) ** 3; mesh.rotation.z += 9 * (1 - t) ** 3; },
-      slam: (t) => { mesh.scale.multiplyScalar(1 + 0.9 * Math.cos(t * 16) * rest(t)); },
-      wobble: (t) => { mesh.rotation.z += Math.sin(t * 22) * 0.7 * rest(t); },
-      tip: (t) => { mesh.rotation.z -= 1.7 * rest(t) * Math.cos(t * 6); },
-      float: (t) => { mesh.position.y += Math.sin(t * 12) * r * 0.9 * rest(t); },
+      shake: (t) => { mesh.position.x += Math.sin(t * 34) * r * 0.22 * env(t); mesh.position.y += Math.sin(t * 27) * r * 0.16 * env(t); },
+      whirl: (t) => { mesh.position.x += Math.cos(t * 11) * r * 1.3 * env(t); mesh.position.z += Math.sin(t * 11) * r * 1.3 * env(t); },
+      bounce: (t) => { mesh.position.y += (1 - Math.cos(t * Math.PI * 4)) * r * 0.8 * env(t); },
+      roll: (t) => { mesh.position.x -= r * 2.2 * env(t); mesh.rotation.z += 5 * env(t); },
+      slam: (t) => { mesh.scale.multiplyScalar(1 + 0.4 * Math.sin(t * 15) * env(t)); },
+      wobble: (t) => { mesh.rotation.z += Math.sin(t * 13) * 0.55 * env(t); },
+      tip: (t) => { mesh.rotation.z -= 1.3 * env(t); },
+      float: (t) => { mesh.position.y += Math.sin(t * 9) * r * 0.7 * env(t); },
+      swell: (t) => { mesh.scale.multiplyScalar(1 + 0.14 * Math.sin(Math.PI * ease(t))); },
     };
     effect(2000, (t) => {
       mesh.position.copy(at);
       mesh.rotation.z = lean;
       mesh.scale.copy(size);
-      MOVES[how]?.(t);
+      MOVES[how || 'swell'](t);
     }, () => { mesh.position.copy(at); mesh.rotation.z = lean; mesh.scale.copy(size); });
-    shockwave(THREE, mesh, color, 1500, how === 'slam' ? 4 : 2.6);
-    if (!MOVES[how]) pop(mesh, 900, 0.8);
+    if (color) shockwave(THREE, mesh, color, 1500, how === 'slam' ? 4 : 2.6);
   };
 
   // a ring of light bursting outwards from the world
@@ -1318,7 +1321,7 @@ async function start() {
     wave.position.copy(mesh.position);
     effect(ms, (t) => {
       wave.scale.setScalar(wide * (1 + (reach - 1) * (1 - (1 - t) ** 3)));
-      mat.opacity = 1 - t;
+      mat.opacity = Math.sin(Math.PI * Math.min(1, t * 1.15)) ** 0.7 * (1 - t * t);
     }, () => { wave.removeFromParent(); map.dispose(); mat.dispose(); });
   };
   // eases a value in with a little overshoot, then leaves it exactly as it was
@@ -1330,16 +1333,20 @@ async function start() {
     }, () => target.scale.copy(size));
   };
   const fadeIn = (part, ms) => {
-    const mat = part.material, opacity = mat.opacity;
+    // the air is drawn with its own shader: its brightness is called strength
+    const mat = part.material, dial = mat.uniforms?.strength;
+    const full = dial ? dial.value : mat.opacity;
+    const set = (v) => { if (dial) dial.value = v; else mat.opacity = v; };
+    set(0);
     part.visible = true;
-    effect(ms, (t) => { mat.opacity = opacity * t; }, () => { mat.opacity = opacity; });
+    effect(ms, (t) => set(full * t * t * (3 - 2 * t)), () => set(full));
   };
 
   const finale = (THREE, mesh) => {
     const done = { fx: new Set(), over: true, restore: () => [...done.fx].forEach((finish) => finish()) };
     underway = done;
     shockwave(THREE, mesh, '#ffc94d', 1600, 4.5);
-    pop(mesh, 1000, 1.14);
+    land(THREE, mesh);
     effect(500, () => {}, () => { if (underway === done) shockwave(THREE, mesh, '#ffffff', 1500, 3.2); });
     effect(2200, () => {}, () => { if (underway === done) underway = null; });
   };
@@ -1354,7 +1361,7 @@ async function start() {
     const skin = mesh.material;
     const parts = [mesh, clouds, atmos, ring].filter(Boolean);
     const was = parts.map((o) => o.visible);
-    const wire = new THREE.MeshBasicMaterial({ color: 0x3794ff, wireframe: true });
+    const wire = new THREE.MeshBasicMaterial({ color: 0x3794ff, wireframe: true, transparent: true });
     underway = {
       fx: new Set(),
       restore: () => {
@@ -1370,14 +1377,16 @@ async function start() {
     seen.disconnect(); // each card falls when its turn comes
     pre.querySelectorAll('.edit').forEach((box) => { box.style.visibility = 'hidden'; });
     const air = world.def?.atmos?.color;
+    // how long each step takes, at pace 1
+    const LASTS = { 'THE BALL': 3200, 'THE SURFACE': 2800, 'PUT IT IN SPACE': 2000, CLOUDS: 3000, ATMOSPHERE: 3000, RINGS: 3400 };
     const own = OWN[shown] || PLAIN;
     const reveal = {
-      'THE BALL': () => gather(THREE, mesh, own.color, 3000, () => { mesh.material = wire; mesh.visible = true; pop(mesh, 900, 0.86); }, own.from),
+      'THE BALL': () => gather(THREE, mesh, own.color, 3000, () => { mesh.material = wire; fadeIn(mesh, 1100); pop(mesh, 1100, 0.93); }, own.from),
       'THE SURFACE': () => { mesh.material = skin; scan(THREE, mesh, 2800, own.paint, own.line); },
       'PUT IT IN SPACE': () => land(THREE, mesh, own.land, own.color),
-      CLOUDS: () => clouds && gather(THREE, clouds, '#ffffff', 2600, () => { fadeIn(clouds, 900); glowPart(box('CLOUDS')); }, 'drift'),
-      ATMOSPHERE: () => atmos && gather(THREE, atmos, air ? new THREE.Color(...air) : '#8fc4ff', 2600, () => { atmos.visible = true; pop(atmos, 1100, 1.3); glowPart(box('ATMOSPHERE')); }, own.air || 'breathe'),
-      RINGS: () => ring && gather(THREE, ring, '#ffd27a', 3200, () => { fadeIn(ring, 900); glowPart(box('RINGS')); }, own.rings || 'draw'),
+      CLOUDS: () => clouds && gather(THREE, clouds, '#ffffff', 2600, () => { fadeIn(clouds, 1200); glowPart(box('CLOUDS')); }, 'drift'),
+      ATMOSPHERE: () => atmos && gather(THREE, atmos, air ? new THREE.Color(...air) : '#8fc4ff', 2600, () => { fadeIn(atmos, 1200); glowPart(box('ATMOSPHERE')); }, own.air || 'breathe'),
+      RINGS: () => ring && gather(THREE, ring, '#ffd27a', 3200, () => { fadeIn(ring, 1200); glowPart(box('RINGS')); }, own.rings || 'draw'),
     };
     const box = (name) => boxAfter(cardFor(name));
     const words = {
@@ -1400,16 +1409,24 @@ async function start() {
       const [name, box] = cards[i];
       say(`${i + 1}. ${words[name]}`, 0, i + 1, cards.length);
       box.style.visibility = '';
-      let title = box;
-      while (title.previousElementSibling && !title.classList.contains('h')) title = title.previousElementSibling;
-      easeTo(pre.scrollTop + title.getBoundingClientRect().top - pre.getBoundingClientRect().top - 4);
-      drop(box);
-      const lines = Math.min(box.querySelectorAll('.line').length, 24);
-      // the part appears once most of its code has landed
-      underway.timer = setTimeout(() => {
-        reveal[name]?.();
-        underway.timer = setTimeout(() => next(i + 1), 3600 * pace());
-      }, (lines * 110 + 900) * Math.min(1, pace()));
+      // the code and the part of the world it makes start together and finish together
+      const base = LASTS[name];
+      const time = base * pace();
+      const lines = Math.min(box.querySelectorAll('.line').length, 120);
+      const fall = Math.min(1100, time * 0.4);
+      drop(box, 0, (time * 0.92 - fall) / Math.max(1, lines - 1), fall, lines);
+      reveal[name]?.();
+      // glide to this card, and on down a long one as its lines arrive
+      const title = titleOf(box);
+      const top = pre.scrollTop + title.getBoundingClientRect().top - pre.getBoundingClientRect().top - 4;
+      const more = Math.max(0, box.getBoundingClientRect().bottom - title.getBoundingClientRect().top + 16 - pre.clientHeight);
+      let aimed = null;
+      effect(base, (t) => {
+        const k = Math.max(0, (t - 0.25) / 0.75);
+        const to = Math.round(top + more * k * k * (3 - 2 * k));
+        if (to !== aimed) easeTo((aimed = to)); // only when it moves, so scrolling by hand still works
+      });
+      underway.timer = setTimeout(() => next(i + 1), time + 1400 * pace());
     };
     next(0);
   };
