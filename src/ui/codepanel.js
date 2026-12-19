@@ -128,6 +128,7 @@ async function start() {
       right: auto !important; height: auto !important; font-size: calc(var(--frame) / 23) !important; border-radius: 14px 14px 0 0; }
     body.upright #codecaption { font-size: calc(var(--frame) / 13); text-wrap: balance; }
     body.staged #labels { display: none !important; }
+    #codecaption .who { margin-top: 12px; font-size: 0.62em; color: #ffc94d; }
     /* what the code below does, in everyday words */
     #codepanel .say { display: block; margin: 0 12px; padding: 8px 15px; background: #233044; color: #e6edf7; font: 500 0.95em 'Segoe UI', system-ui, sans-serif; }
     @media (max-aspect-ratio: 1/1) { #codepanel { right: 8px; left: 8px; width: auto; top: 52%; bottom: 8px; } }
@@ -1120,6 +1121,23 @@ async function start() {
   // a clean stage: while a world is built, only it and the sky are drawn. render layers are used so the app's own
   // showing and hiding is left alone, and lights are not touched
   let unstage = () => {};
+  // brings everything back gently: a still of the clean picture lies over the full one and slowly melts away.
+  // (asked for in a frame, after the app has drawn it, so the picture can still be copied)
+  const dissolve = (reveal) => requestAnimationFrame(() => {
+    const canvas = window.__solar.renderer.domElement;
+    const still = document.createElement('canvas');
+    still.className = 'codestill';
+    still.width = canvas.width;
+    still.height = canvas.height;
+    still.getContext('2d').drawImage(canvas, 0, 0);
+    const r = canvas.getBoundingClientRect();
+    Object.assign(still.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', pointerEvents: 'none' });
+    canvas.after(still);
+    reveal();
+    document.querySelector('#labels')?.animate([{ opacity: 0, offset: 0 }], { duration: 3500, easing: 'ease-in' });
+    still.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 3500, easing: 'ease-in-out', fill: 'forwards' }).finished
+      .then(() => still.remove(), () => still.remove());
+  });
   const stage = (world) => {
     unstage();
     const keep = new Set([world.mesh, world.clouds, world.atmos, world.ring, world.def?.kind === 'star' ? world.holder : null]);
@@ -1131,15 +1149,47 @@ async function start() {
     };
     sweep(window.__solar.scene);
     document.body.classList.add('staged');
-    unstage = () => {
-      hidden.forEach((o) => o.layers.enable(0));
-      document.body.classList.remove('staged');
+    unstage = (slowly) => {
       unstage = () => {};
+      const reveal = () => {
+        hidden.forEach((o) => o.layers.enable(0));
+        document.body.classList.remove('staged');
+      };
+      if (slowly) dissolve(reveal);
+      else reveal();
     };
   };
+  // the question at the end, to get people answering in the comments
+  let cardTimer = 0;
+  const endCard = () => {
+    cardTimer = setTimeout(() => {
+      say('Which planet next?', 0);
+      caption.append(el('div', '@it_pro_coding', 'who'));
+      cardTimer = setTimeout(() => {
+        cardTimer = 0;
+        caption.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900 }).finished.then(() => { if (caption.textContent.startsWith('Which')) say(''); });
+        unstage(true);
+      }, 4000);
+    }, 2800);
+  };
+  // when the world is finished, the code that had no step of its own comes in gently, line after line
+  const appear = (boxes) => {
+    const view = pre.getBoundingClientRect();
+    const onScreen = boxes.flatMap((box) => [...box.querySelectorAll('.line')])
+      .filter((line) => { const r = line.getBoundingClientRect(); return r.bottom > view.top && r.top < view.bottom; });
+    const gap = Math.min(160, 3200 / Math.max(1, onScreen.length));
+    for (const box of boxes) box.animate([{ opacity: 0, offset: 0 }], { duration: 1600, easing: 'ease-in-out' });
+    onScreen.forEach((line, i) => line.animate([{ opacity: 0, transform: 'translateY(-10px)', offset: 0 }],
+      { duration: 1200, delay: 300 + i * gap, easing: 'ease-out', fill: 'backwards' }));
+  };
   const stopBuild = (stays) => {
+    if (stays !== true) {
+      if (cardTimer) say('');
+      clearTimeout(cardTimer);
+      cardTimer = 0;
+      unstage();
+    }
     if (!underway) return;
-    if (stays !== true) unstage();
     say('');
     clearTimeout(underway.timer);
     underway.restore();
@@ -1149,7 +1199,8 @@ async function start() {
   };
   // ---------- the show while a world is built ----------
   // how unhurried the build is: 1 is brisk, higher is slower
-  const pace = () => window.__buildPace ?? 1.5;
+  const pace = () => underway?.pace ?? window.__buildPace ?? 1.5;
+  const SHORT = 0.65; // Shift+N: the whole build in well under half a minute
   // runs step(0..1) every frame for ms, then end(). stopping the build ends it at once
   const effect = (ms, step, end) => {
     const run = underway;
@@ -1374,14 +1425,14 @@ async function start() {
     effect(ms, (t) => set(full * t * t * (3 - 2 * t)), () => set(full));
   };
 
-  const finale = (THREE, mesh, color) => {
-    const done = { fx: new Set(), over: true, restore: () => { while (done.fx.size) [...done.fx].forEach((finish) => finish()); } };
+  const finale = (THREE, mesh, color, quick) => {
+    const done = { pace: quick, fx: new Set(), over: true, restore: () => { while (done.fx.size) [...done.fx].forEach((finish) => finish()); } };
     underway = done;
     shockwave(THREE, mesh, color, 1800, 3.2);
     land(THREE, mesh);
-    effect(2400, () => {}, () => { if (underway === done) underway = null; unstage(); });
+    effect(2400, () => {}, () => { if (underway === done) underway = null; });
   };
-  const startBuild = async () => {
+  const startBuild = async (quick) => {
     const world = window.__solar?.api?.byId?.[shown];
     if (!world?.mesh || !cardFor('THE BALL')) return;
     unspot();
@@ -1395,6 +1446,7 @@ async function start() {
     const wire = new THREE.MeshBasicMaterial({ color: 0x3794ff, wireframe: true, transparent: true });
     stage(world);
     underway = {
+      pace: quick ? SHORT : undefined,
       fx: new Set(),
       restore: () => {
         while (underway.fx.size) [...underway.fx].forEach((finish) => finish());
@@ -1431,8 +1483,12 @@ async function start() {
     const next = (i) => {
       if (!underway) return;
       if (i >= cards.length) {
-        stopBuild(true); // the stage stays clean for the last wave of light
-        finale(THREE, mesh, own.color);
+        const quick = underway.pace;
+        const waiting = [...pre.querySelectorAll('.edit')].filter((box) => box.style.visibility === 'hidden');
+        stopBuild(true); // the stage stays clean for the last wave of light and the end card
+        appear(waiting);
+        finale(THREE, mesh, own.color, quick);
+        endCard();
         say(`${title_} is built!`, 3500, cards.length, cards.length);
         return;
       }
@@ -1468,19 +1524,19 @@ async function start() {
       parts.forEach((o) => { o.visible = false; });
       pre.querySelectorAll('.edit').forEach((box) => { box.style.visibility = 'hidden'; });
       next(0);
-    }, 2200);
+    }, quick ? 1500 : 2200);
   };
   const make = el('button', 'build');
-  make.title = 'Watch the world being built by its code (N). Y drops the code again';
+  make.title = 'Watch the world being built by its code (N, or Shift+N for a short one). Y drops the code again';
   roll.before(make);
-  make.onclick = () => { make.blur(); if (underway && !underway.over) { stopBuild(); return; } stopBuild(); startBuild(); };
+  make.onclick = (e) => { make.blur(); if (underway && !underway.over) { stopBuild(); return; } stopBuild(); startBuild(e?.shiftKey); };
   new MutationObserver(() => { make.hidden = !cardFor('THE BALL'); }).observe(pre, { childList: true });
   make.hidden = !cardFor('THE BALL');
   addEventListener('keydown', (e) => {
     const key = e.key.toLowerCase();
     if (!['n', 'y'].includes(key) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
-    if (key === 'y') replay(); else make.onclick();
+    if (key === 'y') replay(); else make.onclick(e);
   });
 
   // keys typed here must not also drive the app (space pauses it, arrows change planet)
