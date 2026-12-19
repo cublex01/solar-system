@@ -1136,7 +1136,7 @@ async function start() {
     let gone = 0, then = null;
     const finish = () => { cancelAnimationFrame(frame); run.fx.delete(finish); end?.(); };
     const tick = (time) => {
-      if (then !== null) gone += Math.min(34, Math.max(0, time - then));
+      if (then !== null) gone += Math.min(100, Math.max(0, time - then));
       then = time;
       const t = Math.min(1, gone / ms);
       step(t);
@@ -1353,7 +1353,7 @@ async function start() {
   };
 
   const finale = (THREE, mesh) => {
-    const done = { fx: new Set(), over: true, restore: () => [...done.fx].forEach((finish) => finish()) };
+    const done = { fx: new Set(), over: true, restore: () => { while (done.fx.size) [...done.fx].forEach((finish) => finish()); } };
     underway = done;
     shockwave(THREE, mesh, '#ffc94d', 1600, 4.5);
     land(THREE, mesh);
@@ -1375,7 +1375,7 @@ async function start() {
     underway = {
       fx: new Set(),
       restore: () => {
-        [...underway.fx].forEach((finish) => finish());
+        while (underway.fx.size) [...underway.fx].forEach((finish) => finish());
         parts.forEach((o, i) => { o.visible = was[i]; });
         mesh.material = skin;
         wire.dispose();
@@ -1434,7 +1434,11 @@ async function start() {
         const to = Math.round(top + more * k * k * (3 - 2 * k));
         if (to !== aimed) easeTo((aimed = to)); // only when it moves, so scrolling by hand still works
       });
-      underway.timer = setTimeout(() => next(i + 1), time + 1400 * pace());
+      const onward = () => {
+        if (underway.fx.size) { underway.timer = setTimeout(onward, 100); return; }
+        underway.timer = setTimeout(() => next(i + 1), 1400 * pace());
+      };
+      underway.timer = setTimeout(onward, time);
     };
     // the opening title, over the finished world, so people know what is coming
     say(`Building ${['sun', 'moon'].includes(shown) ? 'the ' : ''}${title_} with code`, 0);
