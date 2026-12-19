@@ -1560,7 +1560,7 @@ async function start() {
     if (!window.__solar || panel.classList.contains('closed')) return 0;
     if (vertical && document.body.classList.contains('upright')) {
       const screen_ = document.querySelector('.codephone').getBoundingClientRect();
-      return Math.round(innerHeight / 2 - (screen_.top + screen_.height * 0.29));
+      return Math.round(innerHeight / 2 - (screen_.top + screen_.height * 0.245));
     }
     const r = panel.getBoundingClientRect();
     const size = vertical ? innerHeight : innerWidth;
@@ -1574,7 +1574,7 @@ async function start() {
   const stepBack = () => {
     const camera = window.__solar?.camera;
     if (!camera) return;
-    camera.zoom = document.body.classList.contains('upright') ? 0.8 : 1;
+    camera.zoom = document.body.classList.contains('upright') ? 0.75 : 1;
     camera.updateProjectionMatrix();
   };
   const toggleClean = () => {
