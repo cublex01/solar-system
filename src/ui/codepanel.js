@@ -143,6 +143,24 @@ async function start() {
       border-bottom: 1px solid rgba(120, 165, 255, 0.3); }
     body.upright #codepanel b { flex: none; letter-spacing: 0.22em; font-size: 15px; }
     body.upright #codepanel pre { scrollbar-width: none; background: transparent; padding-top: 2px; }
+    /* minimised (- or tap the name): the code slides down to its name bar. closed (0 or the cross): it goes altogether */
+    body.upright #codepanel { transition: top 0.9s cubic-bezier(0.45, 0, 0.2, 1), opacity 0.9s; }
+    body.upright #codepanel.folded { top: calc(var(--frame-top) + var(--frame-high) - 68px) !important; }
+    body.upright #codepanel.gone { top: calc(var(--frame-top) + var(--frame-high) - 68px) !important; }
+    body.upright #codepanel.folded pre { opacity: 0; }
+    #codepanel { transition: opacity 0.9s; }
+    #codepanel.gone { opacity: 0; pointer-events: none; }
+    #codepanel .win { display: none; }
+    body.upright #codepanel header { position: relative; }
+    body.upright #codepanel .win { display: block; position: absolute; top: 50%; translate: 0 -50%; width: 26px; height: 26px;
+      border-radius: 50%; background: rgba(255, 255, 255, 0.09); color: #c9d1d9; font: 600 17px/25px 'Segoe UI', system-ui, sans-serif;
+      text-align: center; cursor: pointer; }
+    body.upright #codepanel .win.min { right: 46px; }
+    body.upright #codepanel .win.shut { right: 12px; }
+    #codepanel pre { transition: opacity 0.6s; }
+    /* asked during a build: a small sign that it will happen at the end */
+    #codepanel[data-wait='folded'] b::after { content: '\\25BE'; margin-left: 4px; color: #3794ff; }
+    #codepanel[data-wait='gone'] b::after { content: '\\2715'; margin-left: 4px; color: #3794ff; }
     body.upright #codepanel .h { margin: 12px 6px 0; }
     body.upright #codepanel .say, body.upright #codepanel .note, body.upright #codepanel .file { margin: 0 6px; }
     body.upright #codepanel .edit { margin: 0 6px; line-height: 1.7; }
@@ -1196,9 +1214,48 @@ async function start() {
     onScreen.forEach((line, i) => line.animate([{ opacity: 0, transform: 'translateY(-10px)', offset: 0 }],
       { duration: 1200, delay: 300 + i * gap, easing: 'ease-out', fill: 'backwards' }));
   };
+  // out of the way: '' showing, 'folded' minimised, 'gone' closed
+  let foldTimer = 0;
+  const state = () => (panel.classList.contains('gone') ? 'gone'
+    : panel.classList.contains('folded') || hide.textContent === 'show' ? 'folded' : '');
+  const set = (to) => {
+    delete panel.dataset.wait;
+    if (to === state()) return;
+    const phone = document.body.classList.contains('upright');
+    panel.classList.toggle('gone', to === 'gone');
+    panel.classList.toggle('folded', phone && to === 'folded');
+    // outside the phone, minimised means rolled up like with "hide"
+    if (!phone && (to === 'folded') !== (hide.textContent === 'show')) hide.click();
+    stepBack();
+  };
+  // asked while a world is being built: wait until it is finished. asking twice takes it back
+  const ask = (kind) => {
+    if (underway && !underway.over) {
+      if (panel.dataset.wait === kind) delete panel.dataset.wait;
+      else panel.dataset.wait = kind;
+    } else set(state() === kind ? '' : kind);
+  };
+  for (const [name, sign, kind, tip] of [['min', '\u2212', 'folded', 'Minimise (-)'], ['shut', '\u00d7', 'gone', 'Close (0 brings it back)']]) {
+    const dot = el('span', sign, 'win ' + name);
+    dot.title = tip;
+    dot.addEventListener('click', (e) => { e.stopPropagation(); ask(kind); });
+    dot.addEventListener('pointerdown', (e) => e.stopPropagation());
+    head.append(dot);
+  }
+  addEventListener('keydown', (e) => {
+    const kind = { '-': 'folded', _: 'folded', 0: 'gone' }[e.key];
+    if (!kind || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    ask(kind);
+  });
+  head.addEventListener('click', (e) => {
+    if (document.body.classList.contains('upright') && !e.target.closest('button')) ask('folded');
+  });
   const stopBuild = (stays) => {
     if (stays !== true) {
       clearTimeout(endTimer);
+      clearTimeout(foldTimer);
+      delete panel.dataset.wait;
       endTimer = 0;
       unstage();
     }
@@ -1446,6 +1503,8 @@ async function start() {
     effect(2400, () => {}, () => { if (underway === done) underway = null; });
   };
   const startBuild = async (quick) => {
+    clearTimeout(foldTimer);
+    set('');
     const world = window.__solar?.api?.byId?.[shown];
     if (!world?.mesh || !cardFor('THE BALL')) return;
     unspot();
@@ -1500,6 +1559,8 @@ async function start() {
         const waiting = [...pre.querySelectorAll('.edit')].filter((box) => box.style.visibility === 'hidden');
         stopBuild(true); // the stage stays clean for the last wave of light
         appear(waiting);
+        const wanted = panel.dataset.wait;
+        if (wanted) foldTimer = setTimeout(() => set(wanted), 2500);
         finale(THREE, mesh, own.color, quick);
         ending();
         say(`${title_} is built!`, 3500, cards.length, cards.length);
@@ -1557,10 +1618,10 @@ async function start() {
 
   // how far main.js should slide the picture so the world sits in the middle of the space beside the code
   const shift = (vertical) => {
-    if (!window.__solar || panel.classList.contains('closed')) return 0;
+    if (!window.__solar || panel.matches('.closed, .gone')) return 0;
     if (vertical && document.body.classList.contains('upright')) {
       const screen_ = document.querySelector('.codephone').getBoundingClientRect();
-      return Math.round(innerHeight / 2 - (screen_.top + screen_.height * 0.245));
+      return Math.round(innerHeight / 2 - (screen_.top + screen_.height * (panel.matches('.folded, .gone') ? 0.48 : 0.245)));
     }
     const r = panel.getBoundingClientRect();
     const size = vertical ? innerHeight : innerWidth;
@@ -1571,15 +1632,22 @@ async function start() {
     return free < size * 0.2 ? 0 : Math.round(size / 2 - middle);
   };
   // the phone leaves less room above the code, so the camera steps back a little
+  let zooming = 0;
   const stepBack = () => {
     const camera = window.__solar?.camera;
     if (!camera) return;
-    camera.zoom = document.body.classList.contains('upright') ? 0.75 : 1;
-    camera.updateProjectionMatrix();
+    const to = !document.body.classList.contains('upright') ? 1 : panel.matches('.folded, .gone') ? 0.95 : 0.75;
+    cancelAnimationFrame(zooming);
+    const step = () => {
+      camera.zoom = Math.abs(to - camera.zoom) < 0.003 ? to : camera.zoom + (to - camera.zoom) * 0.08;
+      camera.updateProjectionMatrix();
+      if (camera.zoom !== to) zooming = requestAnimationFrame(step);
+    };
+    step();
   };
   const toggleClean = () => {
     if (window.__solar) window.__solar.cleanShift = shift;
-    if (document.body.classList.contains('upright')) document.body.classList.remove('upright', 'clean');
+    if (document.body.classList.contains('upright')) { document.body.classList.remove('upright', 'clean'); panel.classList.remove('folded', 'gone'); }
     else document.body.classList.toggle('clean');
     stepBack();
   };
@@ -1606,6 +1674,7 @@ async function start() {
     document.body.style.setProperty('--frame-text', text.toFixed(2));
   });
   const toggleUpright = () => {
+    panel.classList.remove('folded', 'gone');
     if (window.__solar) window.__solar.cleanShift = shift;
     const on = !document.body.classList.contains('upright');
     document.body.classList.toggle('upright', on);
