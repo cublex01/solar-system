@@ -119,7 +119,7 @@ async function start() {
     #codecaption .dots { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
     #codecaption .dots i { width: 28px; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.25); }
     #codecaption .dots i.on { background: #ffc94d; box-shadow: 0 0 14px #ffc94d; }
-    /* upright mode (press U): a phone with a 9:16 screen, the world on top and the code underneath */
+    /* upright mode (press U): a phone with a tall 9:19.5 screen, the world on top and the code underneath */
     .codephone { position: fixed; z-index: 87; display: none; pointer-events: none; left: var(--frame-left); top: var(--frame-top);
       width: var(--frame); height: var(--frame-high); border-radius: calc(var(--frame) / 11);
       box-shadow: 0 0 0 9px #0b0c10, 0 0 0 11px #565a66, 0 0 34px 14px rgba(120, 150, 220, 0.22), 0 0 0 200vmax #05060a; }
@@ -135,7 +135,7 @@ async function start() {
     /* in the middle of the phone, down to the home bar */
     body.upright #codepanel { left: calc(var(--frame-left) + 10px) !important; width: calc(var(--frame) - 20px) !important;
       top: calc(var(--frame-top) + var(--frame-high) * 0.41) !important; bottom: calc(var(--frame-top) + 20px) !important;
-      right: auto !important; height: auto !important; font-size: calc(var(--frame) / 32 * var(--frame-text, 1)) !important;
+      right: auto !important; height: auto !important; font-size: calc(var(--frame) / 28 * var(--frame-text, 1)) !important;
       border-radius: 16px 16px calc(var(--frame) / 14) calc(var(--frame) / 14); }
     body.upright #codepanel { background: rgba(24, 26, 33, 0.94); border: 1px solid rgba(120, 165, 255, 0.45);
       box-shadow: 0 -8px 30px rgba(55, 148, 255, 0.2), 0 10px 30px rgba(0, 0, 0, 0.6); }
@@ -148,7 +148,7 @@ async function start() {
     body.upright #codepanel .edit { margin: 0 6px; line-height: 1.7; }
     body.upright #codepanel .line { padding-left: calc(2.5em + var(--indent, 0) * 1ch); }
     body.upright #codepanel .line::before { width: 1.8em; }
-    body.upright #codecaption { font-size: calc(var(--frame) / 13); text-wrap: balance; }
+    body.upright #codecaption { font-size: calc(var(--frame) / 12); text-wrap: balance; }
     body.staged #labels { display: none !important; }
     /* what the code below does, in everyday words */
     #codepanel .say { display: block; margin: 0 12px; padding: 8px 15px; background: #233044; color: #e6edf7; font: 500 0.95em 'Segoe UI', system-ui, sans-serif; }
@@ -1583,11 +1583,11 @@ async function start() {
     else document.body.classList.toggle('clean');
     stepBack();
   };
-  // the phone: its screen is 9 wide for every 16 high, with a little air around it in the window
+  // the phone: its screen is 9 wide for every 19.5 high like a modern phone, with a little air around it in the window
   const frame = () => {
-    const edge = Math.max(16, Math.round(innerHeight * 0.025));
-    const high = Math.min(innerHeight - edge * 2, Math.round(((innerWidth - edge * 2) * 16) / 9));
-    const wide = Math.round((high * 9) / 16);
+    const edge = Math.max(13, Math.round(innerHeight * 0.015));
+    const high = Math.min(innerHeight - edge * 2, Math.round(((innerWidth - edge * 2) * 19.5) / 9));
+    const wide = Math.round((high * 9) / 19.5);
     for (const [name, px] of [['--frame', wide], ['--frame-high', high], ['--frame-left', (innerWidth - wide) / 2], ['--frame-top', (innerHeight - high) / 2]])
       document.body.style.setProperty(name, Math.round(px) + 'px');
   };
