@@ -103,7 +103,8 @@ async function start() {
       #codepanel header { flex-wrap: nowrap; gap: 4px; padding: 8px 8px 8px 10px; }
       #codepanel b { flex: 1; min-width: 0; gap: 7px; font-size: 14px; line-height: 1.15; overflow: hidden; }
       #codepanel b .lead { display: none; }
-      #codepanel header button { flex: none; width: 31px; height: 32px; padding: 0; font-size: 0; }
+      #codepanel header button { flex: none; width: 27px; height: 32px; padding: 0; font-size: 0; }
+      #codepanel header button[data-text='tiktok']::after { content: '\\25AF'; font-size: 18px; }
       #codepanel header button::after { content: attr(data-text); font-size: 14px; }
       #codepanel header button[data-text='build']::after { content: '\\2692'; font-size: 17px; }
       #codepanel header button[data-text='scroll']::after { content: '\\25B6'; }
@@ -118,6 +119,14 @@ async function start() {
     #codecaption .dots { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
     #codecaption .dots i { width: 28px; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.25); }
     #codecaption .dots i.on { background: #ffc94d; box-shadow: 0 0 14px #ffc94d; }
+    /* upright mode (press U): a tall 9:16 frame for TikTok, the world on top and the code underneath */
+    .codeshade { position: fixed; z-index: 87; top: 0; bottom: 0; background: rgba(0, 0, 0, 0.92); display: none; pointer-events: none; }
+    .codeshade.left { left: 0; width: var(--frame-left); }
+    .codeshade.right { right: 0; width: var(--frame-left); }
+    body.upright .codeshade { display: block; }
+    body.upright #codepanel { left: var(--frame-left) !important; width: var(--frame) !important; top: 54% !important; bottom: 0 !important;
+      right: auto !important; height: auto !important; font-size: calc(var(--frame) / 23) !important; border-radius: 14px 14px 0 0; }
+    body.upright #codecaption { font-size: calc(var(--frame) / 13); text-wrap: balance; }
     /* what the code below does, in everyday words */
     #codepanel .say { display: block; margin: 0 12px; padding: 8px 15px; background: #233044; color: #e6edf7; font: 500 0.95em 'Segoe UI', system-ui, sans-serif; }
     @media (max-aspect-ratio: 1/1) { #codepanel { right: 8px; left: 8px; width: auto; top: 52%; bottom: 8px; } }
@@ -1096,8 +1105,9 @@ async function start() {
     for (let i = 0; i < total; i++) dots.append(el('i', '', i < done ? 'on' : ''));
     caption.append(dots);
     const r = panel.getBoundingClientRect();
-    const tall = innerHeight > innerWidth; // a phone: the words go above or below the code, not beside it
-    const [left, right] = tall ? [0, innerWidth] : r.left > innerWidth - r.right ? [0, r.left] : [r.right, innerWidth];
+    const framed = document.body.classList.contains('upright'); // the words go at the top of the frame
+    const tall = framed || innerHeight > innerWidth; // a phone: the words go above or below the code, not beside it
+    const [left, right] = framed ? [r.left, r.right] : tall ? [0, innerWidth] : r.left > innerWidth - r.right ? [0, r.left] : [r.right, innerWidth];
     const width = Math.max(220, right - left - 24);
     caption.style.width = width + 'px';
     caption.style.left = Math.max(8, Math.min(innerWidth - width - 8, (left + right - width) / 2)) + 'px';
@@ -1372,10 +1382,8 @@ async function start() {
       },
     };
     make.textContent = 'stop';
-    parts.forEach((o) => { o.visible = false; });
     const cards = STEPS.map((name) => [name, boxAfter(cardFor(name))]).filter(([, box]) => box);
     seen.disconnect(); // each card falls when its turn comes
-    pre.querySelectorAll('.edit').forEach((box) => { box.style.visibility = 'hidden'; });
     const air = world.def?.atmos?.color;
     // how long each step takes, at pace 1
     const LASTS = { 'THE BALL': 3200, 'THE SURFACE': 2800, 'PUT IT IN SPACE': 2000, CLOUDS: 3000, ATMOSPHERE: 3000, RINGS: 3400 };
@@ -1428,7 +1436,13 @@ async function start() {
       });
       underway.timer = setTimeout(() => next(i + 1), time + 1400 * pace());
     };
-    next(0);
+    // the opening title, over the finished world, so people know what is coming
+    say(`Building ${['sun', 'moon'].includes(shown) ? 'the ' : ''}${title_} with code`, 0);
+    underway.timer = setTimeout(() => {
+      parts.forEach((o) => { o.visible = false; });
+      pre.querySelectorAll('.edit').forEach((box) => { box.style.visibility = 'hidden'; });
+      next(0);
+    }, 2200);
   };
   const make = el('button', 'build');
   make.title = 'Watch the world being built by its code (N). Y drops the code again';
@@ -1459,8 +1473,33 @@ async function start() {
   };
   const toggleClean = () => {
     if (window.__solar) window.__solar.cleanShift = shift;
-    document.body.classList.toggle('clean');
+    if (document.body.classList.contains('upright')) document.body.classList.remove('upright', 'clean');
+    else document.body.classList.toggle('clean');
   };
+  // the upright TikTok frame: as tall as the window, 9 wide for every 16 high
+  const frame = () => {
+    const wide = Math.min(innerWidth, Math.round((innerHeight * 9) / 16));
+    document.body.style.setProperty('--frame', wide + 'px');
+    document.body.style.setProperty('--frame-left', Math.floor((innerWidth - wide) / 2) + 'px');
+  };
+  addEventListener('resize', frame);
+  frame();
+  document.body.append(el('div', '', 'codeshade left'), el('div', '', 'codeshade right'));
+  const toggleUpright = () => {
+    if (window.__solar) window.__solar.cleanShift = shift;
+    const on = !document.body.classList.contains('upright');
+    document.body.classList.toggle('upright', on);
+    document.body.classList.toggle('clean', on);
+  };
+  const upright = el('button', 'tiktok');
+  upright.title = 'Tall frame for filming: world on top, code underneath (press U to start or stop)';
+  upright.onclick = () => { upright.blur(); toggleUpright(); };
+  clean.before(upright);
+  addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() !== 'u' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    toggleUpright();
+  });
   clean.onclick = () => { clean.blur(); toggleClean(); };
   // X works anywhere except while you are typing
   addEventListener('keydown', (e) => {

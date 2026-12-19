@@ -867,7 +867,8 @@ let panelOpen = false; // the info panel can be closed without leaving the world
 let viewShift = 0;
 let shiftIsY = false;
 function updateViewShift(dt) {
-  const phone = innerWidth <= 760;
+  // the upright filming layout (ui/codepanel.js) has the code underneath, like a phone
+  const phone = innerWidth <= 760 || document.body.classList.contains('upright');
   let want = focus && !surface && panelOpen ? (phone ? innerHeight * 0.2 : 195) : 0;
   // filming (clean mode in ui/codepanel.js): the info card is hidden, so keep the world clear of the code panel instead
   if (document.body.classList.contains('clean') && !surface) want = window.__solar.cleanShift?.(phone) || 0;
