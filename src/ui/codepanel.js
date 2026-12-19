@@ -104,7 +104,7 @@ async function start() {
       #codepanel b { flex: 1; min-width: 0; gap: 7px; font-size: 14px; line-height: 1.15; overflow: hidden; }
       #codepanel b .lead { display: none; }
       #codepanel header button { flex: none; width: 27px; height: 32px; padding: 0; font-size: 0; }
-      #codepanel header button[data-text='tall']::after { content: '\\25AF'; font-size: 18px; }
+      #codepanel header button[data-text='phone']::after { content: '\\25AF'; font-size: 18px; }
       #codepanel header button::after { content: attr(data-text); font-size: 14px; }
       #codepanel header button[data-text='build']::after { content: '\\2692'; font-size: 17px; }
       #codepanel header button[data-text='scroll']::after { content: '\\25B6'; }
@@ -127,10 +127,16 @@ async function start() {
     .codephone::before { top: 9px; width: 27%; height: calc(var(--frame) / 20); background: #000000; }
     .codephone::after { bottom: 7px; width: 34%; height: 5px; background: rgba(255, 255, 255, 0.75); }
     body.upright .codephone { display: block; }
-    body.upright #codepanel { left: calc(var(--frame-left) + 8px) !important; width: calc(var(--frame) - 16px) !important;
-      top: calc(var(--frame-top) + var(--frame-high) * 0.54) !important; bottom: calc(var(--frame-top) + 22px) !important;
-      right: auto !important; height: auto !important; font-size: calc(var(--frame) / 30 * var(--frame-text, 1)) !important;
-      border-radius: 16px 16px calc(var(--frame) / 16) calc(var(--frame) / 16); }
+    /* your logo, top right of the phone screen and nowhere else */
+    .codelogo { position: fixed; z-index: 89; display: none; pointer-events: none; object-fit: contain; filter: drop-shadow(0 0 4px #000000);
+      width: calc(var(--frame) * 0.1); height: calc(var(--frame) * 0.14);
+      left: calc(var(--frame-left) + var(--frame) * 0.85); top: calc(var(--frame-top) + var(--frame-high) * 0.022); }
+    body.upright .codelogo { display: block; }
+    /* down to the home bar, and clear of TikTok's icons on the right */
+    body.upright #codepanel { left: calc(var(--frame-left) + 8px) !important; width: calc(var(--frame) * 0.87 - 8px) !important;
+      top: calc(var(--frame-top) + var(--frame-high) * 0.41) !important; bottom: calc(var(--frame-top) + 20px) !important;
+      right: auto !important; height: auto !important; font-size: calc(var(--frame) / 32 * var(--frame-text, 1)) !important;
+      border-radius: 16px 16px calc(var(--frame) / 14) calc(var(--frame) / 14); }
     body.upright #codepanel pre { scrollbar-width: none; }
     body.upright #codepanel .h { margin: 12px 6px 0; }
     body.upright #codepanel .say, body.upright #codepanel .note, body.upright #codepanel .file { margin: 0 6px; }
@@ -1120,11 +1126,12 @@ async function start() {
     const r = panel.getBoundingClientRect();
     const framed = document.body.classList.contains('upright'); // the words go at the top of the frame
     const tall = framed || innerHeight > innerWidth; // a phone: the words go above or below the code, not beside it
-    const [left, right] = framed ? [r.left, r.right] : tall ? [0, innerWidth] : r.left > innerWidth - r.right ? [0, r.left] : [r.right, innerWidth];
+    const screen_ = framed && document.querySelector('.codephone').getBoundingClientRect();
+    const [left, right] = framed ? [screen_.left, screen_.right] : tall ? [0, innerWidth] : r.left > innerWidth - r.right ? [0, r.left] : [r.right, innerWidth];
     const width = Math.max(220, right - left - 24);
     caption.style.width = width + 'px';
     caption.style.left = Math.max(8, Math.min(innerWidth - width - 8, (left + right - width) / 2)) + 'px';
-    caption.style.top = (tall && r.top < innerHeight * 0.25 ? r.bottom + 14 : innerHeight * 0.07) + 'px';
+    caption.style.top = (framed ? screen_.top + screen_.height * 0.09 : tall && r.top < innerHeight * 0.25 ? r.bottom + 14 : innerHeight * 0.07) + 'px';
     caption.animate([{ opacity: 0, transform: 'translateY(-18px) scale(0.92)' }, { opacity: 1, transform: 'none' }],
       { duration: 900, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     if (stays) captionTimer = setTimeout(() => { caption.textContent = ''; }, stays);
@@ -1556,6 +1563,10 @@ async function start() {
   // how far main.js should slide the picture so the world sits in the middle of the space beside the code
   const shift = (vertical) => {
     if (!window.__solar || panel.classList.contains('closed')) return 0;
+    if (vertical && document.body.classList.contains('upright')) {
+      const screen_ = document.querySelector('.codephone').getBoundingClientRect();
+      return Math.round(innerHeight / 2 - (screen_.top + screen_.height * 0.29));
+    }
     const r = panel.getBoundingClientRect();
     const size = vertical ? innerHeight : innerWidth;
     const [start, end] = vertical ? [r.top, r.bottom] : [r.left, r.right];
@@ -1564,10 +1575,18 @@ async function start() {
     const free = Math.max(start, size - end);
     return free < size * 0.2 ? 0 : Math.round(size / 2 - middle);
   };
+  // the phone leaves less room above the code, so the camera steps back a little
+  const stepBack = () => {
+    const camera = window.__solar?.camera;
+    if (!camera) return;
+    camera.zoom = document.body.classList.contains('upright') ? 0.8 : 1;
+    camera.updateProjectionMatrix();
+  };
   const toggleClean = () => {
     if (window.__solar) window.__solar.cleanShift = shift;
     if (document.body.classList.contains('upright')) document.body.classList.remove('upright', 'clean');
     else document.body.classList.toggle('clean');
+    stepBack();
   };
   // the phone: its screen is 9 wide for every 16 high, with a little air around it in the window
   const frame = () => {
@@ -1579,7 +1598,10 @@ async function start() {
   };
   addEventListener('resize', frame);
   frame();
-  document.body.append(el('div', '', 'codephone'));
+  const logo = el('img', '', 'codelogo');
+  logo.src = new URL('./logo.png', import.meta.url).href;
+  logo.alt = '';
+  document.body.append(el('div', '', 'codephone'), logo);
   // [ and ] make the code in the phone smaller and bigger (the title bar buttons are hidden there)
   let text = 1;
   addEventListener('keydown', (e) => {
@@ -1593,9 +1615,10 @@ async function start() {
     const on = !document.body.classList.contains('upright');
     document.body.classList.toggle('upright', on);
     document.body.classList.toggle('clean', on);
+    stepBack();
   };
-  const upright = el('button', 'tall');
-  upright.title = 'Tall frame for filming: world on top, code underneath (press U to start or stop)';
+  const upright = el('button', 'phone');
+  upright.title = 'Phone view for filming: world on top, code underneath (press U to start or stop)';
   upright.onclick = () => { upright.blur(); toggleUpright(); };
   clean.before(upright);
   addEventListener('keydown', (e) => {
