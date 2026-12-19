@@ -119,13 +119,24 @@ async function start() {
     #codecaption .dots { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
     #codecaption .dots i { width: 28px; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.25); }
     #codecaption .dots i.on { background: #ffc94d; box-shadow: 0 0 14px #ffc94d; }
-    /* upright mode (press U): a tall 9:16 phone frame, the world on top and the code underneath */
-    .codeshade { position: fixed; z-index: 87; top: 0; bottom: 0; background: rgba(0, 0, 0, 0.92); display: none; pointer-events: none; }
-    .codeshade.left { left: 0; width: var(--frame-left); }
-    .codeshade.right { right: 0; width: var(--frame-left); }
-    body.upright .codeshade { display: block; }
-    body.upright #codepanel { left: var(--frame-left) !important; width: var(--frame) !important; top: 54% !important; bottom: 0 !important;
-      right: auto !important; height: auto !important; font-size: calc(var(--frame) / 23) !important; border-radius: 14px 14px 0 0; }
+    /* upright mode (press U): a phone with a 9:16 screen, the world on top and the code underneath */
+    .codephone { position: fixed; z-index: 87; display: none; pointer-events: none; left: var(--frame-left); top: var(--frame-top);
+      width: var(--frame); height: var(--frame-high); border-radius: calc(var(--frame) / 11);
+      box-shadow: 0 0 0 9px #0b0c10, 0 0 0 11px #565a66, 0 0 34px 14px rgba(120, 150, 220, 0.22), 0 0 0 200vmax #05060a; }
+    .codephone::before, .codephone::after { content: ''; position: absolute; left: 50%; translate: -50% 0; border-radius: 99px; }
+    .codephone::before { top: 9px; width: 27%; height: calc(var(--frame) / 20); background: #000000; }
+    .codephone::after { bottom: 7px; width: 34%; height: 5px; background: rgba(255, 255, 255, 0.75); }
+    body.upright .codephone { display: block; }
+    body.upright #codepanel { left: calc(var(--frame-left) + 8px) !important; width: calc(var(--frame) - 16px) !important;
+      top: calc(var(--frame-top) + var(--frame-high) * 0.54) !important; bottom: calc(var(--frame-top) + 22px) !important;
+      right: auto !important; height: auto !important; font-size: calc(var(--frame) / 30 * var(--frame-text, 1)) !important;
+      border-radius: 16px 16px calc(var(--frame) / 16) calc(var(--frame) / 16); }
+    body.upright #codepanel pre { scrollbar-width: none; }
+    body.upright #codepanel .h { margin: 12px 6px 0; }
+    body.upright #codepanel .say, body.upright #codepanel .note, body.upright #codepanel .file { margin: 0 6px; }
+    body.upright #codepanel .edit { margin: 0 6px; line-height: 1.7; }
+    body.upright #codepanel .line { padding-left: calc(2.5em + var(--indent, 0) * 1ch); }
+    body.upright #codepanel .line::before { width: 1.8em; }
     body.upright #codecaption { font-size: calc(var(--frame) / 13); text-wrap: balance; }
     body.staged #labels { display: none !important; }
     #codecaption .who { margin-top: 12px; font-size: 0.62em; color: #ffc94d; }
@@ -1558,15 +1569,25 @@ async function start() {
     if (document.body.classList.contains('upright')) document.body.classList.remove('upright', 'clean');
     else document.body.classList.toggle('clean');
   };
-  // the upright phone frame: as tall as the window, 9 wide for every 16 high
+  // the phone: its screen is 9 wide for every 16 high, with a little air around it in the window
   const frame = () => {
-    const wide = Math.min(innerWidth, Math.round((innerHeight * 9) / 16));
-    document.body.style.setProperty('--frame', wide + 'px');
-    document.body.style.setProperty('--frame-left', Math.floor((innerWidth - wide) / 2) + 'px');
+    const edge = Math.max(16, Math.round(innerHeight * 0.025));
+    const high = Math.min(innerHeight - edge * 2, Math.round(((innerWidth - edge * 2) * 16) / 9));
+    const wide = Math.round((high * 9) / 16);
+    for (const [name, px] of [['--frame', wide], ['--frame-high', high], ['--frame-left', (innerWidth - wide) / 2], ['--frame-top', (innerHeight - high) / 2]])
+      document.body.style.setProperty(name, Math.round(px) + 'px');
   };
   addEventListener('resize', frame);
   frame();
-  document.body.append(el('div', '', 'codeshade left'), el('div', '', 'codeshade right'));
+  document.body.append(el('div', '', 'codephone'));
+  // [ and ] make the code in the phone smaller and bigger (the title bar buttons are hidden there)
+  let text = 1;
+  addEventListener('keydown', (e) => {
+    if (!['[', ']'].includes(e.key) || !document.body.classList.contains('upright') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    text = Math.min(1.6, Math.max(0.7, text + (e.key === ']' ? 0.1 : -0.1)));
+    document.body.style.setProperty('--frame-text', text.toFixed(2));
+  });
   const toggleUpright = () => {
     if (window.__solar) window.__solar.cleanShift = shift;
     const on = !document.body.classList.contains('upright');
